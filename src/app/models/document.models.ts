@@ -110,3 +110,17 @@ export interface DocumentCancelDto {
   reason: string;
   version: number;
 }
+
+export interface MedicineCatalogDto {
+  id: string;
+  name: string;
+  activeIngredient?: string;
+  presentation?: string;
+  dosageForm?: string;
+  defaultRoute?: string;
+  regulatoryCategory?: string;
+  registrationNumber?: string;
+  manufacturer?: string;
+  status?: string;
+  custom?: boolean;
+}

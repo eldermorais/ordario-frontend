@@ -10,14 +10,16 @@ import {
   DocumentCreateDto,
   DocumentDraftDto,
   DocumentItemDto,
-  DocumentResponseDto
+  DocumentResponseDto,
+  MedicineCatalogDto
 } from '../../../models/document.models';
 import { formatLocalDate } from '../../../shared/utils/date-utils';
+import { MedicineSearchAutocompleteComponent } from './medicine-search-autocomplete.component';
 
 @Component({
   selector: 'app-document-editor',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, IconComponent],
+  imports: [CommonModule, ReactiveFormsModule, IconComponent, MedicineSearchAutocompleteComponent],
   template: `
     <div class="document-entry">
       <div class="document-section-heading">
@@ -147,10 +149,15 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
 
                   @if (selectedType() === 'PRESCRIPTION') {
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                      <label class="field" style="grid-column: span 2;">
-                        Medicamento *
-                        <input type="text" formControlName="name" placeholder="Ex: Amoxicilina + Clavulanato" />
-                      </label>
+                      <div class="field" style="grid-column: span 2;">
+                        <label>Medicamento *</label>
+                        <app-medicine-search-autocomplete
+                          [value]="itemGroup.get('name')?.value || ''"
+                          placeholder="Ex: Paracetamol, Amoxicilina... (busca oficial Anvisa)"
+                          (valueChange)="onMedicineNameChange($index, $event)"
+                          (medicineSelected)="onMedicineSelected($index, $event)"
+                        />
+                      </div>
                       <label class="field">
                         Apresentação / Concentração *
                         <input type="text" formControlName="presentation" placeholder="Ex: 875mg + 125mg comprimidos" />
@@ -389,6 +396,27 @@ export class DocumentEditorComponent {
       const current = this.itemsFormArray.at(index);
       this.itemsFormArray.removeAt(index);
       this.itemsFormArray.insert(index + 1, current);
+    }
+  }
+
+  onMedicineNameChange(index: number, name: string): void {
+    const item = this.itemsFormArray.at(index);
+    if (item) {
+      item.patchValue({ name });
+      item.markAsDirty();
+    }
+  }
+
+  onMedicineSelected(index: number, medicine: MedicineCatalogDto): void {
+    const item = this.itemsFormArray.at(index);
+    if (item) {
+      item.patchValue({
+        name: medicine.name,
+        presentation: medicine.presentation || item.get('presentation')?.value,
+        route: medicine.defaultRoute || item.get('route')?.value || 'Oral'
+      });
+      item.markAsDirty();
+      this.toast.show(`Medicamento selecionado: ${medicine.name}`);
     }
   }
 

@@ -1,0 +1,775 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { ConfirmationsService } from './services/confirmations.service';
+import { AgendaService } from '../agenda/services/agenda.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { ClinicContextService } from '../../core/context/clinic-context.service';
+import { ToastService } from '../../core/services/toast.service';
+import { DialogService } from '../../core/services/dialog.service';
+import { IconComponent } from '../../shared/components/icon/icon.component';
+import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
+import {
+  ConfirmationEligibilityDto,
+  ConfirmationReminderDto,
+  ConfirmationSettingsDto
+} from '../../models/confirmations.models';
+import { ProfessionalResponseDto } from '../../models/catalog.models';
+import { AppointmentResponseDto, AppointmentStatus } from '../../models/scheduling.models';
+
+interface AppointmentWithReminder {
+  appointment: AppointmentResponseDto;
+  reminder?: ConfirmationReminderDto;
+  eligibility?: ConfirmationEligibilityDto;
+}
+
+@Component({
+  selector: 'app-confirmations-page',
+  standalone: true,
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, IconComponent, DrawerComponent],
+  template: `
+    <div class="page-heading">
+      <div>
+        <div class="eyebrow">RECEPÇÃO E COMUNICAÇÃO</div>
+        <h1>Confirmações e lembretes</h1>
+        <p>Acompanhe e simule a comunicação preventiva de consultas.</p>
+      </div>
+    </div>
+
+    <!-- Abas -->
+    <div class="patient-tabs confirmations-tabs" role="tablist">
+      <button
+        type="button"
+        [class.selected]="activeTab() === 'list'"
+        [attr.aria-selected]="activeTab() === 'list'"
+        data-confirm-tab="list"
+        (click)="activeTab.set('list')"
+      >
+        Consultas
+      </button>
+
+      @if (canManage()) {
+        @if (isAdmin()) {
+          <button
+            type="button"
+            [class.selected]="activeTab() === 'settings'"
+            [attr.aria-selected]="activeTab() === 'settings'"
+            data-confirm-tab="settings"
+            (click)="openSettingsTab()"
+          >
+            Preferências
+          </button>
+        }
+      }
+    </div>
+
+    @if (activeTab() === 'settings' && isAdmin()) {
+      <!-- Aba de Preferências -->
+      <section class="settings-card">
+        <h2>Preferências de lembrete</h2>
+        <p>A preparação é manual. O navegador fechado não executa envios.</p>
+
+        <form id="confirmation-settings" (ngSubmit)="saveSettings()" class="panel-form">
+          <div class="settings-grid" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px;">
+            <label class="field">
+              Antecedência em horas *
+              <input
+                name="leadHours"
+                type="number"
+                min="1"
+                max="720"
+                [(ngModel)]="settings.leadHours"
+                required
+              />
+            </label>
+
+            <label class="field">
+              Início da janela *
+              <input
+                name="windowStart"
+                type="time"
+                [(ngModel)]="settings.windowStart"
+                required
+              />
+            </label>
+
+            <label class="field">
+              Fim da janela *
+              <input
+                name="windowEnd"
+                type="time"
+                [(ngModel)]="settings.windowEnd"
+                required
+              />
+            </label>
+          </div>
+
+          <label class="field" style="margin-bottom: 12px;">
+            Modelo de mensagem *
+            <textarea
+              name="template"
+              rows="5"
+              [(ngModel)]="settings.template"
+              required
+            ></textarea>
+          </label>
+
+          <p class="help" style="font-size: 13px; color: var(--muted); margin-bottom: 16px;">
+            Variáveis permitidas: {{ '{paciente}' }}, {{ '{medico}' }}, {{ '{data}' }}, {{ '{horario}' }}, {{ '{unidade}' }}, {{ '{endereco}' }}
+          </p>
+
+          <div class="message-preview" style="background: #f6f9f7; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
+            <strong>Prévia</strong>
+            <p id="template-preview" style="margin-top: 4px; font-size: 14px; color: var(--ink);">
+              {{ previewMessage() }}
+            </p>
+          </div>
+
+          <div class="settings-actions" style="display: flex; gap: 10px;">
+            <button type="submit" class="button primary" [disabled]="isSavingSettings()">
+              Salvar preferências
+            </button>
+            <button type="button" class="button" data-confirm-tab="list" (click)="activeTab.set('list')">
+              Voltar
+            </button>
+          </div>
+        </form>
+      </section>
+    } @else {
+      <!-- Aba de Consultas -->
+      <section class="confirmations-notice" style="display: flex; gap: 10px; align-items: center; background: #f0f7f4; border: 1px solid #c2e2d5; border-radius: 8px; padding: 12px; margin-bottom: 16px;">
+        <app-icon name="info" [size]="20" />
+        <div>
+          <strong>Mensageria simulada</strong>
+          <p style="margin: 2px 0 0; font-size: 13px; color: var(--muted);">
+            Nenhuma mensagem real é enviada. “Envio concluído” significa apenas que o evento fictício foi gravado.
+          </p>
+        </div>
+      </section>
+
+      <!-- Filtros -->
+      <section class="reception-controls confirmations-filters" style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;">
+        <label class="field">
+          Buscar paciente
+          <input
+            type="search"
+            id="confirmation-query"
+            [(ngModel)]="filterQuery"
+            (ngModelChange)="onFilterChange()"
+            placeholder="Nome do paciente"
+          />
+        </label>
+
+        <label class="field">
+          Consulta de
+          <input
+            id="confirmation-from"
+            type="date"
+            [(ngModel)]="filterFrom"
+            (ngModelChange)="onFilterChange()"
+          />
+        </label>
+
+        <label class="field">
+          Até
+          <input
+            id="confirmation-to"
+            type="date"
+            [(ngModel)]="filterTo"
+            (ngModelChange)="onFilterChange()"
+          />
+        </label>
+
+        <label class="field">
+          Unidade
+          <select
+            id="confirmation-unit"
+            [(ngModel)]="filterUnit"
+            (ngModelChange)="onFilterChange()"
+          >
+            <option value="all">Todas autorizadas</option>
+            @for (unit of authorizedUnits(); track unit.id) {
+              <option [value]="unit.id">{{ unit.name }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          Profissional
+          <select
+            id="confirmation-doctor"
+            [(ngModel)]="filterDoctor"
+            (ngModelChange)="onFilterChange()"
+          >
+            <option value="all">Todos</option>
+            @for (doc of professionals(); track doc.id) {
+              <option [value]="doc.id">{{ doc.name }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          Status
+          <select
+            id="confirmation-appointment"
+            [(ngModel)]="filterStatus"
+            (ngModelChange)="onFilterChange()"
+          >
+            <option value="all">Todos</option>
+            <option value="SCHEDULED">Agendado</option>
+            <option value="CONFIRMED">Confirmado</option>
+            <option value="WAITING">Aguardando</option>
+            <option value="IN_PROGRESS">Em atendimento</option>
+            <option value="FINISHED">Finalizado</option>
+            <option value="CANCELLED">Cancelado</option>
+            <option value="ABSENT">Não compareceu</option>
+          </select>
+        </label>
+
+        <div style="display: flex; align-items: flex-end;">
+          <button type="button" class="button" id="confirmation-clear" (click)="clearFilters()">
+            Limpar filtros
+          </button>
+        </div>
+      </section>
+
+      <!-- Tabela -->
+      <section class="patients-card">
+        <div class="reception-table-heading">
+          <div>
+            <h2>Confirmações e lembretes</h2>
+            <p>{{ filteredRows().length }} consulta(s) encontrada(s)</p>
+          </div>
+        </div>
+
+        <div id="confirmation-results">
+          @if (isLoading()) {
+            <div class="patient-state" role="status">
+              <div class="spinner"></div>
+              <h2>Carregando confirmações...</h2>
+            </div>
+          } @else if (filteredRows().length === 0) {
+            <div class="patient-state">
+              <h2>Nenhuma consulta corresponde aos filtros</h2>
+              <p>Ajuste o período e filtros ou cadastre uma consulta na Agenda.</p>
+            </div>
+          } @else {
+            <div class="table-scroll">
+              <table class="patient-table confirmations-table">
+                <thead>
+                  <tr>
+                    <th>Consulta</th>
+                    <th>Paciente</th>
+                    <th>Profissional / unidade</th>
+                    <th>Status</th>
+                    <th>Canal / contato</th>
+                    <th>Comunicação</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of filteredRows(); track row.appointment.id) {
+                    <tr>
+                      <td>
+                        <strong>{{ row.appointment.date | date:'dd/MM/yyyy' }} · {{ row.appointment.time }}</strong>
+                      </td>
+                      <td>
+                        <strong>{{ row.appointment.patientName }}</strong>
+                      </td>
+                      <td>
+                        {{ row.appointment.doctorName }}
+                        <small style="display: block; color: var(--muted); font-size: 11px;">{{ row.appointment.unitName }}</small>
+                      </td>
+                      <td>
+                        <span class="status-badge status-{{ row.appointment.status.toLowerCase() }}">
+                          {{ row.appointment.status }}
+                        </span>
+                      </td>
+                      <td>
+                        WhatsApp
+                        <small style="display: block; color: var(--muted); font-size: 11px;">
+                          @if (!canManage()) {
+                            Contato protegido
+                          } @else {
+                            {{ row.appointment.patientPhone || 'Telefone não informado' }}
+                          }
+                        </small>
+                      </td>
+                      <td>
+                        <span class="communication-state" style="font-weight: 500;">
+                          {{ getCommunicationStateLabel(row) }}
+                        </span>
+                      </td>
+                      <td>
+                        <div class="row-actions" style="display: flex; gap: 6px; align-items: center;">
+                          @if (canManage()) {
+                            @if (!row.reminder) {
+                              <button
+                                type="button"
+                                class="table-action"
+                                [attr.data-confirm-prepare]="row.appointment.id"
+                                (click)="prepareReminder(row)"
+                              >
+                                Preparar
+                              </button>
+                            } @else {
+                              <button
+                                type="button"
+                                class="table-action"
+                                [attr.data-confirm-open]="row.reminder.id"
+                                (click)="openReminderDetail(row)"
+                              >
+                                Detalhes
+                              </button>
+
+                              @if (row.reminder.state === 'failed') {
+                                <button
+                                  type="button"
+                                  class="table-action"
+                                  [attr.data-confirm-send]="row.reminder.id"
+                                  (click)="openReminderDetail(row)"
+                                >
+                                  Repetir falha
+                                </button>
+                              }
+
+                              @if (row.reminder.state === 'awaiting') {
+                                <button
+                                  type="button"
+                                  class="table-action"
+                                  [attr.data-confirm-response]="row.reminder.id"
+                                  (click)="openResponseModal(row)"
+                                >
+                                  Simular resposta
+                                </button>
+                              }
+                            }
+                          } @else {
+                            <button
+                              type="button"
+                              class="table-action"
+                              [attr.data-confirm-status]="row.appointment.id"
+                              (click)="openReminderDetail(row)"
+                            >
+                              Ver status
+                            </button>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- Painel de Detalhes da Mensagem -->
+      @if (selectedRow(); as row) {
+        <app-drawer
+          [isOpen]="isDrawerOpen()"
+          [title]="row.appointment.patientName"
+          kicker="MENSAGEM DE DEMONSTRAÇÃO"
+          width="540px"
+          (closed)="closeDrawer()"
+        >
+          <div class="panel-body" id="panel">
+            <dl class="details" style="display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; margin-bottom: 20px; font-size: 14px;">
+              <dt style="color: var(--muted);">Paciente</dt>
+              <dd>{{ row.appointment.patientName }}</dd>
+
+              @if (canManage()) {
+                <dt style="color: var(--muted);">Destinatário</dt>
+                <dd>{{ row.reminder?.recipientName || row.appointment.patientName }} ({{ row.reminder?.recipientPhone || row.appointment.patientPhone }})</dd>
+              } @else {
+                <dt style="color: var(--muted);">Contato</dt>
+                <dd>Contato protegido</dd>
+              }
+
+              <dt style="color: var(--muted);">Consulta</dt>
+              <dd>{{ row.appointment.date | date:'fullDate' }} · {{ row.appointment.time }}</dd>
+
+              <dt style="color: var(--muted);">Profissional / unidade</dt>
+              <dd>{{ row.appointment.doctorName }} · {{ row.appointment.unitName }}</dd>
+
+              <dt style="color: var(--muted);">Canal</dt>
+              <dd>WhatsApp</dd>
+            </dl>
+
+            <div class="message-preview" style="background: #f6f9f7; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
+              <strong>Prévia neutra</strong>
+              <p style="margin-top: 6px; font-size: 14px; color: var(--ink);">
+                {{ row.reminder?.message || renderMessage(row.appointment) }}
+              </p>
+            </div>
+
+            <p class="info-note" style="font-size: 12px; color: var(--muted);">
+              Nenhum diagnóstico, prontuário, documento clínico ou valor financeiro é incluído.
+            </p>
+
+            @if (row.reminder && row.reminder.state === 'responded') {
+              <p style="margin-top: 12px; font-size: 13px;">
+                Resposta: <strong>Resposta registrada</strong>
+              </p>
+            }
+          </div>
+
+          <div class="panel-footer" style="display: flex; gap: 10px; justify-content: flex-end; padding: 16px; border-top: 1px solid var(--line);">
+            <button type="button" class="button" id="reminder-close" (click)="closeDrawer()">
+              Fechar
+            </button>
+
+            @if (canManage() && row.reminder && (row.reminder.state === 'prepared' || row.reminder.state === 'failed')) {
+              <label class="field compact-field" style="margin: 0; display: flex; align-items: center; gap: 6px;">
+                <span style="font-size: 13px;">Resultado:</span>
+                <select [(ngModel)]="sendResultMode" id="send-result" style="padding: 4px 8px;">
+                  <option value="success">Sucesso simulado</option>
+                  <option value="failure">Falha simulada</option>
+                </select>
+              </label>
+
+              <button
+                type="button"
+                class="button primary"
+                id="simulate-send"
+                [disabled]="isSending()"
+                (click)="simulateSend(row.reminder.id)"
+              >
+                Simular envio
+              </button>
+            }
+
+            @if (canManage() && row.reminder && row.reminder.state === 'awaiting') {
+              <button
+                type="button"
+                class="button primary"
+                id="open-response"
+                (click)="openResponseModal(row)"
+              >
+                Simular resposta do paciente
+              </button>
+            }
+          </div>
+        </app-drawer>
+      }
+
+      <!-- Modal de Simulação de Resposta -->
+      @if (isResponseModalOpen() && responseRow()) {
+        <div class="modal-backdrop" (click)="closeResponseModal()">
+          <div class="modal-container" (click)="$event.stopPropagation()" style="max-width: 480px; width: 100%;">
+            <header class="modal-header">
+              <span class="eyebrow">RESPOSTA DE DEMONSTRAÇÃO</span>
+              <h3>Simular resposta do paciente</h3>
+            </header>
+
+            <form id="response-form" class="panel-form" (ngSubmit)="submitResponse()">
+              <div class="panel-body" style="padding: 16px;">
+                <p style="font-size: 14px; font-weight: 500; margin-bottom: 14px;">
+                  {{ responseRow()!.appointment.patientName }} · {{ responseRow()!.appointment.date | date:'dd/MM/yyyy' }} às {{ responseRow()!.appointment.time }}
+                </p>
+
+                <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;">
+                  <label class="check-field" style="font-size: 14px;">
+                    <input type="radio" name="response" value="confirm" [(ngModel)]="responseType" />
+                    <span>Confirmar presença</span>
+                  </label>
+
+                  <label class="check-field" style="font-size: 14px;">
+                    <input type="radio" name="response" value="cancel" [(ngModel)]="responseType" />
+                    <span>Cancelar consulta</span>
+                  </label>
+
+                  <label class="check-field" style="font-size: 14px;">
+                    <input type="radio" name="response" value="reschedule" [(ngModel)]="responseType" />
+                    <span>Solicitar remarcação</span>
+                  </label>
+                </div>
+
+                <p class="help" style="font-size: 12px; color: var(--muted);">
+                  Confirmar não registra chegada. Cancelar não altera cobranças nem cria estorno. Remarcação cria pendência e preserva o horário.
+                </p>
+              </div>
+
+              <div class="panel-footer" style="display: flex; gap: 10px; justify-content: flex-end; padding: 16px; border-top: 1px solid var(--line);">
+                <button type="button" class="button" id="response-back" (click)="closeResponseModal()">
+                  Voltar
+                </button>
+                <button type="submit" class="button primary" [disabled]="isSubmittingResponse()">
+                  Registrar resposta simulada
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      }
+    }
+  `
+})
+export class ConfirmationsPageComponent implements OnInit {
+  private readonly confirmationsService = inject(ConfirmationsService);
+  private readonly agendaService = inject(AgendaService);
+  private readonly authService = inject(AuthService);
+  private readonly contextService = inject(ClinicContextService);
+  private readonly toast = inject(ToastService);
+  private readonly dialog = inject(DialogService);
+
+  readonly activeTab = signal<'list' | 'settings'>('list');
+  readonly rows = signal<AppointmentWithReminder[]>([]);
+  readonly professionals = signal<ProfessionalResponseDto[]>([]);
+  readonly isLoading = signal<boolean>(true);
+
+  // Filters
+  filterQuery = '';
+  filterFrom = new Date().toISOString().slice(0, 10);
+  filterTo = '';
+  filterUnit = 'all';
+  filterDoctor = 'all';
+  filterStatus = 'all';
+
+  // Settings tab
+  settings: ConfirmationSettingsDto = {
+    leadHours: 24,
+    windowStart: '08:00',
+    windowEnd: '20:00',
+    template: 'Olá, {paciente}! Lembramos de sua consulta com {medico} no dia {data} às {horario} na unidade {unidade}. Responda SIM para confirmar.'
+  };
+  readonly isSavingSettings = signal<boolean>(false);
+
+  // Drawer
+  readonly isDrawerOpen = signal<boolean>(false);
+  readonly selectedRow = signal<AppointmentWithReminder | null>(null);
+  sendResultMode: 'success' | 'failure' = 'success';
+  readonly isSending = signal<boolean>(false);
+
+  // Response modal
+  readonly isResponseModalOpen = signal<boolean>(false);
+  readonly responseRow = signal<AppointmentWithReminder | null>(null);
+  responseType: 'confirm' | 'cancel' | 'reschedule' = 'confirm';
+  readonly isSubmittingResponse = signal<boolean>(false);
+
+  readonly canManage = computed(() => {
+    const user = this.authService.currentUser();
+    if (!user) return false;
+    return user.role === 'ADMIN' || user.role === 'RECEPTIONIST';
+  });
+
+  readonly isAdmin = computed(() => {
+    const user = this.authService.currentUser();
+    return user?.role === 'ADMIN';
+  });
+
+  readonly authorizedUnits = computed(() => {
+    return this.contextService.units();
+  });
+
+  readonly filteredRows = computed(() => {
+    let list = this.rows();
+    const q = this.filterQuery.trim().toLowerCase();
+    if (q) {
+      list = list.filter(r => r.appointment.patientName.toLowerCase().includes(q));
+    }
+    if (this.filterFrom) {
+      list = list.filter(r => r.appointment.date >= this.filterFrom);
+    }
+    if (this.filterTo) {
+      list = list.filter(r => r.appointment.date <= this.filterTo);
+    }
+    if (this.filterUnit !== 'all') {
+      list = list.filter(r => r.appointment.unitId === this.filterUnit);
+    }
+    if (this.filterDoctor !== 'all') {
+      list = list.filter(r => r.appointment.doctorId === this.filterDoctor);
+    }
+    if (this.filterStatus !== 'all') {
+      list = list.filter(r => r.appointment.status === this.filterStatus);
+    }
+    return list;
+  });
+
+  readonly previewMessage = computed(() => {
+    return this.renderMessage();
+  });
+
+  ngOnInit(): void {
+    this.loadCatalog();
+    this.loadAppointments();
+    if (this.isAdmin()) {
+      this.loadSettings();
+    }
+  }
+
+  loadCatalog(): void {
+    this.agendaService.getProfessionals(false).subscribe({
+      next: (docs) => this.professionals.set(docs)
+    });
+  }
+
+  loadSettings(): void {
+    this.confirmationsService.getSettings().subscribe({
+      next: (s) => {
+        this.settings = s;
+      }
+    });
+  }
+
+  loadAppointments(): void {
+    this.isLoading.set(true);
+    const user = this.authService.currentUser();
+    const doctorId = user?.role === 'DOCTOR' ? (user.professionalId || undefined) : undefined;
+
+    this.agendaService.listAppointments(undefined, doctorId).subscribe({
+      next: (appts) => {
+        this.rows.set(appts.map(a => ({ appointment: a })));
+        this.isLoading.set(false);
+      },
+      error: () => {
+        this.isLoading.set(false);
+      }
+    });
+  }
+
+  openSettingsTab(): void {
+    this.activeTab.set('settings');
+    this.loadSettings();
+  }
+
+  saveSettings(): void {
+    this.isSavingSettings.set(true);
+    this.confirmationsService.updateSettings(this.settings).subscribe({
+      next: (s) => {
+        this.settings = s;
+        this.isSavingSettings.set(false);
+        this.toast.show('Preferências salvas.');
+      },
+      error: (err) => {
+        this.isSavingSettings.set(false);
+        this.toast.show(err.error?.detail || 'Erro ao salvar preferências.');
+      }
+    });
+  }
+
+  onFilterChange(): void {}
+
+  clearFilters(): void {
+    this.filterQuery = '';
+    this.filterFrom = '';
+    this.filterTo = '';
+    this.filterUnit = 'all';
+    this.filterDoctor = 'all';
+    this.filterStatus = 'all';
+  }
+
+  getCommunicationStateLabel(row: AppointmentWithReminder): string {
+    if (!row.reminder) return 'Não preparado';
+    switch (row.reminder.state) {
+      case 'prepared': return 'Preparado para simulação';
+      case 'sent':
+      case 'awaiting': return 'Aguardando resposta';
+      case 'failed': return 'Falha simulada';
+      case 'responded': return 'Resposta registrada';
+      case 'stale': return 'Mensagem desatualizada';
+      default: return 'Não preparado';
+    }
+  }
+
+  prepareReminder(row: AppointmentWithReminder): void {
+    this.confirmationsService.prepareReminder(row.appointment.id, true).subscribe({
+      next: (rem) => {
+        row.reminder = rem;
+        this.selectedRow.set(row);
+        this.isDrawerOpen.set(true);
+        this.toast.show('Confira a mensagem e o destinatário.');
+      },
+      error: (err) => {
+        this.toast.show(err.error?.detail || 'Erro ao preparar lembrete.');
+      }
+    });
+  }
+
+  openReminderDetail(row: AppointmentWithReminder): void {
+    this.selectedRow.set(row);
+    this.isDrawerOpen.set(true);
+  }
+
+  closeDrawer(): void {
+    this.isDrawerOpen.set(false);
+    this.selectedRow.set(null);
+  }
+
+  simulateSend(reminderId: string): void {
+    this.isSending.set(true);
+    this.confirmationsService.sendReminder(reminderId, { result: this.sendResultMode }).subscribe({
+      next: (updatedRem) => {
+        this.isSending.set(false);
+        const row = this.selectedRow();
+        if (row) {
+          row.reminder = updatedRem;
+        }
+        this.toast.show(
+          this.sendResultMode === 'success'
+            ? 'Envio simulado concluído. Nenhuma mensagem real foi enviada.'
+            : 'Falha simulada registrada.'
+        );
+      },
+      error: (err) => {
+        this.isSending.set(false);
+        this.toast.show(err.error?.detail || 'Erro ao simular envio.');
+      }
+    });
+  }
+
+  openResponseModal(row: AppointmentWithReminder): void {
+    this.responseRow.set(row);
+    this.responseType = 'confirm';
+    this.isResponseModalOpen.set(true);
+  }
+
+  closeResponseModal(): void {
+    this.isResponseModalOpen.set(false);
+    this.responseRow.set(null);
+  }
+
+  submitResponse(): void {
+    const row = this.responseRow();
+    if (!row || !row.reminder) return;
+
+    this.isSubmittingResponse.set(true);
+    this.confirmationsService.recordResponse(row.reminder.id, { type: this.responseType }).subscribe({
+      next: (updatedRem) => {
+        this.isSubmittingResponse.set(false);
+        row.reminder = updatedRem;
+        if (this.responseType === 'confirm') {
+          row.appointment.status = AppointmentStatus.CONFIRMED;
+        } else if (this.responseType === 'cancel') {
+          row.appointment.status = AppointmentStatus.CANCELLED;
+        }
+        this.closeResponseModal();
+        this.closeDrawer();
+        this.toast.show('Resposta simulada registrada.');
+      },
+      error: (err) => {
+        this.isSubmittingResponse.set(false);
+        this.toast.show(err.error?.detail || 'Erro ao registrar resposta simulada.');
+      }
+    });
+  }
+
+  renderMessage(appt?: AppointmentResponseDto): string {
+    const p = appt?.patientName || 'Ana Beatriz';
+    const doc = appt?.doctorName || 'Dra. Helena';
+    const date = appt?.date ? appt.date.split('-').reverse().join('/') : '22/09/2026';
+    const time = appt?.time || '10:00';
+    const unit = appt?.unitName || 'Unidade Centro';
+    const addr = 'Av. Principal, 100';
+
+    return (this.settings.template || '')
+      .replace('{paciente}', p)
+      .replace('{medico}', doc)
+      .replace('{data}', date)
+      .replace('{horario}', time)
+      .replace('{unidade}', unit)
+      .replace('{endereco}', addr);
+  }
+}

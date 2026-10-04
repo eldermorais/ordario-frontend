@@ -1,0 +1,75 @@
+import { Injectable, inject } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import {
+  ClinicalDocumentStatus,
+  ClinicalDocumentType,
+  DocumentCancelDto,
+  DocumentCompleteDto,
+  DocumentCreateDto,
+  DocumentDraftDto,
+  DocumentResponseDto
+} from '../../../models/document.models';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class DocumentsService {
+  private readonly http = inject(HttpClient);
+
+  listDocuments(
+    patientId?: string,
+    encounterId?: string,
+    type?: string,
+    status?: string
+  ): Observable<DocumentResponseDto[]> {
+    let params = new HttpParams();
+    if (patientId) params = params.set('patientId', patientId);
+    if (encounterId) params = params.set('encounterId', encounterId);
+    if (type && type !== 'all') params = params.set('type', type);
+    if (status && status !== 'all') params = params.set('status', status);
+
+    return this.http.get<DocumentResponseDto[]>('/api/documents', { params });
+  }
+
+  getById(id: string): Observable<DocumentResponseDto> {
+    return this.http.get<DocumentResponseDto>(`/api/documents/${id}`);
+  }
+
+  listByEncounter(encounterId: string): Observable<DocumentResponseDto[]> {
+    return this.http.get<DocumentResponseDto[]>(`/api/documents/by-encounter/${encounterId}`);
+  }
+
+  listByPatient(patientId: string): Observable<DocumentResponseDto[]> {
+    return this.http.get<DocumentResponseDto[]>(`/api/documents/by-patient/${patientId}`);
+  }
+
+  create(encounterId: string, dto: DocumentCreateDto): Observable<DocumentResponseDto> {
+    return this.http.post<DocumentResponseDto>(`/api/documents/by-encounter/${encounterId}`, dto);
+  }
+
+  createStandalone(patientId: string, unitId?: string, originalDocumentId?: string): Observable<DocumentResponseDto> {
+    let params = new HttpParams();
+    if (unitId) params = params.set('unitId', unitId);
+    if (originalDocumentId) params = params.set('originalDocumentId', originalDocumentId);
+    return this.http.post<DocumentResponseDto>(`/api/documents/by-patient/${patientId}`, null, { params });
+  }
+
+  updateDraft(id: string, dto: DocumentDraftDto): Observable<DocumentResponseDto> {
+    return this.http.put<DocumentResponseDto>(`/api/documents/${id}/draft`, dto);
+  }
+
+  complete(id: string, dto: DocumentCompleteDto): Observable<DocumentResponseDto> {
+    return this.http.post<DocumentResponseDto>(`/api/documents/${id}/complete`, dto);
+  }
+
+  cancel(id: string, dto: DocumentCancelDto): Observable<DocumentResponseDto> {
+    return this.http.post<DocumentResponseDto>(`/api/documents/${id}/cancel`, dto);
+  }
+
+  discard(id: string, version?: number): Observable<DocumentResponseDto> {
+    let params = new HttpParams();
+    if (version != null) params = params.set('version', version.toString());
+    return this.http.post<DocumentResponseDto>(`/api/documents/${id}/discard`, null, { params });
+  }
+}

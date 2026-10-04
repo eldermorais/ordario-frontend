@@ -1,0 +1,123 @@
+import { Routes } from '@angular/router';
+import { authGuard } from './core/auth/auth.guard';
+import { roleGuard } from './core/auth/role.guard';
+
+export const routes: Routes = [
+  // Rotas Públicas
+  {
+    path: 'login',
+    loadComponent: () =>
+      import('./features/auth/login/login.component').then((m) => m.LoginComponent)
+  },
+  {
+    path: '403',
+    loadComponent: () =>
+      import('./features/auth/forbidden/forbidden.component').then((m) => m.ForbiddenComponent)
+  },
+
+  // Rotas Autenticadas
+  {
+    path: 'agenda',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/agenda/agenda-page.component').then((m) => m.AgendaPageComponent)
+  },
+  {
+    path: 'pacientes',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/patients/patients-page.component').then((m) => m.PatientsPageComponent)
+  },
+  {
+    path: 'recepcao',
+    canActivate: [authGuard, roleGuard(['ADMIN', 'RECEPTIONIST'])],
+    loadComponent: () =>
+      import('./features/reception/reception-page.component').then((m) => m.ReceptionPageComponent)
+  },
+  {
+    path: 'atendimento',
+    canActivate: [authGuard, roleGuard(['DOCTOR'])],
+    loadComponent: () =>
+      import('./features/clinical/encounter-list/encounter-list.component').then((m) => m.EncounterListComponent)
+  },
+  {
+    path: 'atendimento/:id',
+    canActivate: [authGuard, roleGuard(['DOCTOR'])],
+    loadComponent: () =>
+      import('./features/clinical/encounter-workspace/encounter-workspace.component').then((m) => m.EncounterWorkspaceComponent)
+  },
+  {
+    path: 'atendimentos',
+    redirectTo: 'atendimento',
+    pathMatch: 'full'
+  },
+  {
+    path: 'atendimentos/:id',
+    redirectTo: 'atendimento/:id',
+    pathMatch: 'full'
+  },
+  {
+    path: 'prontuario/:patientId',
+    canActivate: [authGuard, roleGuard(['DOCTOR', 'ADMIN'])],
+    loadComponent: () =>
+      import('./features/clinical/chart/patient-chart.component').then((m) => m.PatientChartComponent)
+  },
+  {
+    path: 'documentos',
+    canActivate: [authGuard, roleGuard(['DOCTOR', 'ADMIN', 'RECEPTIONIST'])],
+    loadComponent: () =>
+      import('./features/documents/documents-page.component').then((m) => m.DocumentsPageComponent)
+  },
+  {
+    path: 'financeiro',
+    canActivate: [authGuard, roleGuard(['ADMIN', 'RECEPTIONIST'])],
+    loadComponent: () =>
+      import('./features/finance/finance-page.component').then((m) => m.FinancePageComponent)
+  },
+  {
+    path: 'usuarios',
+    canActivate: [authGuard, roleGuard(['ADMIN'])],
+    loadComponent: () =>
+      import('./features/settings/settings-page.component').then((m) => m.SettingsPageComponent)
+  },
+  {
+    path: 'dashboard',
+    canActivate: [authGuard, roleGuard(['ADMIN'])],
+    loadComponent: () =>
+      import('./features/dashboard/dashboard-page.component').then((m) => m.DashboardPageComponent)
+  },
+  {
+    path: 'painel',
+    redirectTo: 'dashboard',
+    pathMatch: 'full'
+  },
+  {
+    path: 'retornos',
+    canActivate: [authGuard, roleGuard(['ADMIN', 'RECEPTIONIST'])],
+    loadComponent: () =>
+      import('./features/returns/returns-page.component').then((m) => m.ReturnsPageComponent)
+  },
+  {
+    path: 'confirmacoes',
+    canActivate: [authGuard, roleGuard(['ADMIN', 'RECEPTIONIST', 'DOCTOR'])],
+    loadComponent: () =>
+      import('./features/confirmations/confirmations-page.component').then((m) => m.ConfirmationsPageComponent)
+  },
+  {
+    path: 'configuracoes',
+    canActivate: [authGuard, roleGuard(['ADMIN'])],
+    loadComponent: () =>
+      import('./features/settings/settings-page.component').then((m) => m.SettingsPageComponent)
+  },
+
+  // Redirecionamento Padrão
+  {
+    path: '',
+    redirectTo: 'agenda',
+    pathMatch: 'full'
+  },
+  {
+    path: '**',
+    redirectTo: 'agenda'
+  }
+];

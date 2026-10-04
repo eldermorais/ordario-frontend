@@ -1,0 +1,2148 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { SettingsService } from './services/settings.service';
+import { ClinicContextService } from '../../core/context/clinic-context.service';
+import { ToastService } from '../../core/services/toast.service';
+import { DialogService } from '../../core/services/dialog.service';
+import {
+  UserCreateDto,
+  UserResponseDto,
+  UserRole,
+  UserUpdateDto
+} from '../../models/auth.models';
+import {
+  ClinicResponseDto,
+  ClinicUpdateDto,
+  UnitRequestDto,
+  UnitResponseDto
+} from '../../models/clinic.models';
+import {
+  ProcedureDto,
+  ProfessionalResponseDto,
+  SpecialtyDto
+} from '../../models/catalog.models';
+import { IconComponent } from '../../shared/components/icon/icon.component';
+import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
+import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
+
+export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 'users';
+
+@Component({
+  selector: 'app-settings-page',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    IconComponent,
+    AvatarComponent,
+    DrawerComponent
+  ],
+  template: `
+    <!-- Cabeçalho da Página -->
+    <div class="page-heading">
+      <div>
+        <div class="eyebrow">ADMINISTRAÇÃO</div>
+        <h1>Configurações da Clínica</h1>
+        <p>Dados cadastrais, unidades de atendimento, catálogo clínico e controle de operadores RBAC.</p>
+      </div>
+      <div class="heading-actions">
+        @if (activeTab() === 'clinic') {
+          <button type="button" class="button primary" (click)="openEditClinicDrawer()">
+            <app-icon [name]="'edit'" [size]="18" />
+            Editar Dados da Clínica
+          </button>
+        } @else if (activeTab() === 'units') {
+          <button type="button" class="button primary" (click)="openCreateUnitDrawer()">
+            <app-icon [name]="'plus'" [size]="18" />
+            Nova Unidade
+          </button>
+        } @else if (activeTab() === 'users') {
+          <button type="button" class="button primary" (click)="openCreateUserDrawer()">
+            <app-icon [name]="'plus'" [size]="18" />
+            Novo Operador
+          </button>
+        }
+      </div>
+    </div>
+
+    <!-- Navegação por Abas -->
+    <div class="settings-tabs">
+      <button
+        type="button"
+        class="settings-tab-btn"
+        [class.active]="activeTab() === 'clinic'"
+        (click)="setTab('clinic')"
+      >
+        <app-icon [name]="'clinic'" [size]="18" />
+        Dados da Clínica
+      </button>
+
+      <button
+        type="button"
+        class="settings-tab-btn"
+        [class.active]="activeTab() === 'units'"
+        (click)="setTab('units')"
+      >
+        <app-icon [name]="'calendar'" [size]="18" />
+        Unidades
+        <span class="tab-badge">{{ units().length }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="settings-tab-btn"
+        [class.active]="activeTab() === 'professionals'"
+        (click)="setTab('professionals')"
+      >
+        <app-icon [name]="'user-doctor'" [size]="18" />
+        Profissionais
+        <span class="tab-badge">{{ professionals().length }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="settings-tab-btn"
+        [class.active]="activeTab() === 'procedures'"
+        (click)="setTab('procedures')"
+      >
+        <app-icon [name]="'clipboard'" [size]="18" />
+        Procedimentos e Especialidades
+        <span class="tab-badge">{{ procedures().length }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="settings-tab-btn"
+        [class.active]="activeTab() === 'users'"
+        (click)="setTab('users')"
+      >
+        <app-icon [name]="'users'" [size]="18" />
+        Operadores e Acessos
+        <span class="tab-badge">{{ users().length }}</span>
+      </button>
+    </div>
+
+    <!-- CONTEÚDO DAS ABAS -->
+
+    <!-- ========================================== -->
+    <!-- ABA 1: DADOS DA CLÍNICA                     -->
+    <!-- ========================================== -->
+    @if (activeTab() === 'clinic') {
+      <div class="settings-card">
+        <div class="card-header-row">
+          <div>
+            <h2>Identificação e Informações Cadastrais</h2>
+            <p class="section-desc">Dados oficiais utilizados para faturamento, receitas e documentos clínicos.</p>
+          </div>
+          <button type="button" class="button secondary" (click)="openEditClinicDrawer()">
+            <app-icon [name]="'edit'" [size]="16" />
+            Editar Dados
+          </button>
+        </div>
+
+        @if (isLoadingClinic()) {
+          <div class="patient-state" role="status">
+            <div class="spinner"></div>
+            <h2>Carregando informações da clínica...</h2>
+          </div>
+        } @else if (clinicData()) {
+          <dl class="settings-summary-grid">
+            <div class="summary-item">
+              <dt>Nome Fantasia</dt>
+              <dd><strong>{{ clinicData()?.name }}</strong></dd>
+            </div>
+            <div class="summary-item">
+              <dt>Razão Social</dt>
+              <dd>{{ clinicData()?.tradeName || 'Não informada' }}</dd>
+            </div>
+            <div class="summary-item">
+              <dt>CNPJ</dt>
+              <dd>{{ clinicData()?.cnpj || 'Não cadastrado' }}</dd>
+            </div>
+            <div class="summary-item">
+              <dt>Telefone Geral</dt>
+              <dd>{{ clinicData()?.phone || 'Não informado' }}</dd>
+            </div>
+            <div class="summary-item">
+              <dt>E-mail Oficial</dt>
+              <dd>{{ clinicData()?.email || 'Não informado' }}</dd>
+            </div>
+          </dl>
+
+          <div class="clinic-info-banner">
+            <app-icon [name]="'check'" [size]="20" />
+            <div>
+              <strong>Configurações ativas e em conformidade</strong>
+              <p>Os dados acima são exibidos automaticamente nos cabeçalhos de receitas, atestados e faturas da clínica.</p>
+            </div>
+          </div>
+        } @else {
+          <div class="patient-state">
+            <app-icon [name]="'clinic'" [size]="40" />
+            <h2>Dados da clínica não encontrados</h2>
+            <p>Não foi possível recuperar os dados da clínica atual.</p>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- ========================================== -->
+    <!-- ABA 2: UNIDADES DE ATENDIMENTO             -->
+    <!-- ========================================== -->
+    @if (activeTab() === 'units') {
+      <section class="patients-card">
+        <div class="patient-list-toolbar">
+          <label class="field patient-search-field">
+            Buscar unidade
+            <div class="search-input">
+              <app-icon [name]="'search'" [size]="18" />
+              <input
+                type="search"
+                [(ngModel)]="searchUnitQuery"
+                placeholder="Buscar por nome ou código curto..."
+                autocomplete="off"
+              />
+            </div>
+          </label>
+
+          <label class="field" style="max-width: 180px;">
+            Situação
+            <select [(ngModel)]="unitStatusFilter">
+              <option value="ALL">Todas as situações</option>
+              <option value="ACTIVE">Apenas ativas</option>
+              <option value="INACTIVE">Apenas inativas</option>
+            </select>
+          </label>
+
+          <div class="patient-total">
+            <strong>{{ filteredUnits().length }}</strong>
+            <span>{{ filteredUnits().length === 1 ? 'unidade exibida' : 'unidades exibidas' }}</span>
+          </div>
+        </div>
+
+        @if (isLoadingUnits()) {
+          <div class="patient-state" role="status">
+            <div class="spinner"></div>
+            <h2>Carregando unidades...</h2>
+          </div>
+        } @else if (filteredUnits().length === 0) {
+          <div class="patient-state">
+            <app-icon [name]="'clinic'" [size]="40" />
+            <h2>Nenhuma unidade encontrada</h2>
+            <p>Tente ajustar os filtros ou cadastre uma nova unidade.</p>
+            <button type="button" class="button primary" (click)="openCreateUnitDrawer()">
+              Nova Unidade
+            </button>
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table class="patient-table">
+              <caption class="sr-only">Unidades de Atendimento</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Unidade</th>
+                  <th scope="col">Código</th>
+                  <th scope="col">Cidade / UF</th>
+                  <th scope="col">Fuso Horário</th>
+                  <th scope="col">Telefone</th>
+                  <th scope="col">Situação</th>
+                  <th scope="col" style="text-align: right;">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (u of filteredUnits(); track u.id) {
+                  <tr>
+                    <td>
+                      <strong>{{ u.name }}</strong>
+                    </td>
+                    <td>
+                      <span class="unit-code-badge">{{ u.code }}</span>
+                    </td>
+                    <td>
+                      @if (u.address?.city) {
+                        {{ u.address?.city }} / {{ u.address?.state }}
+                      } @else {
+                        <span style="color: var(--muted);">—</span>
+                      }
+                    </td>
+                    <td>
+                      <code>{{ u.timeZone }}</code>
+                    </td>
+                    <td>{{ u.phone || '—' }}</td>
+                    <td>
+                      <span class="settings-status" [class.active]="u.active" [class.inactive]="!u.active">
+                        {{ u.active ? 'Ativa' : 'Inativa' }}
+                      </span>
+                    </td>
+                    <td style="text-align: right;">
+                      <div class="row-actions" style="justify-content: flex-end;">
+                        <button type="button" class="table-action" (click)="openEditUnitDrawer(u)">
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          class="table-action"
+                          [style.color]="u.active ? 'var(--danger)' : 'var(--primary)'"
+                          (click)="toggleUnitStatus(u)"
+                        >
+                          {{ u.active ? 'Inativar' : 'Reativar' }}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ========================================== -->
+    <!-- ABA 3: PROFISSIONAIS DE SAÚDE               -->
+    <!-- ========================================== -->
+    @if (activeTab() === 'professionals') {
+      <section class="patients-card">
+        <div class="patient-list-toolbar">
+          <label class="field patient-search-field">
+            Buscar profissional
+            <div class="search-input">
+              <app-icon [name]="'search'" [size]="18" />
+              <input
+                type="search"
+                [(ngModel)]="searchDoctorQuery"
+                placeholder="Buscar por nome, CRM ou especialidade..."
+                autocomplete="off"
+              />
+            </div>
+          </label>
+
+          <label class="field" style="max-width: 180px;">
+            Situação
+            <select [(ngModel)]="doctorStatusFilter">
+              <option value="ALL">Todos os status</option>
+              <option value="ACTIVE">Ativos</option>
+              <option value="INACTIVE">Inativos</option>
+            </select>
+          </label>
+
+          <div class="patient-total">
+            <strong>{{ filteredProfessionals().length }}</strong>
+            <span>{{ filteredProfessionals().length === 1 ? 'profissional' : 'profissionais' }}</span>
+          </div>
+        </div>
+
+        @if (isLoadingDoctors()) {
+          <div class="patient-state" role="status">
+            <div class="spinner"></div>
+            <h2>Carregando corpo clínico...</h2>
+          </div>
+        } @else if (filteredProfessionals().length === 0) {
+          <div class="patient-state">
+            <app-icon [name]="'user-doctor'" [size]="40" />
+            <h2>Nenhum profissional encontrado</h2>
+            <p>Verifique os filtros de busca informados.</p>
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table class="patient-table">
+              <caption class="sr-only">Corpo Clínico e Profissionais</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Profissional</th>
+                  <th scope="col">Conselho / Registro</th>
+                  <th scope="col">Especialidade Principal</th>
+                  <th scope="col">Situação</th>
+                  <th scope="col" style="text-align: right;">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (doc of filteredProfessionals(); track doc.id) {
+                  <tr>
+                    <td>
+                      <div class="table-patient">
+                        <app-avatar
+                          [initials]="doc.initials || getInitials(doc.name)"
+                          [color]="doc.color || 'blue'"
+                          size="small"
+                        />
+                        <div>
+                          <strong>{{ doc.name }}</strong>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <code>{{ doc.professionalCouncil }} {{ doc.registrationNumber }}</code>
+                    </td>
+                    <td>
+                      <span class="specialty-badge">{{ doc.specialtyName }}</span>
+                    </td>
+                    <td>
+                      <span class="settings-status" [class.active]="doc.active" [class.inactive]="!doc.active">
+                        {{ doc.active ? 'Ativo' : 'Inativo' }}
+                      </span>
+                    </td>
+                    <td style="text-align: right;">
+                      <button
+                        type="button"
+                        class="table-action"
+                        [style.color]="doc.active ? 'var(--danger)' : 'var(--primary)'"
+                        (click)="toggleDoctorStatus(doc)"
+                      >
+                        {{ doc.active ? 'Inativar' : 'Reativar' }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ========================================== -->
+    <!-- ABA 4: PROCEDIMENTOS E ESPECIALIDADES       -->
+    <!-- ========================================== -->
+    @if (activeTab() === 'procedures') {
+      <div class="dual-catalog-grid">
+        <!-- Procedimentos -->
+        <section class="patients-card">
+          <div class="patient-list-toolbar">
+            <div>
+              <h2 style="font-size: 1.15rem; margin: 0;">Procedimentos Clínicos</h2>
+              <p style="margin: 0; color: var(--muted); font-size: 0.85rem;">
+                Tipos de consultas, exames e durações padrão.
+              </p>
+            </div>
+            <div class="patient-total">
+              <strong>{{ procedures().length }}</strong>
+              <span>itens</span>
+            </div>
+          </div>
+
+          @if (isLoadingProcedures()) {
+            <div class="patient-state" role="status">
+              <div class="spinner"></div>
+              <h2>Carregando procedimentos...</h2>
+            </div>
+          } @else {
+            <div class="table-scroll">
+              <table class="patient-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Procedimento</th>
+                    <th scope="col">Código</th>
+                    <th scope="col">Duração</th>
+                    <th scope="col">Valor Base</th>
+                    <th scope="col">Situação</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of procedures(); track p.id) {
+                    <tr>
+                      <td><strong>{{ p.name }}</strong></td>
+                      <td><code>{{ p.code }}</code></td>
+                      <td>{{ p.defaultDurationMinutes || p.durationMinutes || 30 }} min</td>
+                      <td>{{ formatMoney(p.priceCents) }}</td>
+                      <td>
+                        <span class="settings-status" [class.active]="p.active" [class.inactive]="!p.active">
+                          {{ p.active ? 'Ativo' : 'Inativo' }}
+                        </span>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <!-- Especialidades -->
+        <section class="patients-card">
+          <div class="patient-list-toolbar">
+            <div>
+              <h2 style="font-size: 1.15rem; margin: 0;">Especialidades</h2>
+              <p style="margin: 0; color: var(--muted); font-size: 0.85rem;">
+                Áreas de atuação médica habilitadas.
+              </p>
+            </div>
+            <div class="patient-total">
+              <strong>{{ specialties().length }}</strong>
+              <span>especialidades</span>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="patient-table">
+              <thead>
+                <tr>
+                  <th scope="col">Nome</th>
+                  <th scope="col">Código</th>
+                  <th scope="col">Descrição</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (spec of specialties(); track spec.id || spec.code) {
+                  <tr>
+                    <td><strong>{{ spec.name }}</strong></td>
+                    <td><code>{{ spec.code }}</code></td>
+                    <td style="color: var(--muted);">{{ spec.description || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    }
+
+    <!-- ========================================== -->
+    <!-- ABA 5: USUÁRIOS E OPERADORES (RBAC)         -->
+    <!-- ========================================== -->
+    @if (activeTab() === 'users') {
+      <section class="patients-card">
+        <div class="patient-list-toolbar">
+          <label class="field patient-search-field">
+            Buscar operador
+            <div class="search-input">
+              <app-icon [name]="'search'" [size]="18" />
+              <input
+                type="search"
+                [(ngModel)]="searchUserQuery"
+                placeholder="Buscar por nome ou e-mail..."
+                autocomplete="off"
+              />
+            </div>
+          </label>
+
+          <label class="field" style="max-width: 200px;">
+            Perfil de acesso
+            <select [(ngModel)]="roleFilter" (ngModelChange)="loadUsers()">
+              <option value="ALL">Todos os perfis</option>
+              <option value="ADMIN">Administrador</option>
+              <option value="DOCTOR">Médico / Especialista</option>
+              <option value="RECEPTIONIST">Recepção</option>
+            </select>
+          </label>
+
+          <div class="patient-total">
+            <strong>{{ filteredUsers().length }}</strong>
+            <span>{{ filteredUsers().length === 1 ? 'operador cadastrado' : 'operadores cadastrados' }}</span>
+          </div>
+        </div>
+
+        @if (isLoadingUsers()) {
+          <div class="patient-state" role="status">
+            <div class="spinner"></div>
+            <h2>Carregando operadores...</h2>
+          </div>
+        } @else if (filteredUsers().length === 0) {
+          <div class="patient-state">
+            <app-icon [name]="'users'" [size]="40" />
+            <h2>Nenhum operador encontrado</h2>
+            <p>Tente ajustar os filtros ou crie um novo operador.</p>
+            <button type="button" class="button primary" (click)="openCreateUserDrawer()">
+              Cadastrar Operador
+            </button>
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table class="patient-table">
+              <caption class="sr-only">Lista de Operadores e Usuários</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Operador</th>
+                  <th scope="col">Perfil</th>
+                  <th scope="col">Vínculo Profissional</th>
+                  <th scope="col">Unidades</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" style="text-align: right;">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (user of filteredUsers(); track user.id) {
+                  <tr>
+                    <td>
+                      <div class="table-patient">
+                        <app-avatar
+                          [initials]="getInitials(user.name)"
+                          [color]="user.role === 'DOCTOR' ? 'blue' : (user.role === 'ADMIN' ? 'violet' : 'teal')"
+                          size="small"
+                        />
+                        <div>
+                          <strong>{{ user.name }}</strong>
+                          <small style="display: block; color: var(--muted);">{{ user.email }}</small>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <span class="role-pill" [class]="'role-' + user.role.toLowerCase()">
+                        {{ getRoleLabel(user.role) }}
+                      </span>
+                    </td>
+                    <td>
+                      @if (user.professionalName) {
+                        <span>{{ user.professionalName }}</span>
+                      } @else {
+                        <span style="color: var(--muted);">—</span>
+                      }
+                    </td>
+                    <td>
+                      <div class="unit-tags">
+                        @for (unitId of user.assignedUnitIds; track unitId) {
+                          <span class="unit-tag">{{ getUnitCode(unitId) }}</span>
+                        }
+                        @if (user.assignedUnitIds.length === 0) {
+                          <span style="color: var(--muted); font-size: 0.85rem;">Todas</span>
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        class="patient-status"
+                        [class.is-active]="user.active"
+                        [class.is-inactive]="!user.active"
+                        [title]="user.active ? 'Clique para inativar' : 'Clique para ativar'"
+                        (click)="toggleUserStatus(user)"
+                        style="cursor: pointer; border: none; background: transparent;"
+                      >
+                        <app-icon [name]="user.active ? 'check' : 'close'" [size]="14" />
+                        {{ user.active ? 'Ativo' : 'Inativo' }}
+                      </button>
+                    </td>
+                    <td style="text-align: right;">
+                      <div class="row-actions" style="justify-content: flex-end;">
+                        <button
+                          type="button"
+                          class="table-action"
+                          (click)="openEditUserDrawer(user)"
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          class="table-action"
+                          (click)="openResetPasswordModal(user)"
+                          style="color: var(--primary);"
+                        >
+                          Redefinir Senha
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- ========================================== -->
+    <!-- DRAWER: EDITAR DADOS DA CLÍNICA             -->
+    <!-- ========================================== -->
+    <app-drawer
+      [isOpen]="isClinicDrawerOpen()"
+      title="Editar Dados da Clínica"
+      (closed)="closeClinicDrawer()"
+    >
+      <form class="drawer-form" (ngSubmit)="saveClinic()">
+        <fieldset>
+          <legend>Identificação Oficial</legend>
+          <div class="form-grid">
+            <label class="field full-width">
+              Nome Fantasia *
+              <input
+                type="text"
+                [(ngModel)]="clinicForm.name"
+                name="clinicName"
+                required
+                placeholder="Ex: Clínica Saúde Integrada"
+              />
+            </label>
+            <label class="field">
+              Razão Social
+              <input
+                type="text"
+                [(ngModel)]="clinicForm.tradeName"
+                name="tradeName"
+                placeholder="Ex: Saúde Integrada Serviços Médicos LTDA"
+              />
+            </label>
+            <label class="field">
+              CNPJ
+              <input
+                type="text"
+                [(ngModel)]="clinicForm.cnpj"
+                name="clinicCnpj"
+                placeholder="00.000.000/0000-00"
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Contato Institucional</legend>
+          <div class="form-grid">
+            <label class="field">
+              Telefone
+              <input
+                type="tel"
+                [(ngModel)]="clinicForm.phone"
+                name="clinicPhone"
+                placeholder="(83) 3333-0000"
+              />
+            </label>
+            <label class="field">
+              E-mail
+              <input
+                type="email"
+                [(ngModel)]="clinicForm.email"
+                name="clinicEmail"
+                placeholder="contato@clinica.com.br"
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="drawer-actions">
+          <button type="button" class="button secondary" (click)="closeClinicDrawer()">
+            Cancelar
+          </button>
+          <button type="submit" class="button primary" [disabled]="isSavingClinic()">
+            {{ isSavingClinic() ? 'Salvando...' : 'Salvar Alterações' }}
+          </button>
+        </div>
+      </form>
+    </app-drawer>
+
+    <!-- ========================================== -->
+    <!-- DRAWER: CRIAR/EDITAR UNIDADE               -->
+    <!-- ========================================== -->
+    <app-drawer
+      [isOpen]="isUnitDrawerOpen()"
+      [title]="editingUnitId() ? 'Editar Unidade' : 'Nova Unidade de Atendimento'"
+      (closed)="closeUnitDrawer()"
+    >
+      <form class="drawer-form" (ngSubmit)="saveUnit()">
+        <fieldset>
+          <legend>Identificação da Unidade</legend>
+          <div class="form-grid">
+            <label class="field full-width">
+              Nome da Unidade *
+              <input
+                type="text"
+                [(ngModel)]="unitForm.name"
+                name="unitName"
+                required
+                placeholder="Ex: Unidade Centro ou Matriz"
+              />
+            </label>
+            <label class="field">
+              Código Curto *
+              <input
+                type="text"
+                [(ngModel)]="unitForm.code"
+                name="unitCode"
+                required
+                maxlength="10"
+                placeholder="Ex: CENTRO, MTZ"
+              />
+            </label>
+            <label class="field">
+              Fuso Horário *
+              <select [(ngModel)]="unitForm.timeZone" name="timeZone" required>
+                <option value="America/Sao_Paulo">Brasília (America/Sao_Paulo)</option>
+                <option value="America/Manaus">Manaus (America/Manaus)</option>
+                <option value="America/Belem">Belém (America/Belem)</option>
+                <option value="America/Fortaleza">Fortaleza (America/Fortaleza)</option>
+                <option value="America/Recife">Recife (America/Recife)</option>
+                <option value="America/Cuiaba">Cuiabá (America/Cuiaba)</option>
+              </select>
+            </label>
+            <label class="field full-width">
+              Telefone de Contato
+              <input
+                type="tel"
+                [(ngModel)]="unitForm.phone"
+                name="unitPhone"
+                placeholder="(83) 3333-1111"
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Endereço</legend>
+          <div class="form-grid">
+            <label class="field">
+              CEP
+              <input
+                type="text"
+                [(ngModel)]="unitAddressForm.postalCode"
+                name="unitCep"
+                placeholder="58000-000"
+              />
+            </label>
+            <label class="field full-width">
+              Logradouro (Rua, Av.)
+              <input
+                type="text"
+                [(ngModel)]="unitAddressForm.street"
+                name="unitStreet"
+                placeholder="Av. Epitácio Pessoa"
+              />
+            </label>
+            <label class="field">
+              Número
+              <input
+                type="text"
+                [(ngModel)]="unitAddressForm.number"
+                name="unitNumber"
+                placeholder="1000"
+              />
+            </label>
+            <label class="field">
+              Complemento
+              <input
+                type="text"
+                [(ngModel)]="unitAddressForm.complement"
+                name="unitComplement"
+                placeholder="Sala 204"
+              />
+            </label>
+            <label class="field">
+              Bairro
+              <input
+                type="text"
+                [(ngModel)]="unitAddressForm.neighborhood"
+                name="unitNeighborhood"
+                placeholder="Tambauzinho"
+              />
+            </label>
+            <label class="field">
+              Cidade
+              <input
+                type="text"
+                [(ngModel)]="unitAddressForm.city"
+                name="unitCity"
+                placeholder="João Pessoa"
+              />
+            </label>
+            <label class="field">
+              UF
+              <input
+                type="text"
+                [(ngModel)]="unitAddressForm.state"
+                name="unitState"
+                maxlength="2"
+                placeholder="PB"
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="drawer-actions">
+          <button type="button" class="button secondary" (click)="closeUnitDrawer()">
+            Cancelar
+          </button>
+          <button type="submit" class="button primary" [disabled]="isSavingUnit()">
+            {{ isSavingUnit() ? 'Salvando...' : (editingUnitId() ? 'Atualizar Unidade' : 'Criar Unidade') }}
+          </button>
+        </div>
+      </form>
+    </app-drawer>
+
+    <!-- ========================================== -->
+    <!-- DRAWER: CRIAR/EDITAR OPERADOR (RBAC)        -->
+    <!-- ========================================== -->
+    <app-drawer
+      [isOpen]="isUserDrawerOpen()"
+      [title]="editingUserId() ? 'Editar Operador' : 'Novo Operador'"
+      (closed)="closeUserDrawer()"
+    >
+      <form class="drawer-form" (ngSubmit)="saveUser()">
+        <fieldset>
+          <legend>Informações Pessoais e Acesso</legend>
+          <div class="form-grid">
+            <label class="field full-width">
+              Nome Completo *
+              <input
+                type="text"
+                [(ngModel)]="userForm.name"
+                name="userName"
+                required
+                placeholder="Ex: Dra. Maria Santos ou Ana Secretária"
+              />
+            </label>
+            <label class="field full-width">
+              E-mail de Login *
+              <input
+                type="email"
+                [(ngModel)]="userForm.email"
+                name="userEmail"
+                required
+                placeholder="usuario@clinica.com.br"
+              />
+            </label>
+            @if (!editingUserId()) {
+              <label class="field full-width">
+                Senha Provisória *
+                <input
+                  type="password"
+                  [(ngModel)]="userForm.password"
+                  name="userPassword"
+                  required
+                  placeholder="Mínimo 6 caracteres"
+                />
+              </label>
+            }
+            <label class="field full-width">
+              Perfil de Acesso (RBAC) *
+              <select [(ngModel)]="userForm.role" name="userRole" required>
+                <option value="ADMIN">Administrador (Gestão total, relatórios e usuários)</option>
+                <option value="DOCTOR">Médico / Especialista (Prontuário, atendimentos, receitas)</option>
+                <option value="RECEPTIONIST">Recepção (Agendamentos, check-in, cobranças)</option>
+              </select>
+            </label>
+          </div>
+        </fieldset>
+
+        @if (userForm.role === 'DOCTOR') {
+          <fieldset>
+            <legend>Vínculo Profissional Médico</legend>
+            <label class="field full-width">
+              Profissional de Saúde Correspondente
+              <select [(ngModel)]="userForm.professionalId" name="userDoctorId">
+                <option [ngValue]="null">Nenhum vínculo direto</option>
+                @for (doc of professionals(); track doc.id) {
+                  <option [value]="doc.id">
+                    {{ doc.name }} ({{ doc.professionalCouncil }} {{ doc.registrationNumber }})
+                  </option>
+                }
+              </select>
+            </label>
+          </fieldset>
+        }
+
+        <fieldset>
+          <legend>Unidades Autorizadas</legend>
+          <p class="field-hint">
+            Selecione as unidades onde o operador pode registrar ou visualizar atendimentos. Se nenhuma for marcada, terá acesso a todas.
+          </p>
+          <div class="units-checkbox-list">
+            @for (unit of units(); track unit.id) {
+              <label class="checkbox-label">
+                <input
+                  type="checkbox"
+                  [checked]="isUnitSelected(unit.id)"
+                  (change)="toggleUnitSelection(unit.id)"
+                />
+                <span>{{ unit.name }} ({{ unit.code }})</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+
+        <div class="drawer-actions">
+          <button type="button" class="button secondary" (click)="closeUserDrawer()">
+            Cancelar
+          </button>
+          <button type="submit" class="button primary" [disabled]="isSavingUser()">
+            {{ isSavingUser() ? 'Salvando...' : (editingUserId() ? 'Atualizar Operador' : 'Criar Operador') }}
+          </button>
+        </div>
+      </form>
+    </app-drawer>
+
+    <!-- MODAL DE REDEFINIÇÃO DE SENHA -->
+    @if (userToResetPassword()) {
+      <div class="dialog-backdrop" (click)="closeResetPasswordModal()">
+        <dialog
+          class="confirmation"
+          open
+          aria-modal="true"
+          (click)="$event.stopPropagation()"
+          style="max-width: 440px;"
+        >
+          <div class="confirmation-body">
+            <h2>Redefinir Senha</h2>
+            <p>
+              Defina uma nova senha para <strong>{{ userToResetPassword()?.name }}</strong> ({{ userToResetPassword()?.email }}).
+            </p>
+
+            <label class="field" style="margin-top: 16px; text-align: left;">
+              Nova Senha
+              <input
+                type="password"
+                [(ngModel)]="newPasswordInput"
+                placeholder="Mínimo de 6 caracteres"
+                minlength="6"
+                required
+                autocomplete="new-password"
+              />
+            </label>
+          </div>
+
+          <div class="drawer-actions" style="border-top: 1px solid var(--border-color, #e2e8f0); padding-top: 1rem;">
+            <button type="button" class="button secondary" (click)="closeResetPasswordModal()">
+              Cancelar
+            </button>
+            <button
+              type="button"
+              class="button primary"
+              [disabled]="isResettingPassword() || !newPasswordInput || newPasswordInput.length < 6"
+              (click)="confirmPasswordReset()"
+            >
+              {{ isResettingPassword() ? 'Redefinindo...' : 'Confirmar Nova Senha' }}
+            </button>
+          </div>
+        </dialog>
+      </div>
+    }
+  `,
+  styles: [`
+    :host {
+      display: block;
+      width: 100%;
+    }
+
+    .dialog-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    .confirmation {
+      background: #ffffff;
+      border: 1px solid var(--border-color, #e2e8f0);
+      border-radius: 12px;
+      padding: 1.5rem;
+      width: 100%;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    }
+
+    .confirmation-body h2 {
+      margin: 0 0 0.5rem;
+      font-size: 1.25rem;
+      color: var(--text-color, #0f172a);
+    }
+
+    .confirmation-body p {
+      margin: 0;
+      color: var(--muted, #64748b);
+      font-size: 0.9rem;
+    }
+
+    .page-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1.5rem;
+      gap: 1rem;
+    }
+
+    .page-heading h1 {
+      font-size: 1.75rem;
+      margin: 0.25rem 0 0.5rem;
+      color: var(--text-color, #0f172a);
+    }
+
+    .page-heading p {
+      margin: 0;
+      color: var(--muted, #64748b);
+      font-size: 0.95rem;
+    }
+
+    .eyebrow {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--primary, #0284c7);
+      text-transform: uppercase;
+    }
+
+    .heading-actions {
+      display: flex;
+      gap: 0.75rem;
+    }
+
+    .settings-tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border-color, #e2e8f0);
+      padding-bottom: 0.5rem;
+      overflow-x: auto;
+    }
+
+    .settings-tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.65rem 1rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--muted, #64748b);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease-in-out;
+      white-space: nowrap;
+    }
+
+    .settings-tab-btn:hover {
+      background: var(--bg-hover, #f1f5f9);
+      color: var(--text-color, #0f172a);
+    }
+
+    .settings-tab-btn.active {
+      background: var(--primary-light, #e0f2fe);
+      color: var(--primary, #0284c7);
+      border-color: var(--primary, #0284c7);
+      font-weight: 600;
+    }
+
+    .tab-badge {
+      font-size: 0.75rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      background: var(--bg-badge, #e2e8f0);
+      color: var(--text-color, #0f172a);
+      font-weight: 600;
+    }
+
+    .settings-tab-btn.active .tab-badge {
+      background: var(--primary, #0284c7);
+      color: #ffffff;
+    }
+
+    .settings-card {
+      background: #ffffff;
+      border: 1px solid var(--border-color, #e2e8f0);
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    .card-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border-color, #e2e8f0);
+      padding-bottom: 1rem;
+    }
+
+    .card-header-row h2 {
+      font-size: 1.25rem;
+      margin: 0 0 0.25rem;
+      color: var(--text-color, #0f172a);
+    }
+
+    .section-desc {
+      margin: 0;
+      color: var(--muted, #64748b);
+      font-size: 0.9rem;
+    }
+
+    .settings-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .summary-item dt {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted, #64748b);
+      margin-bottom: 0.35rem;
+    }
+
+    .summary-item dd {
+      margin: 0;
+      font-size: 1rem;
+      color: var(--text-color, #0f172a);
+    }
+
+    .clinic-info-banner {
+      display: flex;
+      gap: 1rem;
+      align-items: flex-start;
+      padding: 1rem 1.25rem;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+      color: #166534;
+      font-size: 0.9rem;
+    }
+
+    .clinic-info-banner p {
+      margin: 0.25rem 0 0;
+      color: #15803d;
+    }
+
+    .patients-card {
+      background: #ffffff;
+      border: 1px solid var(--border-color, #e2e8f0);
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    .patient-list-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .patient-search-field {
+      flex: 1;
+      min-width: 250px;
+    }
+
+    .search-input {
+      position: relative;
+      display: flex;
+      align-items: center;
+      margin-top: 0.35rem;
+    }
+
+    .search-input app-icon {
+      position: absolute;
+      left: 0.75rem;
+      color: var(--muted, #64748b);
+      pointer-events: none;
+    }
+
+    .search-input input {
+      width: 100%;
+      padding: 0.6rem 0.75rem 0.6rem 2.4rem;
+      border: 1px solid var(--border-color, #cbd5e1);
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-color, #0f172a);
+    }
+
+    .field select, .field input {
+      margin-top: 0.35rem;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid var(--border-color, #cbd5e1);
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    .patient-total {
+      margin-left: auto;
+      text-align: right;
+    }
+
+    .patient-total strong {
+      display: block;
+      font-size: 1.25rem;
+      color: var(--text-color, #0f172a);
+    }
+
+    .patient-total span {
+      font-size: 0.8rem;
+      color: var(--muted, #64748b);
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+      border: 1px solid var(--border-color, #e2e8f0);
+      border-radius: 8px;
+    }
+
+    .patient-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+
+    .patient-table th {
+      background: #f8fafc;
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      color: var(--muted, #64748b);
+      border-bottom: 1px solid var(--border-color, #e2e8f0);
+    }
+
+    .patient-table td {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border-color, #f1f5f9);
+      vertical-align: middle;
+    }
+
+    .patient-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .table-patient {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .unit-code-badge {
+      display: inline-block;
+      padding: 0.2rem 0.5rem;
+      font-family: monospace;
+      font-size: 0.85rem;
+      background: #f1f5f9;
+      color: #334155;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .specialty-badge {
+      display: inline-block;
+      padding: 0.25rem 0.6rem;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+
+    .settings-status {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .settings-status.active {
+      background: #dcfce7;
+      color: #15803d;
+    }
+
+    .settings-status.inactive {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .role-pill {
+      display: inline-block;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .role-admin { background: #f3e8ff; color: #7e22ce; }
+    .role-doctor { background: #dbeafe; color: #1d4ed8; }
+    .role-receptionist { background: #ccfbf1; color: #0f766e; }
+
+    .unit-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .unit-tag {
+      padding: 0.15rem 0.4rem;
+      background: #f1f5f9;
+      color: #475569;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .patient-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.85rem;
+      font-weight: 500;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+    }
+
+    .patient-status.is-active { color: #15803d; background: #f0fdf4; }
+    .patient-status.is-inactive { color: #b91c1c; background: #fef2f2; }
+
+    .row-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .table-action {
+      background: transparent;
+      border: none;
+      padding: 0.35rem 0.6rem;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--primary, #0284c7);
+      cursor: pointer;
+      border-radius: 4px;
+    }
+
+    .table-action:hover {
+      background: var(--bg-hover, #f1f5f9);
+    }
+
+    .dual-catalog-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+
+    @media (max-width: 900px) {
+      .dual-catalog-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .patient-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--muted, #64748b);
+    }
+
+    .patient-state h2 {
+      font-size: 1.15rem;
+      margin: 1rem 0 0.5rem;
+      color: var(--text-color, #0f172a);
+    }
+
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid #e2e8f0;
+      border-top-color: var(--primary, #0284c7);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .drawer-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      padding: 1rem 0;
+    }
+
+    .drawer-form fieldset {
+      border: 1px solid var(--border-color, #e2e8f0);
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin: 0;
+    }
+
+    .drawer-form legend {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--text-color, #0f172a);
+      padding: 0 0.5rem;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .full-width {
+      grid-column: 1 / -1;
+    }
+
+    .field-hint {
+      font-size: 0.8rem;
+      color: var(--muted, #64748b);
+      margin: 0 0 0.75rem;
+    }
+
+    .units-checkbox-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .drawer-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.75rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-color, #e2e8f0);
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.6rem 1.15rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease-in-out;
+    }
+
+    .button.primary {
+      background: var(--primary, #0284c7);
+      color: #ffffff;
+    }
+
+    .button.primary:hover:not(:disabled) {
+      background: var(--primary-hover, #0369a1);
+    }
+
+    .button.secondary {
+      background: #ffffff;
+      border-color: var(--border-color, #cbd5e1);
+      color: var(--text-color, #0f172a);
+    }
+
+    .button.secondary:hover:not(:disabled) {
+      background: var(--bg-hover, #f1f5f9);
+    }
+
+    .button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+  `]
+})
+export class SettingsPageComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly settingsService = inject(SettingsService);
+  private readonly clinicContext = inject(ClinicContextService);
+  private readonly toast = inject(ToastService);
+  private readonly dialog = inject(DialogService);
+
+  // Aba Ativa
+  readonly activeTab = signal<SettingsTab>('clinic');
+
+  // Dados da Clínica
+  readonly clinicData = signal<ClinicResponseDto | null>(null);
+  readonly isLoadingClinic = signal(false);
+  readonly isClinicDrawerOpen = signal(false);
+  readonly isSavingClinic = signal(false);
+  clinicForm: ClinicUpdateDto = {
+    name: '',
+    tradeName: '',
+    cnpj: '',
+    phone: '',
+    email: '',
+    version: 0
+  };
+
+  // Dados das Unidades
+  readonly units = signal<UnitResponseDto[]>([]);
+  readonly isLoadingUnits = signal(false);
+  readonly isUnitDrawerOpen = signal(false);
+  readonly isSavingUnit = signal(false);
+  readonly editingUnitId = signal<string | null>(null);
+  searchUnitQuery = signal('');
+  unitStatusFilter = signal<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+
+  unitForm: UnitRequestDto = {
+    name: '',
+    code: '',
+    timeZone: 'America/Sao_Paulo',
+    phone: '',
+    active: true
+  };
+  unitAddressForm = {
+    postalCode: '',
+    street: '',
+    number: '',
+    complement: '',
+    neighborhood: '',
+    city: '',
+    state: ''
+  };
+
+  // Catálogo: Profissionais
+  readonly professionals = signal<ProfessionalResponseDto[]>([]);
+  readonly isLoadingDoctors = signal(false);
+  searchDoctorQuery = signal('');
+  doctorStatusFilter = signal<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+
+  // Catálogo: Procedimentos e Especialidades
+  readonly procedures = signal<ProcedureDto[]>([]);
+  readonly specialties = signal<SpecialtyDto[]>([]);
+  readonly isLoadingProcedures = signal(false);
+
+  // Usuários / RBAC
+  readonly users = signal<UserResponseDto[]>([]);
+  readonly isLoadingUsers = signal(false);
+  readonly isUserDrawerOpen = signal(false);
+  readonly isSavingUser = signal(false);
+  readonly editingUserId = signal<string | null>(null);
+  readonly editingUserVersion = signal<number>(0);
+  readonly userToResetPassword = signal<UserResponseDto | null>(null);
+  newPasswordInput = '';
+  readonly isResettingPassword = signal(false);
+  searchUserQuery = signal('');
+  roleFilter = signal<string>('ALL');
+
+  userForm: {
+    name: string;
+    email: string;
+    password?: string;
+    role: UserRole;
+    professionalId?: string | null;
+    assignedUnitIds: string[];
+  } = {
+    name: '',
+    email: '',
+    password: '',
+    role: 'RECEPTIONIST',
+    professionalId: null,
+    assignedUnitIds: []
+  };
+
+  // Filtro computado de Unidades
+  readonly filteredUnits = computed(() => {
+    const q = this.searchUnitQuery().toLowerCase().trim();
+    const status = this.unitStatusFilter();
+    return this.units().filter((u) => {
+      const matchQuery =
+        !q ||
+        u.name.toLowerCase().includes(q) ||
+        u.code.toLowerCase().includes(q) ||
+        (u.address?.city && u.address.city.toLowerCase().includes(q));
+      const matchStatus =
+        status === 'ALL' ||
+        (status === 'ACTIVE' && u.active) ||
+        (status === 'INACTIVE' && !u.active);
+      return matchQuery && matchStatus;
+    });
+  });
+
+  // Filtro computado de Profissionais
+  readonly filteredProfessionals = computed(() => {
+    const q = this.searchDoctorQuery().toLowerCase().trim();
+    const status = this.doctorStatusFilter();
+    return this.professionals().filter((d) => {
+      const matchQuery =
+        !q ||
+        d.name.toLowerCase().includes(q) ||
+        d.registrationNumber.toLowerCase().includes(q) ||
+        (d.specialtyName && d.specialtyName.toLowerCase().includes(q));
+      const matchStatus =
+        status === 'ALL' ||
+        (status === 'ACTIVE' && d.active) ||
+        (status === 'INACTIVE' && !d.active);
+      return matchQuery && matchStatus;
+    });
+  });
+
+  // Filtro computado de Usuários
+  readonly filteredUsers = computed(() => {
+    const q = this.searchUserQuery().toLowerCase().trim();
+    return this.users().filter((user) => {
+      return (
+        !q ||
+        user.name.toLowerCase().includes(q) ||
+        user.email.toLowerCase().includes(q)
+      );
+    });
+  });
+
+  ngOnInit(): void {
+    if (this.router.url.includes('usuarios')) {
+      this.activeTab.set('users');
+    }
+
+    // Ler queryParams para ver se deve iniciar na aba de usuários ou outra aba
+    this.route.queryParams.subscribe((params) => {
+      const tab = params['tab'] as SettingsTab;
+      if (tab && ['clinic', 'units', 'professionals', 'procedures', 'users'].includes(tab)) {
+        this.activeTab.set(tab);
+      }
+    });
+
+    this.loadClinic();
+    this.loadUnits();
+    this.loadProfessionals();
+    this.loadProceduresAndSpecialties();
+    this.loadUsers();
+  }
+
+  setTab(tab: SettingsTab): void {
+    this.activeTab.set(tab);
+  }
+
+  // --- DADOS DA CLÍNICA ---
+  loadClinic(): void {
+    this.isLoadingClinic.set(true);
+    this.settingsService.getClinic().subscribe({
+      next: (clinic) => {
+        this.clinicData.set(clinic);
+        this.isLoadingClinic.set(false);
+      },
+      error: () => {
+        this.isLoadingClinic.set(false);
+      }
+    });
+  }
+
+  openEditClinicDrawer(): void {
+    const c = this.clinicData();
+    if (!c) return;
+    this.clinicForm = {
+      name: c.name,
+      tradeName: c.tradeName || '',
+      cnpj: c.cnpj || '',
+      phone: c.phone || '',
+      email: c.email || '',
+      version: c.version
+    };
+    this.isClinicDrawerOpen.set(true);
+  }
+
+  closeClinicDrawer(): void {
+    this.isClinicDrawerOpen.set(false);
+  }
+
+  saveClinic(): void {
+    const c = this.clinicData();
+    if (!c || !this.clinicForm.name.trim()) {
+      this.toast.error('O nome da clínica é obrigatório.');
+      return;
+    }
+    this.isSavingClinic.set(true);
+    this.settingsService.updateClinic(c.id, this.clinicForm).subscribe({
+      next: (updated) => {
+        this.clinicData.set(updated);
+        this.isSavingClinic.set(false);
+        this.isClinicDrawerOpen.set(false);
+        this.toast.success('Dados da clínica atualizados com sucesso!');
+      },
+      error: () => {
+        this.isSavingClinic.set(false);
+        this.toast.error('Erro ao salvar os dados da clínica.');
+      }
+    });
+  }
+
+  // --- UNIDADES ---
+  loadUnits(): void {
+    this.isLoadingUnits.set(true);
+    this.settingsService.listUnits(false).subscribe({
+      next: (res) => {
+        this.units.set(res);
+        this.isLoadingUnits.set(false);
+      },
+      error: () => {
+        this.isLoadingUnits.set(false);
+      }
+    });
+  }
+
+  openCreateUnitDrawer(): void {
+    this.editingUnitId.set(null);
+    this.unitForm = {
+      name: '',
+      code: '',
+      timeZone: 'America/Sao_Paulo',
+      phone: '',
+      active: true
+    };
+    this.unitAddressForm = {
+      postalCode: '',
+      street: '',
+      number: '',
+      complement: '',
+      neighborhood: '',
+      city: '',
+      state: ''
+    };
+    this.isUnitDrawerOpen.set(true);
+  }
+
+  openEditUnitDrawer(u: UnitResponseDto): void {
+    this.editingUnitId.set(u.id);
+    this.unitForm = {
+      name: u.name,
+      code: u.code,
+      timeZone: u.timeZone || 'America/Sao_Paulo',
+      phone: u.phone || '',
+      active: u.active
+    };
+    this.unitAddressForm = {
+      postalCode: u.address?.postalCode || u.address?.zipCode || '',
+      street: u.address?.street || '',
+      number: u.address?.number || '',
+      complement: u.address?.complement || '',
+      neighborhood: u.address?.neighborhood || '',
+      city: u.address?.city || '',
+      state: u.address?.state || ''
+    };
+    this.isUnitDrawerOpen.set(true);
+  }
+
+  closeUnitDrawer(): void {
+    this.isUnitDrawerOpen.set(false);
+  }
+
+  saveUnit(): void {
+    if (!this.unitForm.name.trim() || !this.unitForm.code.trim()) {
+      this.toast.error('Nome e código da unidade são obrigatórios.');
+      return;
+    }
+
+    const payload: UnitRequestDto = {
+      ...this.unitForm,
+      address: {
+        postalCode: this.unitAddressForm.postalCode,
+        street: this.unitAddressForm.street,
+        number: this.unitAddressForm.number,
+        complement: this.unitAddressForm.complement,
+        neighborhood: this.unitAddressForm.neighborhood,
+        city: this.unitAddressForm.city,
+        state: this.unitAddressForm.state
+      }
+    };
+
+    this.isSavingUnit.set(true);
+    const unitId = this.editingUnitId();
+
+    const request$ = unitId
+      ? this.settingsService.updateUnit(unitId, payload)
+      : this.settingsService.createUnit(payload);
+
+    request$.subscribe({
+      next: () => {
+        this.isSavingUnit.set(false);
+        this.isUnitDrawerOpen.set(false);
+        this.toast.success(unitId ? 'Unidade atualizada!' : 'Unidade criada com sucesso!');
+        this.loadUnits();
+      },
+      error: () => {
+        this.isSavingUnit.set(false);
+        this.toast.error('Erro ao salvar unidade.');
+      }
+    });
+  }
+
+  toggleUnitStatus(u: UnitResponseDto): void {
+    const action = u.active ? 'inativar' : 'reativar';
+    this.dialog.confirm({
+      title: `${u.active ? 'Inativar' : 'Reativar'} Unidade`,
+      message: `Tem certeza que deseja ${action} a unidade "${u.name}"? Novos agendamentos podem ser bloqueados nesta filial.`,
+      confirmText: u.active ? 'Inativar' : 'Reativar',
+      cancelText: 'Cancelar'
+    }).then((confirmed) => {
+      if (!confirmed) return;
+      this.settingsService.toggleUnitActive(u.id).subscribe({
+        next: () => {
+          this.toast.success(`Unidade ${u.name} ${u.active ? 'inativada' : 'reativada'}!`);
+          this.loadUnits();
+        },
+        error: () => {
+          this.toast.error('Erro ao alterar status da unidade.');
+        }
+      });
+    });
+  }
+
+  // --- PROFISSIONAIS ---
+  loadProfessionals(): void {
+    this.isLoadingDoctors.set(true);
+    this.settingsService.listProfessionals().subscribe({
+      next: (docs) => {
+        this.professionals.set(docs);
+        this.isLoadingDoctors.set(false);
+      },
+      error: () => {
+        this.isLoadingDoctors.set(false);
+      }
+    });
+  }
+
+  toggleDoctorStatus(doc: ProfessionalResponseDto): void {
+    const action = doc.active ? 'inativar' : 'reativar';
+    this.dialog.confirm({
+      title: `${doc.active ? 'Inativar' : 'Reativar'} Profissional`,
+      message: `Deseja realmente ${action} ${doc.name}?`,
+      confirmText: doc.active ? 'Inativar' : 'Reativar',
+      cancelText: 'Cancelar'
+    }).then((confirmed) => {
+      if (!confirmed) return;
+      this.settingsService.toggleProfessionalActive(doc.id).subscribe({
+        next: () => {
+          this.toast.success(`Profissional ${doc.name} ${doc.active ? 'inativado' : 'reativado'}!`);
+          this.loadProfessionals();
+        },
+        error: () => {
+          this.toast.error('Erro ao alternar status do profissional.');
+        }
+      });
+    });
+  }
+
+  // --- PROCEDIMENTOS E ESPECIALIDADES ---
+  loadProceduresAndSpecialties(): void {
+    this.isLoadingProcedures.set(true);
+    this.settingsService.listProcedures().subscribe({
+      next: (procs) => {
+        this.procedures.set(procs);
+        this.isLoadingProcedures.set(false);
+      },
+      error: () => {
+        this.isLoadingProcedures.set(false);
+      }
+    });
+
+    this.settingsService.listSpecialties().subscribe({
+      next: (specs) => {
+        this.specialties.set(specs);
+      },
+      error: () => {}
+    });
+  }
+
+  // --- USUÁRIOS ---
+  loadUsers(): void {
+    this.isLoadingUsers.set(true);
+    const role = this.roleFilter() === 'ALL' ? undefined : (this.roleFilter() as UserRole);
+    this.settingsService.listUsers(undefined, role).subscribe({
+      next: (res) => {
+        this.users.set(res);
+        this.isLoadingUsers.set(false);
+      },
+      error: () => {
+        this.isLoadingUsers.set(false);
+      }
+    });
+  }
+
+  openCreateUserDrawer(): void {
+    this.editingUserId.set(null);
+    this.userForm = {
+      name: '',
+      email: '',
+      password: '',
+      role: 'RECEPTIONIST',
+      professionalId: null,
+      assignedUnitIds: []
+    };
+    this.isUserDrawerOpen.set(true);
+  }
+
+  openEditUserDrawer(user: UserResponseDto): void {
+    this.editingUserId.set(user.id);
+    this.editingUserVersion.set(user.version);
+    this.userForm = {
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      professionalId: user.professionalId || null,
+      assignedUnitIds: [...user.assignedUnitIds]
+    };
+    this.isUserDrawerOpen.set(true);
+  }
+
+  closeUserDrawer(): void {
+    this.isUserDrawerOpen.set(false);
+  }
+
+  isUnitSelected(unitId: string): boolean {
+    return this.userForm.assignedUnitIds.includes(unitId);
+  }
+
+  toggleUnitSelection(unitId: string): void {
+    const idx = this.userForm.assignedUnitIds.indexOf(unitId);
+    if (idx > -1) {
+      this.userForm.assignedUnitIds.splice(idx, 1);
+    } else {
+      this.userForm.assignedUnitIds.push(unitId);
+    }
+  }
+
+  saveUser(): void {
+    if (!this.userForm.name.trim() || !this.userForm.email.trim()) {
+      this.toast.error('Preencha os campos obrigatórios.');
+      return;
+    }
+
+    const userId = this.editingUserId();
+    this.isSavingUser.set(true);
+
+    if (userId) {
+      const updateDto: UserUpdateDto = {
+        name: this.userForm.name,
+        email: this.userForm.email,
+        role: this.userForm.role,
+        professionalId: this.userForm.role === 'DOCTOR' ? (this.userForm.professionalId || undefined) : undefined,
+        assignedUnitIds: this.userForm.assignedUnitIds,
+        version: this.editingUserVersion()
+      };
+
+      this.settingsService.updateUser(userId, updateDto).subscribe({
+        next: () => {
+          this.isSavingUser.set(false);
+          this.isUserDrawerOpen.set(false);
+          this.toast.success('Operador atualizado com sucesso!');
+          this.loadUsers();
+        },
+        error: () => {
+          this.isSavingUser.set(false);
+          this.toast.error('Erro ao atualizar operador.');
+        }
+      });
+    } else {
+      if (!this.userForm.password || this.userForm.password.length < 6) {
+        this.toast.error('A senha deve ter pelo menos 6 caracteres.');
+        this.isSavingUser.set(false);
+        return;
+      }
+
+      const createDto: UserCreateDto = {
+        name: this.userForm.name,
+        email: this.userForm.email,
+        password: this.userForm.password,
+        role: this.userForm.role,
+        professionalId: this.userForm.role === 'DOCTOR' ? (this.userForm.professionalId || undefined) : undefined,
+        assignedUnitIds: this.userForm.assignedUnitIds
+      };
+
+      this.settingsService.createUser(this.clinicContext.currentClinic()?.id, createDto).subscribe({
+        next: () => {
+          this.isSavingUser.set(false);
+          this.isUserDrawerOpen.set(false);
+          this.toast.success('Operador criado com sucesso!');
+          this.loadUsers();
+        },
+        error: () => {
+          this.isSavingUser.set(false);
+          this.toast.error('Erro ao criar operador.');
+        }
+      });
+    }
+  }
+
+  toggleUserStatus(user: UserResponseDto): void {
+    const nextStatus = !user.active;
+    const action = nextStatus ? 'ativar' : 'inativar';
+
+    this.dialog.confirm({
+      title: `${nextStatus ? 'Ativar' : 'Inativar'} Operador`,
+      message: `Deseja realmente ${action} o acesso de ${user.name}?`,
+      confirmText: nextStatus ? 'Ativar' : 'Inativar',
+      cancelText: 'Cancelar'
+    }).then((confirmed) => {
+      if (!confirmed) return;
+      this.settingsService.setStatus(user.id, nextStatus).subscribe({
+        next: () => {
+          this.toast.success(`Operador ${user.name} ${nextStatus ? 'ativado' : 'inativado'}!`);
+          this.loadUsers();
+        },
+        error: () => {
+          this.toast.error('Erro ao alterar status do operador.');
+        }
+      });
+    });
+  }
+
+  openResetPasswordModal(user: UserResponseDto): void {
+    this.userToResetPassword.set(user);
+    this.newPasswordInput = '';
+  }
+
+  closeResetPasswordModal(): void {
+    this.userToResetPassword.set(null);
+    this.newPasswordInput = '';
+  }
+
+  confirmPasswordReset(): void {
+    const user = this.userToResetPassword();
+    if (!user || !this.newPasswordInput || this.newPasswordInput.length < 6) return;
+
+    this.isResettingPassword.set(true);
+    this.settingsService.resetPassword(user.id, this.newPasswordInput).subscribe({
+      next: () => {
+        this.toast.success(`Senha de ${user.name} redefinida com sucesso!`);
+        this.isResettingPassword.set(false);
+        this.closeResetPasswordModal();
+      },
+      error: () => {
+        this.toast.error('Erro ao redefinir a senha do operador.');
+        this.isResettingPassword.set(false);
+      }
+    });
+  }
+
+  // --- HELPERS ---
+  getInitials(name: string): string {
+    if (!name) return '??';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  getRoleLabel(role: UserRole): string {
+    switch (role) {
+      case 'ADMIN': return 'Administrador';
+      case 'DOCTOR': return 'Médico';
+      case 'RECEPTIONIST': return 'Recepção';
+      default: return role;
+    }
+  }
+
+  getUnitCode(unitId: string): string {
+    const unit = this.units().find((u) => u.id === unitId);
+    return unit ? unit.code : unitId.substring(0, 4).toUpperCase();
+  }
+
+  formatMoney(cents?: number): string {
+    if (cents === undefined || cents === null) return 'R$ 0,00';
+    return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  }
+}

@@ -1,0 +1,139 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter, ActivatedRoute } from '@angular/router';
+import { of } from 'rxjs';
+import { DocumentsPageComponent } from './documents-page.component';
+import { DocumentsService } from './services/documents.service';
+import { PatientsService } from '../patients/services/patients.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { DocumentResponseDto } from '../../models/document.models';
+
+describe('DocumentsPageComponent', () => {
+  let documentsService: DocumentsService;
+  let patientsService: PatientsService;
+
+  const mockDocs: DocumentResponseDto[] = [
+    {
+      id: 'doc-1',
+      encounterId: 'enc-1',
+      patientId: 'pat-1',
+      patientName: 'Maria Silva',
+      authorId: 'doc-1',
+      authorName: 'Dr. Roberto',
+      clinicId: 'clinic-1',
+      unitId: 'unit-1',
+      type: 'PRESCRIPTION',
+      status: 'COMPLETED',
+      title: 'Receita Médica',
+      documentDate: '2026-03-20',
+      version: 1,
+      items: []
+    },
+    {
+      id: 'doc-2',
+      encounterId: 'enc-1',
+      patientId: 'pat-1',
+      patientName: 'Maria Silva',
+      authorId: 'doc-1',
+      authorName: 'Dr. Roberto',
+      clinicId: 'clinic-1',
+      unitId: 'unit-1',
+      type: 'CERTIFICATE',
+      status: 'DRAFT',
+      title: 'Atestado Médico',
+      documentDate: '2026-03-20',
+      version: 1,
+      items: []
+    }
+  ];
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [DocumentsPageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        DocumentsService,
+        PatientsService,
+        AuthService,
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParams: of({ patientId: 'pat-1', encounterId: 'enc-1' })
+          }
+        }
+      ]
+    }).compileComponents();
+
+    documentsService = TestBed.inject(DocumentsService);
+    patientsService = TestBed.inject(PatientsService);
+
+    vi.spyOn(patientsService, 'search').mockReturnValue(of({
+      content: [{ id: 'pat-1', name: 'Maria Silva', cpf: '12345678900' } as any],
+      totalElements: 1,
+      totalPages: 1,
+      size: 10,
+      number: 0
+    }));
+
+    vi.spyOn(documentsService, 'listDocuments').mockReturnValue(of(mockDocs));
+  });
+
+  it('should create the component and read route params', () => {
+    const fixture = TestBed.createComponent(DocumentsPageComponent);
+    const component = fixture.componentInstance;
+    component.ngOnInit();
+
+    expect(component).toBeTruthy();
+    expect(component.selectedPatientId()).toBe('pat-1');
+    expect(component.currentEncounterId()).toBe('enc-1');
+    expect(component.documents().length).toBe(2);
+  });
+
+  it('should filter documents by type', () => {
+    const fixture = TestBed.createComponent(DocumentsPageComponent);
+    const component = fixture.componentInstance;
+    component.ngOnInit();
+
+    expect(component.filteredDocuments().length).toBe(2);
+
+    component.filterType.set('CERTIFICATE');
+    expect(component.filteredDocuments().length).toBe(1);
+    expect(component.filteredDocuments()[0].type).toBe('CERTIFICATE');
+  });
+
+  it('should filter documents by status', () => {
+    const fixture = TestBed.createComponent(DocumentsPageComponent);
+    const component = fixture.componentInstance;
+    component.ngOnInit();
+
+    component.filterStatus.set('DRAFT');
+    expect(component.filteredDocuments().length).toBe(1);
+    expect(component.filteredDocuments()[0].status).toBe('DRAFT');
+  });
+
+  it('should open editor when resuming draft', () => {
+    const fixture = TestBed.createComponent(DocumentsPageComponent);
+    const component = fixture.componentInstance;
+    component.ngOnInit();
+
+    component.openEditorFor(mockDocs[1]);
+
+    expect(component.isEditing()).toBe(true);
+    expect(component.editingDocument()?.id).toBe('doc-2');
+  });
+
+  it('should open preview when viewing completed document', () => {
+    const fixture = TestBed.createComponent(DocumentsPageComponent);
+    const component = fixture.componentInstance;
+    component.ngOnInit();
+
+    component.openPreviewFor(mockDocs[0]);
+
+    expect(component.previewDocument()?.id).toBe('doc-1');
+    expect(component.isEditing()).toBe(false);
+  });
+});

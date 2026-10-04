@@ -1,0 +1,519 @@
+import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { DrawerComponent } from '../../../shared/components/drawer/drawer.component';
+import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
+import { FinanceService } from '../services/finance.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import {
+  CHARGE_STATUS_LABELS,
+  ChargeResponseDto,
+  PAYMENT_METHOD_LABELS,
+  PaymentMethod
+} from '../../../models/finance.models';
+
+@Component({
+  selector: 'app-charge-detail-modal',
+  standalone: true,
+  imports: [CommonModule, FormsModule, DrawerComponent, CentsCurrencyPipe],
+  template: `
+    <app-drawer
+      [isOpen]="isOpen()"
+      title="Detalhes da Cobrança"
+      kicker="FINANCEIRO"
+      width="600px"
+      (closed)="close()"
+    >
+      @if (charge(); as c) {
+        <div class="panel-body">
+          <div class="patient-summary" style="text-align: left; padding: 0 0 18px; border-bottom: 1px solid var(--line);">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+              <h2 style="margin: 0; font-size: 20px;">
+                <button
+                  type="button"
+                  class="table-action"
+                  style="font-size: 20px; font-weight: 700; padding: 0; color: var(--primary);"
+                  (click)="openPatientProfile(c.patientId)"
+                >
+                  {{ c.patientName }}
+                </button>
+              </h2>
+              <span class="badge" [class.status-1]="c.status === 'PAID'" [class.status-2]="c.status === 'PENDING' || c.status === 'PARTIALLY_PAID'" [class.status-4]="c.status === 'CANCELLED'">
+                {{ getStatusLabel(c.status) }}
+              </span>
+            </div>
+            <p style="margin: 6px 0 0; color: var(--muted); font-size: 13px;">
+              {{ c.procedureName || c.description || 'Consulta' }}
+              @if (c.doctorName) {
+                · Profissional: <strong>{{ c.doctorName }}</strong>
+              }
+            </p>
+          </div>
+
+          <!-- Valores em Centavos convertidos para R$ -->
+          <div class="finance-values" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 20px 0;">
+            <div style="background: #f6f9f7; border-radius: 8px; padding: 12px; font-size: 12px; color: var(--muted);">
+              <span>Bruto</span>
+              <strong style="display: block; color: var(--ink); font-size: 16px; margin-top: 6px;">{{ getGrossCents(c) | centsCurrency }}</strong>
+            </div>
+            <div style="background: #f6f9f7; border-radius: 8px; padding: 12px; font-size: 12px; color: var(--muted);">
+              <span>Desconto</span>
+              <strong style="display: block; color: var(--ink); font-size: 16px; margin-top: 6px;">{{ getDiscountCents(c) | centsCurrency }}</strong>
+            </div>
+            <div style="background: #f6f9f7; border-radius: 8px; padding: 12px; font-size: 12px; color: var(--muted);">
+              <span>Líquido</span>
+              <strong style="display: block; color: var(--ink); font-size: 16px; margin-top: 6px;">{{ getNetCents(c) | centsCurrency }}</strong>
+            </div>
+            <div style="background: #f6f9f7; border-radius: 8px; padding: 12px; font-size: 12px; color: var(--muted);">
+              <span>Pago</span>
+              <strong style="display: block; color: var(--primary); font-size: 16px; margin-top: 6px;">{{ getPaidCents(c) | centsCurrency }}</strong>
+            </div>
+            <div style="background: #f6f9f7; border-radius: 8px; padding: 12px; font-size: 12px; color: var(--muted);">
+              <span>Saldo</span>
+              <strong style="display: block; color: #ad3d3d; font-size: 16px; margin-top: 6px;">{{ getRemainingCents(c) | centsCurrency }}</strong>
+            </div>
+          </div>
+
+          <!-- Observação Administrativa -->
+          @if (c.note) {
+            <div style="background: #f8faf8; border: 1px solid var(--line); border-radius: 6px; padding: 12px; font-size: 13px; color: var(--muted); margin-bottom: 20px;">
+              <strong>Observação:</strong> {{ c.note }}
+            </div>
+          }
+
+          <!-- Aviso se Cancelada -->
+          @if (c.status === 'CANCELLED') {
+            <div class="form-error" style="margin-bottom: 20px; border-radius: 8px;">
+              <strong>Cobrança Cancelada</strong>
+              <p style="margin: 4px 0 0; font-size: 13px;">Motivo: {{ c.cancelReason || 'Cancelamento registrado pelo operador.' }}</p>
+            </div>
+          }
+
+          <!-- Ações Financeiras Operacionais (apenas para Admin ou Recepcionista) -->
+          @if (canPerformFinanceActions() && c.status !== 'CANCELLED') {
+            @if (getRemainingCents(c) > 0) {
+              <!-- 1. Registrar Pagamento -->
+              <section class="clinical-section" style="border-top: 1px solid var(--line); padding-top: 18px; margin-top: 18px;">
+                <h3 style="margin: 0 0 14px; font-size: 15px;">Registrar Pagamento</h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                  <label class="field" style="margin: 0;">
+                    Valor a Pagar (R$) *
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      [max]="getRemainingCents(c) / 100"
+                      [(ngModel)]="paymentAmountReals"
+                    />
+                  </label>
+
+                  <label class="field" style="margin: 0;">
+                    Forma de Pagamento *
+                    <select [(ngModel)]="paymentMethod">
+                      <option value="PIX">PIX</option>
+                      <option value="CREDIT_CARD">Cartão de Crédito</option>
+                      <option value="DEBIT_CARD">Cartão de Débito</option>
+                      <option value="CASH">Dinheiro</option>
+                      <option value="BANK_TRANSFER">Transferência Bancária</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label class="field" style="margin-top: 12px;">
+                  Observação do pagamento (opcional)
+                  <input type="text" [(ngModel)]="paymentNote" placeholder="Ex: Comprovante arquivado..." />
+                </label>
+
+                <button
+                  type="button"
+                  class="button primary compact"
+                  [disabled]="!paymentAmountReals || paymentAmountReals <= 0 || isProcessing()"
+                  (click)="submitPayment(c)"
+                  style="margin-top: 6px;"
+                >
+                  Confirmar Pagamento de {{ (paymentAmountReals * 100) | centsCurrency }}
+                </button>
+              </section>
+
+              <!-- 2. Aplicar Desconto -->
+              <details class="clinical-section" style="border-top: 1px solid var(--line); padding-top: 14px; margin-top: 18px;">
+                <summary style="cursor: pointer; color: var(--primary); font-weight: 600; font-size: 14px;">
+                  Aplicar desconto na cobrança
+                </summary>
+                <div style="margin-top: 14px;">
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                    <label class="field" style="margin: 0;">
+                      Valor do Desconto *
+                      <input type="number" step="0.01" min="0.01" [(ngModel)]="discountAmountReals" />
+                    </label>
+
+                    <label class="field" style="margin: 0;">
+                      Tipo *
+                      <select [(ngModel)]="discountMode">
+                        <option value="FIXED">Valor Fixo (R$)</option>
+                        <option value="PERCENTAGE">Percentual (%)</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <label class="field" style="margin-top: 12px;">
+                    Justificativa do Desconto *
+                    <input type="text" [(ngModel)]="discountReason" placeholder="Ex: Cortesia da direção, parceria..." />
+                  </label>
+
+                  <button
+                    type="button"
+                    class="button compact"
+                    [disabled]="!discountAmountReals || !discountReason.trim() || isProcessing()"
+                    (click)="submitDiscount(c)"
+                  >
+                    Aplicar Desconto
+                  </button>
+                </div>
+              </details>
+
+              <!-- 3. Cancelar Cobrança -->
+              <details class="clinical-section" style="border-top: 1px solid var(--line); padding-top: 14px; margin-top: 18px;">
+                <summary style="cursor: pointer; color: #ad3d3d; font-weight: 600; font-size: 14px;">
+                  Cancelar cobrança
+                </summary>
+                <div style="margin-top: 14px;">
+                  @if (getPaidCents(c) > 0) {
+                    <div class="form-error" style="margin-bottom: 12px; font-size: 13px;">
+                      Há recebimentos líquidos. Registre o estorno explicitamente antes de cancelar a cobrança.
+                    </div>
+                  } @else {
+                    <label class="field">
+                      Justificativa do cancelamento *
+                      <textarea
+                        [(ngModel)]="cancelReason"
+                        rows="3"
+                        placeholder="Informe obrigatoriamente a justificativa para o cancelamento desta cobrança..."
+                      ></textarea>
+                    </label>
+
+                    <button
+                      type="button"
+                      class="button danger compact"
+                      [disabled]="!cancelReason.trim() || isProcessing()"
+                      (click)="submitCancel(c)"
+                    >
+                      Confirmar Cancelamento
+                    </button>
+                  }
+                </div>
+              </details>
+            }
+
+            <!-- 4. Estorno (se houver valor pago) -->
+            @if (getPaidCents(c) > 0) {
+              <details class="clinical-section" style="border-top: 1px solid var(--line); padding-top: 14px; margin-top: 18px;">
+                <summary style="cursor: pointer; color: #ad3d3d; font-weight: 600; font-size: 14px;">
+                  Registrar estorno
+                </summary>
+                <div style="margin-top: 14px;">
+                  <p style="font-size: 13px; color: var(--muted); margin: 0 0 10px;">
+                    Disponível para estorno: <strong>{{ getPaidCents(c) | centsCurrency }}</strong>
+                  </p>
+
+                  <div class="form-row">
+                    <label class="field">
+                      Valor do estorno (R$) *
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        [max]="getPaidCents(c) / 100"
+                        [(ngModel)]="refundAmountReals"
+                      />
+                    </label>
+
+                    <label class="field">
+                      Justificativa do estorno *
+                      <input type="text" [(ngModel)]="refundReason" placeholder="Ex: Devolução por desistência..." />
+                    </label>
+                  </div>
+
+                  <button
+                    type="button"
+                    class="button danger compact"
+                    [disabled]="!refundAmountReals || !refundReason.trim() || isProcessing()"
+                    (click)="submitRefund(c)"
+                  >
+                    Confirmar Estorno
+                  </button>
+                </div>
+              </details>
+            }
+          }
+
+          <!-- Histórico de Pagamentos -->
+          <section class="clinical-section" style="border-top: 1px solid var(--line); padding-top: 18px; margin-top: 24px;">
+            <h3 style="font-size: 15px; margin: 0 0 12px;">Pagamentos Registrados</h3>
+            @if (c.payments && c.payments.length > 0) {
+              <div class="table-scroll">
+                <table class="patient-table">
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Valor</th>
+                      <th>Forma</th>
+                      <th>Responsável</th>
+                      <th>Observação</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (p of c.payments; track p.id) {
+                      <tr>
+                        <td>{{ (p.receivedAt || p.occurredAt) | date:'dd/MM/yyyy HH:mm' }}</td>
+                        <td><strong>{{ p.amountCents | centsCurrency }}</strong></td>
+                        <td>{{ getMethodLabel(p.method) }}</td>
+                        <td>{{ p.receivedBy || p.author || 'Operador' }}</td>
+                        <td>{{ p.notes || p.note || '—' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="time-muted" style="font-size: 13px;">Nenhum pagamento registrado.</p>
+            }
+          </section>
+
+          <!-- Histórico de Descontos e Estornos -->
+          @if ((c.discounts && c.discounts.length > 0) || (c.refunds && c.refunds.length > 0)) {
+            <section class="clinical-section" style="border-top: 1px solid var(--line); padding-top: 18px; margin-top: 18px;">
+              <h3 style="font-size: 15px; margin: 0 0 12px;">Descontos e Estornos</h3>
+              @if (c.discounts && c.discounts.length > 0) {
+                <div style="margin-bottom: 12px;">
+                  <strong style="font-size: 13px;">Descontos aplicados:</strong>
+                  <ul style="list-style: none; padding: 0; margin: 6px 0 0; font-size: 13px;">
+                    @for (d of c.discounts; track d.id) {
+                      <li style="padding: 4px 0;">
+                        {{ d.amountCents | centsCurrency }} · {{ d.reason }} ({{ (d.appliedAt || d.occurredAt) | date:'dd/MM/yyyy HH:mm' }})
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+              @if (c.refunds && c.refunds.length > 0) {
+                <div>
+                  <strong style="font-size: 13px; color: #ad3d3d;">Estornos realizados:</strong>
+                  <ul style="list-style: none; padding: 0; margin: 6px 0 0; font-size: 13px;">
+                    @for (r of c.refunds; track r.id) {
+                      <li style="padding: 4px 0;">
+                        {{ r.amountCents | centsCurrency }} · {{ r.reason }} ({{ (r.refundedAt || r.occurredAt) | date:'dd/MM/yyyy HH:mm' }})
+                      </li>
+                    }
+                  </ul>
+                </div>
+              }
+            </section>
+          }
+        </div>
+
+        <div class="panel-footer">
+          <button type="button" class="button full" (click)="close()">
+            Fechar
+          </button>
+        </div>
+      }
+    </app-drawer>
+  `
+})
+export class ChargeDetailModalComponent {
+  private readonly financeService = inject(FinanceService);
+  private readonly toast = inject(ToastService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+
+  readonly isOpen = input<boolean>(false);
+  readonly charge = input<ChargeResponseDto | null>(null);
+
+  readonly updated = output<ChargeResponseDto>();
+  readonly closed = output<void>();
+
+  readonly isProcessing = signal<boolean>(false);
+
+  paymentAmountReals: number = 0;
+  paymentMethod: PaymentMethod = 'PIX';
+  paymentNote: string = '';
+
+  discountAmountReals: number = 0;
+  discountMode: 'FIXED' | 'PERCENTAGE' = 'FIXED';
+  discountReason: string = '';
+
+  cancelReason: string = '';
+
+  refundAmountReals: number = 0;
+  refundReason: string = '';
+
+  constructor() {
+    effect(() => {
+      const c = this.charge();
+      if (c) {
+        this.paymentAmountReals = this.getRemainingCents(c) / 100;
+        this.paymentMethod = 'PIX';
+        this.paymentNote = '';
+        this.discountAmountReals = 0;
+        this.discountMode = 'FIXED';
+        this.discountReason = '';
+        this.cancelReason = '';
+        this.refundAmountReals = 0;
+        this.refundReason = '';
+      }
+    });
+  }
+
+  canPerformFinanceActions(): boolean {
+    return !this.auth.isDoctor();
+  }
+
+  getGrossCents(c: ChargeResponseDto): number {
+    return c.grossCents ?? c.grossAmountCents ?? 0;
+  }
+
+  getDiscountCents(c: ChargeResponseDto): number {
+    return c.discountCents ?? c.discountAmountCents ?? 0;
+  }
+
+  getNetCents(c: ChargeResponseDto): number {
+    return c.netCents ?? c.netAmountCents ?? 0;
+  }
+
+  getPaidCents(c: ChargeResponseDto): number {
+    return c.paidCents ?? c.paidAmountCents ?? 0;
+  }
+
+  getRemainingCents(c: ChargeResponseDto): number {
+    return c.remainingCents ?? c.remainingAmountCents ?? 0;
+  }
+
+  getStatusLabel(status: any): string {
+    return CHARGE_STATUS_LABELS[status as keyof typeof CHARGE_STATUS_LABELS] || status;
+  }
+
+  getMethodLabel(method: PaymentMethod): string {
+    return PAYMENT_METHOD_LABELS[method] || method;
+  }
+
+  openPatientProfile(patientId: string): void {
+    this.close();
+    this.router.navigate(['/pacientes'], { queryParams: { id: patientId } });
+  }
+
+  close(): void {
+    this.closed.emit();
+  }
+
+  submitPayment(c: ChargeResponseDto): void {
+    const amountCents = Math.round(this.paymentAmountReals * 100);
+    const remaining = this.getRemainingCents(c);
+    if (amountCents <= 0 || amountCents > remaining) {
+      this.toast.show('Valor de pagamento inválido.');
+      return;
+    }
+
+    this.isProcessing.set(true);
+    this.financeService.addPayment(c.id, {
+      amountCents,
+      method: this.paymentMethod,
+      notes: this.paymentNote.trim() || undefined,
+      version: c.version
+    }).subscribe({
+      next: (updatedCharge) => {
+        this.isProcessing.set(false);
+        this.toast.show('Pagamento registrado com sucesso!');
+        this.updated.emit(updatedCharge);
+      },
+      error: (err) => {
+        this.isProcessing.set(false);
+        this.toast.show(err.error?.detail || 'Erro ao registrar pagamento.');
+      }
+    });
+  }
+
+  submitDiscount(c: ChargeResponseDto): void {
+    const amountCents = Math.round(this.discountAmountReals * 100);
+    if (amountCents <= 0 || !this.discountReason.trim()) {
+      this.toast.show('Informe o valor e a justificativa do desconto.');
+      return;
+    }
+
+    this.isProcessing.set(true);
+    this.financeService.applyDiscount(c.id, {
+      amountCents,
+      mode: this.discountMode,
+      reason: this.discountReason.trim(),
+      version: c.version
+    }).subscribe({
+      next: (updatedCharge) => {
+        this.isProcessing.set(false);
+        this.toast.show('Desconto aplicado com sucesso!');
+        this.updated.emit(updatedCharge);
+      },
+      error: (err) => {
+        this.isProcessing.set(false);
+        this.toast.show(err.error?.detail || 'Erro ao aplicar desconto.');
+      }
+    });
+  }
+
+  submitCancel(c: ChargeResponseDto): void {
+    if (this.getPaidCents(c) > 0) {
+      this.toast.show('Há recebimentos líquidos. Registre o estorno explicitamente antes de cancelar a cobrança.');
+      return;
+    }
+    if (!this.cancelReason.trim()) {
+      this.toast.show('Informe a justificativa do cancelamento.');
+      return;
+    }
+    if (!confirm('Confirmar o cancelamento desta cobrança? A operação será registrada na auditoria.')) {
+      return;
+    }
+
+    this.isProcessing.set(true);
+    this.financeService.cancelCharge(c.id, this.cancelReason.trim()).subscribe({
+      next: (updatedCharge) => {
+        this.isProcessing.set(false);
+        this.toast.show('Cobrança cancelada com sucesso.');
+        this.updated.emit(updatedCharge);
+      },
+      error: (err) => {
+        this.isProcessing.set(false);
+        this.toast.show(err.error?.detail || 'Erro ao cancelar cobrança.');
+      }
+    });
+  }
+
+  submitRefund(c: ChargeResponseDto): void {
+    const amountCents = Math.round(this.refundAmountReals * 100);
+    const paid = this.getPaidCents(c);
+    if (amountCents <= 0 || amountCents > paid || !this.refundReason.trim()) {
+      this.toast.show('Informe um valor válido e a justificativa do estorno.');
+      return;
+    }
+    if (!confirm(`Confirmar estorno no valor de R$ ${(amountCents / 100).toFixed(2)}?`)) {
+      return;
+    }
+
+    this.isProcessing.set(true);
+    this.financeService.addRefund(c.id, {
+      amountCents,
+      reason: this.refundReason.trim(),
+      version: c.version
+    }).subscribe({
+      next: (updatedCharge) => {
+        this.isProcessing.set(false);
+        this.toast.show('Estorno registrado com sucesso.');
+        this.updated.emit(updatedCharge);
+      },
+      error: (err) => {
+        this.isProcessing.set(false);
+        this.toast.show(err.error?.detail || 'Erro ao registrar estorno.');
+      }
+    });
+  }
+}

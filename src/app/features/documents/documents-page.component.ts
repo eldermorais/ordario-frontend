@@ -1,0 +1,447 @@
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { DocumentsService } from './services/documents.service';
+import { PatientsService } from '../patients/services/patients.service';
+import { ToastService } from '../../core/services/toast.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { IconComponent } from '../../shared/components/icon/icon.component';
+import { DocumentPrintPreviewComponent } from './components/document-print-preview.component';
+import { DocumentEditorComponent } from './components/document-editor.component';
+import {
+  ClinicalDocumentStatus,
+  ClinicalDocumentType,
+  DOCUMENT_STATUS_LABELS,
+  DOCUMENT_TYPE_LABELS,
+  DocumentResponseDto
+} from '../../models/document.models';
+import { PatientSummaryDto } from '../../models/patient.models';
+
+@Component({
+  selector: 'app-documents-page',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    IconComponent,
+    DocumentPrintPreviewComponent,
+    DocumentEditorComponent
+  ],
+  template: `
+    @if (previewDocument()) {
+      <app-document-print-preview
+        [document]="previewDocument()"
+        (close)="closePreview()"
+        (updated)="onDocumentUpdated($event)"
+        (correct)="onCreateCorrection($event)"
+      />
+    } @else if (isEditing()) {
+      <app-document-editor
+        [encounterId]="editingEncounterId()"
+        [documentToEdit]="editingDocument()"
+        (saved)="onDocumentSaved($event)"
+        (discarded)="onDocumentDiscarded()"
+        (cancel)="closeEditor()"
+      />
+    } @else {
+      <!-- Cabeçalho Principal Fiel ao Protótipo -->
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">Área clínica · dados fictícios</div>
+          <h1>
+            {{ selectedPatient() ? 'Documentos de ' + selectedPatient()?.name : 'Documentos Clínicos' }}
+          </h1>
+          <p>Elaboração manual. Assinatura e envio são apenas simulações.</p>
+        </div>
+
+        @if (canCreateNewDocument()) {
+          <div class="heading-actions" style="display: flex; align-items: center; gap: 12px;">
+            <label class="field" style="margin: 0;">
+              <select [ngModel]="newDocumentType()" (ngModelChange)="newDocumentType.set($event)" style="margin: 0;">
+                <option value="PRESCRIPTION">Receita simples de demonstração</option>
+                <option value="CERTIFICATE">Atestado de demonstração</option>
+                <option value="EXAMS">Solicitação de exames</option>
+              </select>
+            </label>
+            <button type="button" class="button primary" (click)="startNewDocument()">
+              <app-icon [name]="'plus'" [size]="16" />
+              Novo documento
+            </button>
+          </div>
+        }
+      </div>
+
+      <!-- Barra de Filtros e Seleção -->
+      <section class="patients-card" style="margin-bottom: 24px;">
+        <div class="patient-list-toolbar" style="border: 0; padding: 18px 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end;">
+          <label class="field" style="flex: 1; min-width: 240px; margin: 0;">
+            Paciente
+            <select [ngModel]="selectedPatientId()" (ngModelChange)="onPatientSelect($event)">
+              <option value="">Todos os pacientes</option>
+              @for (p of patients(); track p.id) {
+                <option [value]="p.id">{{ p.name }} (CPF: {{ p.cpf || '—' }})</option>
+              }
+            </select>
+          </label>
+
+          <label class="field" style="min-width: 180px; margin: 0;">
+            Tipo de Documento
+            <select [ngModel]="filterType()" (ngModelChange)="filterType.set($event)">
+              <option value="all">Todos os tipos</option>
+              <option value="PRESCRIPTION">Receitas</option>
+              <option value="CERTIFICATE">Atestados</option>
+              <option value="EXAMS">Solicitações de Exame</option>
+            </select>
+          </label>
+
+          <label class="field" style="min-width: 160px; margin: 0;">
+            Estado
+            <select [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event)">
+              <option value="all">Todos os estados</option>
+              <option value="DRAFT">Rascunhos</option>
+              <option value="COMPLETED">Concluídos</option>
+              <option value="CANCELLED">Cancelados</option>
+              <option value="REPLACED">Substituídos</option>
+              <option value="DISCARDED">Descartados</option>
+            </select>
+          </label>
+
+          <label class="field" style="min-width: 140px; margin: 0;">
+            Criado a partir de
+            <input type="date" [ngModel]="filterFrom()" (ngModelChange)="filterFrom.set($event)" />
+          </label>
+
+          <label class="field" style="min-width: 140px; margin: 0;">
+            Criado até
+            <input type="date" [ngModel]="filterTo()" (ngModelChange)="filterTo.set($event)" />
+          </label>
+
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="button" (click)="clearFilters()">
+              Limpar filtros
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Conteúdo / Lista de Documentos -->
+      @if (isLoading()) {
+        <div class="patient-state" role="status">
+          <div class="spinner"></div>
+          <h2>Carregando documentos clínicos...</h2>
+        </div>
+      } @else if (filteredDocuments().length === 0) {
+        <div class="patient-state">
+          <app-icon [name]="'calendar'" [size]="40" />
+          <h2>Nenhum documento encontrado</h2>
+          <p>Nenhum documento corresponde aos filtros selecionados ou o paciente não possui histórico.</p>
+        </div>
+      } @else {
+        <!-- Se houver contexto de atendimento atual, divide em seções como no protótipo -->
+        @if (currentEncounterId()) {
+          <h3 style="font-size: 16px; margin: 24px 0 12px; color: var(--ink);">Documentos do atendimento atual</h3>
+          @if (currentEncounterDocuments().length === 0) {
+            <p class="time-muted" style="margin-bottom: 24px;">Nenhum documento emitido neste atendimento.</p>
+          } @else {
+            <div class="document-cards" style="margin-bottom: 32px;">
+              @for (doc of currentEncounterDocuments(); track doc.id) {
+                <ng-container *ngTemplateOutlet="documentCard; context: { $implicit: doc }" />
+              }
+            </div>
+          }
+
+          <h3 style="font-size: 16px; margin: 24px 0 12px; color: var(--ink);">Documentos anteriores do paciente</h3>
+          <div class="document-cards">
+            @for (doc of previousDocuments(); track doc.id) {
+              <ng-container *ngTemplateOutlet="documentCard; context: { $implicit: doc }" />
+            }
+          </div>
+        } @else {
+          <!-- Listagem Normal -->
+          <div class="document-cards">
+            @for (doc of filteredDocuments(); track doc.id) {
+              <ng-container *ngTemplateOutlet="documentCard; context: { $implicit: doc }" />
+            }
+          </div>
+        }
+      }
+
+      <!-- Template do Card de Documento -->
+      <ng-template #documentCard let-doc>
+        <article class="document-card" style="display: flex; justify-content: space-between; gap: 16px; border: 1px solid var(--line); border-radius: 8px; padding: 20px; background: white; margin-bottom: 14px;">
+          <div style="flex: 1;">
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+              <span class="eyebrow" style="font-size: 11px;">{{ getTypeLabel(doc.type) }}</span>
+            </div>
+
+            <h3 style="margin: 0 0 6px; font-size: 18px; color: var(--ink);">{{ doc.title }}</h3>
+            <p style="margin: 0 0 4px; font-size: 14px; color: var(--ink);">
+              {{ doc.patientName }} · <span style="color: var(--muted);">{{ doc.authorName }} ({{ doc.doctorRegistration || 'CRM' }})</span>
+            </p>
+            <small style="color: var(--muted); font-size: 12px; display: block; line-height: 1.5;">
+              Criado: {{ doc.documentDate | date:'dd/MM/yyyy' }}<br>
+              Atendimento: {{ doc.encounterId }} · {{ doc.unitName || 'Unidade Principal' }}
+            </small>
+
+            @if (doc.status === 'CANCELLED') {
+              <div class="document-warning" style="margin-top: 10px; padding: 8px 12px; font-size: 12px; border-radius: 4px; background: #fff4f4; color: #ad3d3d; border: 1px solid #f9d6d6;">
+                Cancelado: {{ doc.cancelReason || 'Cancelamento registrado' }}
+              </div>
+            }
+            @if (doc.status === 'REPLACED') {
+              <div class="info-note" style="margin-top: 10px; font-size: 12px;">
+                Substituído por versão corrigida.
+              </div>
+            }
+          </div>
+
+          <div class="document-card-status" style="display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; min-width: 180px;">
+            <div style="text-align: right;">
+              <span class="badge" [class.status-1]="doc.status === 'COMPLETED'" [class.status-4]="doc.status === 'CANCELLED'" [class.status-2]="doc.status === 'DRAFT'">
+                {{ getStatusLabel(doc.status) }}
+              </span>
+            </div>
+
+            <div style="margin-top: 16px;">
+              @if (doc.status === 'DRAFT') {
+                <button
+                  type="button"
+                  class="button primary compact"
+                  (click)="openEditorFor(doc)"
+                >
+                  Retomar rascunho
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  class="button compact"
+                  (click)="openPreviewFor(doc)"
+                >
+                  Consultar documento
+                </button>
+              }
+            </div>
+          </div>
+        </article>
+      </ng-template>
+    }
+  `
+})
+export class DocumentsPageComponent implements OnInit {
+  private readonly documentsService = inject(DocumentsService);
+  private readonly patientsService = inject(PatientsService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  readonly auth = inject(AuthService);
+
+  readonly documents = signal<DocumentResponseDto[]>([]);
+  readonly patients = signal<PatientSummaryDto[]>([]);
+  readonly selectedPatientId = signal<string>('');
+  readonly currentEncounterId = signal<string | null>(null);
+  readonly isLoading = signal<boolean>(false);
+
+  // Estados de navegação interna
+  readonly previewDocument = signal<DocumentResponseDto | null>(null);
+  readonly isEditing = signal<boolean>(false);
+  readonly editingEncounterId = signal<string>('');
+  readonly editingDocument = signal<DocumentResponseDto | null>(null);
+
+  // Filtros
+  readonly filterType = signal<string>('all');
+  readonly filterStatus = signal<string>('all');
+  readonly filterFrom = signal<string>('');
+  readonly filterTo = signal<string>('');
+
+  readonly newDocumentType = signal<ClinicalDocumentType>('PRESCRIPTION');
+
+  readonly selectedPatient = computed(() => {
+    const pid = this.selectedPatientId();
+    return this.patients().find(p => p.id === pid) || null;
+  });
+
+  readonly filteredDocuments = computed(() => {
+    let list = this.documents();
+    const type = this.filterType();
+    const status = this.filterStatus();
+    const from = this.filterFrom();
+    const to = this.filterTo();
+
+    if (type !== 'all') {
+      list = list.filter(d => d.type === type);
+    }
+    if (status !== 'all') {
+      list = list.filter(d => d.status === status);
+    }
+    if (from) {
+      list = list.filter(d => d.documentDate >= from);
+    }
+    if (to) {
+      list = list.filter(d => d.documentDate <= to);
+    }
+
+    return list;
+  });
+
+  readonly currentEncounterDocuments = computed(() => {
+    const eid = this.currentEncounterId();
+    if (!eid) return [];
+    return this.filteredDocuments().filter(d => d.encounterId === eid);
+  });
+
+  readonly previousDocuments = computed(() => {
+    const eid = this.currentEncounterId();
+    if (!eid) return this.filteredDocuments();
+    return this.filteredDocuments().filter(d => d.encounterId !== eid);
+  });
+
+  ngOnInit(): void {
+    this.loadPatients();
+
+    this.route.queryParams.subscribe((params) => {
+      if (params['patientId']) {
+        this.selectedPatientId.set(params['patientId']);
+      }
+      if (params['encounterId']) {
+        this.currentEncounterId.set(params['encounterId']);
+      }
+      if (params['id']) {
+        this.loadAndOpenDocument(params['id']);
+      } else {
+        this.loadDocuments();
+      }
+    });
+  }
+
+  loadPatients(): void {
+    this.patientsService.search('', undefined, 0, 100).subscribe({
+      next: (res) => {
+        this.patients.set(res.content);
+      }
+    });
+  }
+
+  loadDocuments(): void {
+    this.isLoading.set(true);
+    const pid = this.selectedPatientId() || undefined;
+    const eid = this.currentEncounterId() || undefined;
+
+    this.documentsService.listDocuments(pid, eid).subscribe({
+      next: (docs) => {
+        this.documents.set(docs);
+        this.isLoading.set(false);
+      },
+      error: () => {
+        this.isLoading.set(false);
+        this.toast.show('Erro ao carregar documentos.');
+      }
+    });
+  }
+
+  loadAndOpenDocument(id: string): void {
+    this.isLoading.set(true);
+    this.documentsService.getById(id).subscribe({
+      next: (doc) => {
+        this.isLoading.set(false);
+        if (doc.status === 'DRAFT') {
+          this.openEditorFor(doc);
+        } else {
+          this.openPreviewFor(doc);
+        }
+      },
+      error: () => {
+        this.isLoading.set(false);
+        this.loadDocuments();
+      }
+    });
+  }
+
+  onPatientSelect(patientId: string): void {
+    this.selectedPatientId.set(patientId);
+    this.loadDocuments();
+  }
+
+  clearFilters(): void {
+    this.filterType.set('all');
+    this.filterStatus.set('all');
+    this.filterFrom.set('');
+    this.filterTo.set('');
+    this.loadDocuments();
+  }
+
+  getTypeLabel(type: ClinicalDocumentType): string {
+    return DOCUMENT_TYPE_LABELS[type] || type;
+  }
+
+  getStatusLabel(status: ClinicalDocumentStatus): string {
+    return DOCUMENT_STATUS_LABELS[status] || status;
+  }
+
+  canCreateNewDocument(): boolean {
+    return true; // Permitir criação rápida
+  }
+
+  startNewDocument(): void {
+    const encId = this.currentEncounterId() || '00000000-0000-0000-0000-000000000000';
+    this.editingEncounterId.set(encId);
+    this.editingDocument.set(null);
+    this.isEditing.set(true);
+  }
+
+  openEditorFor(doc: DocumentResponseDto): void {
+    this.editingEncounterId.set(doc.encounterId || '');
+    this.editingDocument.set(doc);
+    this.isEditing.set(true);
+    this.previewDocument.set(null);
+  }
+
+  openPreviewFor(doc: DocumentResponseDto): void {
+    this.previewDocument.set(doc);
+    this.isEditing.set(false);
+  }
+
+  closePreview(): void {
+    this.previewDocument.set(null);
+    this.loadDocuments();
+  }
+
+  closeEditor(): void {
+    this.isEditing.set(false);
+    this.editingDocument.set(null);
+    this.loadDocuments();
+  }
+
+  onDocumentSaved(doc: DocumentResponseDto): void {
+    this.isEditing.set(false);
+    this.editingDocument.set(null);
+    this.openPreviewFor(doc);
+    this.loadDocuments();
+  }
+
+  onDocumentDiscarded(): void {
+    this.isEditing.set(false);
+    this.editingDocument.set(null);
+    this.loadDocuments();
+  }
+
+  onDocumentUpdated(doc: DocumentResponseDto): void {
+    this.previewDocument.set(doc);
+    this.loadDocuments();
+  }
+
+  onCreateCorrection(doc: DocumentResponseDto): void {
+    this.previewDocument.set(null);
+    this.editingEncounterId.set(doc.encounterId || '');
+    // Cria novo rascunho com os dados do original
+    this.editingDocument.set({
+      ...doc,
+      id: '',
+      status: 'DRAFT',
+      originalId: doc.id,
+      version: 1,
+      title: `${doc.title} (Retificado)`
+    });
+    this.isEditing.set(true);
+  }
+}

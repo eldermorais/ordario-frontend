@@ -1,0 +1,240 @@
+import { Component, inject, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { CommonModule } from '@angular/common';
+import { AuthService } from '../../../core/auth/auth.service';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
+
+@Component({
+  selector: 'app-login',
+  standalone: true,
+  imports: [CommonModule, ReactiveFormsModule, IconComponent],
+  template: `
+    <div class="login-wrapper">
+      <div class="login-card">
+        <div class="login-header">
+          <div class="brand-badge">
+            <app-icon name="plus" [size]="24" />
+          </div>
+          <h1>AppClin</h1>
+          <p>Gestão Integrada de Clínicas e Consultórios</p>
+        </div>
+
+        @if (errorMessage()) {
+          <div class="form-error" role="alert">
+            {{ errorMessage() }}
+          </div>
+        }
+
+        <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" novalidate class="login-form">
+          <label class="field" for="login-email">
+            E-mail corporativo *
+            <input
+              id="login-email"
+              type="email"
+              formControlName="email"
+              placeholder="seu.email@horizonte.com"
+              autocomplete="email"
+              [attr.aria-invalid]="isFieldInvalid('email')"
+            />
+            @if (isFieldInvalid('email')) {
+              <span class="field-error">Informe um e-mail válido.</span>
+            }
+          </label>
+
+          <label class="field" for="login-password">
+            Senha de acesso *
+            <input
+              id="login-password"
+              type="password"
+              formControlName="password"
+              placeholder="••••••••"
+              autocomplete="current-password"
+              [attr.aria-invalid]="isFieldInvalid('password')"
+            />
+            @if (isFieldInvalid('password')) {
+              <span class="field-error">A senha deve ter no mínimo 6 caracteres.</span>
+            }
+          </label>
+
+          <button
+            type="submit"
+            class="button primary full"
+            [disabled]="loginForm.invalid || isLoading()"
+          >
+            @if (isLoading()) {
+              <span class="spinner" style="width: 16px; height: 16px; border-width: 2px;"></span>
+              Autenticando...
+            } @else {
+              Acessar Sistema
+            }
+          </button>
+        </form>
+
+        <div class="demo-hints">
+          <strong>Contas de Demonstração / Homologação:</strong>
+          <ul>
+            <li>
+              <button type="button" class="text-btn" (click)="fillDemo('admin@horizonte.com', 'Clinica@2026')">
+                Administrador do Sistema (ADMIN) · admin&#64;horizonte.com
+              </button>
+            </li>
+            <li>
+              <button type="button" class="text-btn" (click)="fillDemo('recepcao@horizonte.com', 'Clinica@2026')">
+                Flávia Recepção (RECEPÇÃO) · recepcao&#64;horizonte.com
+              </button>
+            </li>
+            <li>
+              <button type="button" class="text-btn" (click)="fillDemo('helena@horizonte.com', 'Clinica@2026')">
+                Dra. Helena Ramos (MÉDICA) · helena&#64;horizonte.com
+              </button>
+            </li>
+            <li>
+              <button type="button" class="text-btn" (click)="fillDemo('rafael@horizonte.com', 'Clinica@2026')">
+                Dr. Rafael Albuquerque (MÉDICO) · rafael&#64;horizonte.com
+              </button>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  `,
+  styles: [`
+    .login-wrapper {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+      padding: 20px;
+    }
+    .login-card {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: 0 4px 20px #123c1e08;
+      width: 100%;
+      max-width: 440px;
+      padding: 36px 32px;
+    }
+    .login-header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .brand-badge {
+      width: 48px;
+      height: 48px;
+      background: var(--primary);
+      border-radius: 12px;
+      color: white;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+    .login-header h1 {
+      font-size: 26px;
+      letter-spacing: -0.5px;
+      margin: 0;
+      color: var(--primary);
+      font-weight: 750;
+    }
+    .login-header p {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 6px 0 0;
+    }
+    .login-form {
+      margin-top: 20px;
+    }
+    .demo-hints {
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .demo-hints strong {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--ink);
+    }
+    .demo-hints ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .demo-hints .text-btn {
+      text-align: left;
+      font-size: 12px;
+      color: var(--primary);
+      cursor: pointer;
+    }
+  `]
+})
+export class LoginComponent {
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  readonly isLoading = signal<boolean>(false);
+  readonly errorMessage = signal<string | null>(null);
+
+  readonly loginForm = new FormGroup({
+    email: new FormControl('', [Validators.required, Validators.email]),
+    password: new FormControl('', [Validators.required, Validators.minLength(6)])
+  });
+
+  isFieldInvalid(fieldName: 'email' | 'password'): boolean {
+    const field = this.loginForm.get(fieldName);
+    return !!(field && field.invalid && (field.dirty || field.touched));
+  }
+
+  fillDemo(email: string, pass: string): void {
+    this.loginForm.setValue({
+      email,
+      password: pass
+    });
+    this.errorMessage.set(null);
+  }
+
+  onSubmit(): void {
+    if (this.loginForm.invalid) {
+      this.loginForm.markAllAsTouched();
+      return;
+    }
+
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+
+    const { email, password } = this.loginForm.getRawValue();
+
+    this.auth.login({ email: email!, password: password! }).subscribe({
+      next: (res) => {
+        this.isLoading.set(false);
+        const returnUrl = this.route.snapshot.queryParams['returnUrl'];
+        if (returnUrl) {
+          this.router.navigateByUrl(returnUrl);
+        } else if (res.user.role === 'DOCTOR') {
+          this.router.navigate(['/atendimento']);
+        } else if (res.user.role === 'ADMIN') {
+          this.router.navigate(['/agenda']);
+        } else {
+          this.router.navigate(['/agenda']);
+        }
+      },
+      error: (err) => {
+        this.isLoading.set(false);
+        const problem = err.error;
+        if (problem?.detail) {
+          this.errorMessage.set(problem.detail);
+        } else {
+          this.errorMessage.set('Falha na autenticação. Verifique e-mail e senha.');
+        }
+      }
+    });
+  }
+}

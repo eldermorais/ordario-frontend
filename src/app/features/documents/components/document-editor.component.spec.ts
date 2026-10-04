@@ -136,4 +136,43 @@ describe('DocumentEditorComponent', () => {
     expect(updateSpy).toHaveBeenCalled();
     expect(toastSpy).toHaveBeenCalledWith('Rascunho salvo com sucesso.');
   });
+
+  it('should save new draft without encounter when patientId is provided', () => {
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    const component = fixture.componentInstance;
+
+    const createSpy = vi.spyOn(documentsService, 'create').mockReturnValue(of({
+      ...mockDoc,
+      id: 'doc-standalone',
+      encounterId: null,
+      patientId: 'pat-123'
+    }));
+
+    component.docForm.patchValue({
+      patientId: 'pat-123',
+      title: 'Atestado Avulso',
+      type: 'CERTIFICATE'
+    });
+
+    component.saveDraft();
+
+    expect(createSpy).toHaveBeenCalledWith(null, expect.objectContaining({
+      patientId: 'pat-123',
+      title: 'Atestado Avulso',
+      type: 'CERTIFICATE'
+    }));
+  });
+
+  it('should require patient when creating document without encounter', () => {
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    fixture.componentRef.setInput('encounterId', '');
+    const component = fixture.componentInstance;
+    const toastSpy = vi.spyOn(toastService, 'show');
+    const createSpy = vi.spyOn(documentsService, 'create');
+
+    component.saveDraft();
+
+    expect(createSpy).not.toHaveBeenCalled();
+    expect(toastSpy).toHaveBeenCalledWith('Selecione um paciente para o documento.');
+  });
 });

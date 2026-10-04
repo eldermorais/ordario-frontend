@@ -1,7 +1,8 @@
-import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DocumentsService } from '../services/documents.service';
+import { PatientsService } from '../../patients/services/patients.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import {
@@ -14,6 +15,7 @@ import {
   MedicineCatalogDto,
   Cid10Dto
 } from '../../../models/document.models';
+import { PatientSummaryDto } from '../../../models/patient.models';
 import { formatLocalDate } from '../../../shared/utils/date-utils';
 import { MedicineSearchAutocompleteComponent } from './medicine-search-autocomplete.component';
 import { CidSearchAutocompleteComponent } from './cid-search-autocomplete.component';
@@ -37,6 +39,29 @@ import { CidSearchAutocompleteComponent } from './cid-search-autocomplete.compon
       </div>
 
       <form [formGroup]="docForm" class="panel-form" style="margin-top: 20px;">
+        <!-- Seleção de Paciente quando avulso (sem atendimento vinculado) -->
+        @if (!effectiveEncounterId) {
+          <div style="margin-bottom: 20px; padding: 14px 18px; background: #f8fafc; border: 1px solid var(--line); border-radius: 8px;">
+            <label class="field" for="doc-patient" style="margin: 0;">
+              <span style="font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 6px;">
+                👤 Paciente *
+              </span>
+              <select id="doc-patient" formControlName="patientId" style="margin-top: 6px; font-weight: 500;">
+                <option value="">-- Selecione o paciente para este documento --</option>
+                @for (pat of availablePatients(); track pat.id) {
+                  <option [value]="pat.id">{{ pat.name }} {{ pat.cpf ? '(' + pat.cpf + ')' : '' }}</option>
+                }
+              </select>
+            </label>
+            @if (selectedPatientSummary) {
+              <div style="margin-top: 8px; font-size: 12px; color: var(--muted);">
+                Paciente: <strong>{{ selectedPatientSummary.name }}</strong>
+                {{ selectedPatientSummary.dob ? ' · Nasc: ' + (selectedPatientSummary.dob | date:'dd/MM/yyyy') : '' }}
+              </div>
+            }
+          </div>
+        }
+
         <!-- Tipo e Data -->
         <div class="document-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
           <label class="field" for="doc-type">
@@ -306,19 +331,39 @@ import { CidSearchAutocompleteComponent } from './cid-search-autocomplete.compon
     </div>
   `
 })
-export class DocumentEditorComponent {
+export class DocumentEditorComponent implements OnInit {
   private readonly documentsService = inject(DocumentsService);
+  private readonly patientsService = inject(PatientsService, { optional: true });
   private readonly toast = inject(ToastService);
 
   readonly encounterId = input<string>('');
+  readonly patientId = input<string>('');
+  readonly patients = input<PatientSummaryDto[]>([]);
   readonly documentToEdit = input<DocumentResponseDto | null>(null);
   readonly initialType = input<ClinicalDocumentType>('PRESCRIPTION');
+
+  readonly internalPatients = signal<PatientSummaryDto[]>([]);
+
+  readonly availablePatients = computed(() => {
+    return this.patients().length > 0 ? this.patients() : this.internalPatients();
+  });
 
   encounterIdValue: string = '';
   currentDocument: DocumentResponseDto | null = null;
 
   get effectiveEncounterId(): string {
-    return this.encounterId() || this.encounterIdValue || this.currentDocument?.encounterId || '';
+    const eid = this.encounterId() || this.encounterIdValue || this.currentDocument?.encounterId || '';
+    return eid === '00000000-0000-0000-0000-000000000000' ? '' : eid;
+  }
+
+  get effectivePatientId(): string {
+    return this.patientId() || this.docForm.get('patientId')?.value || this.currentDocument?.patientId || this.documentToEdit()?.patientId || '';
+  }
+
+  get selectedPatientSummary(): PatientSummaryDto | null {
+    const pid = this.effectivePatientId;
+    if (!pid) return null;
+    return this.availablePatients().find(p => p.id === pid) || null;
   }
 
   get effectiveDocument(): DocumentResponseDto | null {
@@ -333,6 +378,7 @@ export class DocumentEditorComponent {
   readonly selectedType = signal<ClinicalDocumentType>('PRESCRIPTION');
 
   readonly docForm = new FormGroup({
+    patientId: new FormControl<string>(''),
     type: new FormControl<ClinicalDocumentType>('PRESCRIPTION', [Validators.required]),
     title: new FormControl(DOCUMENT_TYPE_LABELS['PRESCRIPTION'], [Validators.required]),
     documentDate: new FormControl(formatLocalDate(), [Validators.required]),
@@ -378,6 +424,23 @@ export class DocumentEditorComponent {
     effect(() => {
       this.loadDocument(this.documentToEdit());
     });
+    effect(() => {
+      const pid = this.patientId();
+      if (pid && !this.docForm.get('patientId')?.value) {
+        this.docForm.patchValue({ patientId: pid });
+      }
+    });
+  }
+
+  ngOnInit(): void {
+    if (this.patients().length === 0 && this.patientsService) {
+      this.patientsService.search('', true, 0, 100).subscribe({
+        next: (res) => {
+          this.internalPatients.set(res.content || []);
+        },
+        error: () => {}
+      });
+    }
   }
 
   loadDocument(doc: DocumentResponseDto | null): void {
@@ -389,6 +452,7 @@ export class DocumentEditorComponent {
     if (doc) {
       this.selectedType.set(doc.type);
       this.docForm.patchValue({
+        patientId: doc.patientId || this.patientId() || '',
         type: doc.type,
         title: doc.title,
         documentDate: doc.documentDate || formatLocalDate(),
@@ -413,6 +477,7 @@ export class DocumentEditorComponent {
       const type = this.initialType() || 'PRESCRIPTION';
       this.selectedType.set(type);
       this.docForm.patchValue({
+        patientId: this.patientId() || '',
         type: type,
         title: DOCUMENT_TYPE_LABELS[type] || 'Documento Clínico',
         documentDate: formatLocalDate(),
@@ -597,6 +662,12 @@ export class DocumentEditorComponent {
       return;
     }
 
+    const hasEncounter = Boolean(this.effectiveEncounterId && this.effectiveEncounterId !== '00000000-0000-0000-0000-000000000000');
+    if (!hasEncounter && !this.effectivePatientId) {
+      this.toast.show('Selecione um paciente para o documento.');
+      return;
+    }
+
     this.isSubmitting.set(true);
     const doc = this.effectiveDocument;
 
@@ -616,6 +687,8 @@ export class DocumentEditorComponent {
     } else {
       const draftPayload = this.buildDraftPayload(0);
       const createDto: DocumentCreateDto = {
+        patientId: this.effectivePatientId || undefined,
+        encounterId: hasEncounter ? this.effectiveEncounterId : undefined,
         type: f.type!,
         originalDocumentId: this.documentToEdit()?.originalId || undefined,
         title: draftPayload.title,
@@ -629,7 +702,7 @@ export class DocumentEditorComponent {
         showCidOnPrint: draftPayload.showCidOnPrint,
         items: draftPayload.items
       };
-      this.documentsService.create(this.effectiveEncounterId, createDto).subscribe({
+      this.documentsService.create(hasEncounter ? this.effectiveEncounterId : null, createDto).subscribe({
         next: (created) => {
           this.isSubmitting.set(false);
           this.toast.show('Rascunho criado com sucesso.');
@@ -647,6 +720,12 @@ export class DocumentEditorComponent {
     const f = this.docForm.getRawValue();
     if (!f.title?.trim()) {
       this.toast.show('Informe um título para o documento.');
+      return;
+    }
+
+    const hasEncounter = Boolean(this.effectiveEncounterId && this.effectiveEncounterId !== '00000000-0000-0000-0000-000000000000');
+    if (!hasEncounter && !this.effectivePatientId) {
+      this.toast.show('Selecione um paciente para emitir o documento.');
       return;
     }
 
@@ -698,6 +777,8 @@ export class DocumentEditorComponent {
     } else {
       const draftPayload = this.buildDraftPayload(0);
       const createDto: DocumentCreateDto = {
+        patientId: this.effectivePatientId || undefined,
+        encounterId: hasEncounter ? this.effectiveEncounterId : undefined,
         type: f.type!,
         originalDocumentId: this.documentToEdit()?.originalId || undefined,
         title: draftPayload.title,
@@ -706,9 +787,12 @@ export class DocumentEditorComponent {
         days: draftPayload.days,
         text: draftPayload.text,
         justification: draftPayload.justification,
+        cidCode: draftPayload.cidCode,
+        cidDescription: draftPayload.cidDescription,
+        showCidOnPrint: draftPayload.showCidOnPrint,
         items: draftPayload.items
       };
-      this.documentsService.create(this.effectiveEncounterId, createDto).subscribe({
+      this.documentsService.create(hasEncounter ? this.effectiveEncounterId : null, createDto).subscribe({
         next: (created) => {
           this.documentsService.complete(created.id, { version: created.version }).subscribe({
             next: (completed) => {

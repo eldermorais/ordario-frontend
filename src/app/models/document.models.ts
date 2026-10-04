@@ -78,6 +78,9 @@ export interface DocumentResponseDto {
 }
 
 export interface DocumentCreateDto {
+  patientId?: string;
+  encounterId?: string;
+  unitId?: string;
   type: ClinicalDocumentType;
   originalDocumentId?: string;
   title?: string;

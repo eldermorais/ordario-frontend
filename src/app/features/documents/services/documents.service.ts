@@ -44,15 +44,22 @@ export class DocumentsService {
     return this.http.get<DocumentResponseDto[]>(`/api/documents/by-patient/${patientId}`);
   }
 
-  create(encounterId: string, dto: DocumentCreateDto): Observable<DocumentResponseDto> {
-    return this.http.post<DocumentResponseDto>(`/api/documents/by-encounter/${encounterId}`, dto);
+  create(encounterId: string | null | undefined, dto: DocumentCreateDto): Observable<DocumentResponseDto> {
+    const hasValidEncounter = encounterId && encounterId !== '00000000-0000-0000-0000-000000000000';
+    if (hasValidEncounter) {
+      return this.http.post<DocumentResponseDto>(`/api/documents/by-encounter/${encounterId}`, dto);
+    }
+    if (dto.patientId) {
+      return this.http.post<DocumentResponseDto>(`/api/documents/by-patient/${dto.patientId}`, dto);
+    }
+    return this.http.post<DocumentResponseDto>('/api/documents', dto);
   }
 
-  createStandalone(patientId: string, unitId?: string, originalDocumentId?: string): Observable<DocumentResponseDto> {
+  createStandalone(patientId: string, unitId?: string, originalDocumentId?: string, dto?: DocumentCreateDto): Observable<DocumentResponseDto> {
     let params = new HttpParams();
     if (unitId) params = params.set('unitId', unitId);
     if (originalDocumentId) params = params.set('originalDocumentId', originalDocumentId);
-    return this.http.post<DocumentResponseDto>(`/api/documents/by-patient/${patientId}`, null, { params });
+    return this.http.post<DocumentResponseDto>(`/api/documents/by-patient/${patientId}`, dto || null, { params });
   }
 
   updateDraft(id: string, dto: DocumentDraftDto): Observable<DocumentResponseDto> {

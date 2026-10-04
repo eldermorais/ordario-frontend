@@ -39,6 +39,9 @@ import { PatientSummaryDto } from '../../models/patient.models';
     } @else if (isEditing()) {
       <app-document-editor
         [encounterId]="editingEncounterId()"
+        [patientId]="selectedPatientId()"
+        [patients]="patients()"
+        [initialType]="newDocumentType()"
         [documentToEdit]="editingDocument()"
         (saved)="onDocumentSaved($event)"
         (discarded)="onDocumentDiscarded()"
@@ -181,7 +184,7 @@ import { PatientSummaryDto } from '../../models/patient.models';
             </p>
             <small style="color: var(--muted); font-size: 12px; display: block; line-height: 1.5;">
               Criado: {{ doc.documentDate | date:'dd/MM/yyyy' }}<br>
-              Atendimento: {{ doc.encounterId }} · {{ doc.unitName || 'Unidade Principal' }}
+              {{ doc.encounterId ? 'Atendimento: ' + doc.encounterId : 'Documento avulso (sem atendimento vinculado)' }} · {{ doc.unitName || 'Unidade Principal' }}
             </small>
 
             @if (doc.status === 'CANCELLED') {
@@ -383,7 +386,7 @@ export class DocumentsPageComponent implements OnInit {
   }
 
   startNewDocument(): void {
-    const encId = this.currentEncounterId() || '00000000-0000-0000-0000-000000000000';
+    const encId = this.currentEncounterId() || '';
     this.editingEncounterId.set(encId);
     this.editingDocument.set(null);
     this.isEditing.set(true);
@@ -391,6 +394,9 @@ export class DocumentsPageComponent implements OnInit {
 
   openEditorFor(doc: DocumentResponseDto): void {
     this.editingEncounterId.set(doc.encounterId || '');
+    if (doc.patientId && !this.selectedPatientId()) {
+      this.selectedPatientId.set(doc.patientId);
+    }
     this.editingDocument.set(doc);
     this.isEditing.set(true);
     this.previewDocument.set(null);
@@ -433,6 +439,9 @@ export class DocumentsPageComponent implements OnInit {
   onCreateCorrection(doc: DocumentResponseDto): void {
     this.previewDocument.set(null);
     this.editingEncounterId.set(doc.encounterId || '');
+    if (doc.patientId && !this.selectedPatientId()) {
+      this.selectedPatientId.set(doc.patientId);
+    }
     // Cria novo rascunho com os dados do original
     this.editingDocument.set({
       ...doc,

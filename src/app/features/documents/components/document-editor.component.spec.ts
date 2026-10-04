@@ -65,14 +65,32 @@ describe('DocumentEditorComponent', () => {
     expect(component.docForm.value.title).toContain('Atestado');
   });
 
-  it('should insert certificate example text', () => {
+  it('should apply certificate template and calculate return date', () => {
     const fixture = TestBed.createComponent(DocumentEditorComponent);
     fixture.componentRef.setInput('encounterId', 'enc-1');
     const component = fixture.componentInstance;
 
-    component.insertCertificateExample();
+    component.selectedType.set('CERTIFICATE');
+    component.docForm.patchValue({ days: 3, startDate: '2026-10-04' });
+    component.applyCertificateTemplate('AFAS');
 
-    expect(component.docForm.value.text).toContain('Exemplo fictício');
+    expect(component.docForm.value.text).toContain('necessitando de 3 dia(s) de repouso');
+    expect(component.returnDateSummary).toContain('Afastamento de 04/10/2026');
+    expect(component.returnDateSummary).toContain('Retorno ao trabalho em: 07/10/2026');
+  });
+
+  it('should handle CID selection and clearance', () => {
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    fixture.componentRef.setInput('encounterId', 'enc-1');
+    const component = fixture.componentInstance;
+
+    component.onCidSelected({ code: 'M54.5', description: 'Dor lombar baixa' });
+    expect(component.docForm.value.cidCode).toBe('M54.5');
+    expect(component.docForm.value.cidDescription).toBe('Dor lombar baixa');
+
+    component.onCidCleared();
+    expect(component.docForm.value.cidCode).toBeNull();
+    expect(component.docForm.value.cidDescription).toBeNull();
   });
 
   it('should add, move and remove items in itemsFormArray', () => {

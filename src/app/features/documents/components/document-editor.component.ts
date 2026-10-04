@@ -11,15 +11,17 @@ import {
   DocumentDraftDto,
   DocumentItemDto,
   DocumentResponseDto,
-  MedicineCatalogDto
+  MedicineCatalogDto,
+  Cid10Dto
 } from '../../../models/document.models';
 import { formatLocalDate } from '../../../shared/utils/date-utils';
 import { MedicineSearchAutocompleteComponent } from './medicine-search-autocomplete.component';
+import { CidSearchAutocompleteComponent } from './cid-search-autocomplete.component';
 
 @Component({
   selector: 'app-document-editor',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, IconComponent, MedicineSearchAutocompleteComponent],
+  imports: [CommonModule, ReactiveFormsModule, IconComponent, MedicineSearchAutocompleteComponent, CidSearchAutocompleteComponent],
   template: `
     <div class="document-entry">
       <div class="document-section-heading">
@@ -77,14 +79,61 @@ import { MedicineSearchAutocompleteComponent } from './medicine-search-autocompl
             </label>
           </div>
 
-          <div style="margin: 12px 0;">
-            <button type="button" class="button compact" (click)="insertCertificateExample()">
-              Inserir texto de exemplo
-            </button>
-            <small style="display: block; color: var(--muted); margin-top: 4px;">
-              Insere texto padronizado de demonstração para afastamento.
-            </small>
+          <!-- Cálculo da data de retorno -->
+          @if (returnDateSummary) {
+            <div style="margin: 10px 0; padding: 10px 14px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; font-size: 13px; color: #065f46; font-weight: 500;">
+              📅 {{ returnDateSummary }}
+            </div>
+          }
+
+          <!-- Modelos Rápidos de Atestado -->
+          <div style="margin: 14px 0;">
+            <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--muted); margin-bottom: 6px;">
+              Modelos Rápidos de Atestado:
+            </span>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+              <button type="button" class="button compact" (click)="applyCertificateTemplate('AFAS')">
+                🛌 Afastamento / Repouso
+              </button>
+              <button type="button" class="button compact" (click)="applyCertificateTemplate('COMP')">
+                ⏱️ Comparecimento
+              </button>
+              <button type="button" class="button compact" (click)="applyCertificateTemplate('APTI')">
+                🏃 Aptidão Física / Laboral
+              </button>
+              <button type="button" class="button compact" (click)="applyCertificateTemplate('ACOM')">
+                🤝 Acompanhante
+              </button>
+            </div>
           </div>
+
+          <!-- Busca de CID-10 -->
+          <div style="margin: 16px 0;">
+            <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--ink);">
+              Diagnóstico / CID-10
+            </label>
+            <app-cid-search-autocomplete
+              [selectedCidCode]="docForm.get('cidCode')?.value"
+              [selectedCidDescription]="docForm.get('cidDescription')?.value"
+              (cidSelected)="onCidSelected($event)"
+              (cidCleared)="onCidCleared()"
+            />
+          </div>
+
+          <!-- Consentimento CFM para impressão do CID -->
+          @if (docForm.get('cidCode')?.value) {
+            <div style="margin: 10px 0 16px; padding: 10px 14px; background: #f8fafc; border: 1px solid var(--line); border-radius: 6px;">
+              <label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ink);">
+                <input type="checkbox" formControlName="showCidOnPrint" style="margin-top: 3px;" />
+                <span>
+                  <strong>Imprimir código CID no atestado</strong>
+                  <small style="display: block; color: var(--muted); margin-top: 2px;">
+                    Conforme Resoluções CFM nº 1.658/2002 e 1.851/2008, o diagnóstico no documento impresso exige autorização expressa do paciente.
+                  </small>
+                </span>
+              </label>
+            </div>
+          }
 
           <label class="field" for="doc-text">
             Texto do atestado *
@@ -97,12 +146,12 @@ import { MedicineSearchAutocompleteComponent } from './medicine-search-autocompl
           </label>
 
           <label class="field" for="doc-justification">
-            Texto complementar / Justificativa (opcional)
+            Observações complementares (opcional)
             <textarea
               id="doc-justification"
               formControlName="justification"
               rows="2"
-              placeholder="Observações complementares ou CID (opcional)..."
+              placeholder="Informações adicionais para o empregador ou paciente..."
             ></textarea>
           </label>
         }
@@ -291,11 +340,37 @@ export class DocumentEditorComponent {
     days: new FormControl<number>(1),
     text: new FormControl(''),
     justification: new FormControl(''),
+    cidCode: new FormControl<string | null>(null),
+    cidDescription: new FormControl<string | null>(null),
+    showCidOnPrint: new FormControl<boolean>(false),
     items: new FormArray<FormGroup>([])
   });
 
   get itemsFormArray(): FormArray<FormGroup> {
     return this.docForm.get('items') as FormArray<FormGroup>;
+  }
+
+  get returnDateSummary(): string {
+    const startDateStr = this.docForm.get('startDate')?.value;
+    const days = Number(this.docForm.get('days')?.value) || 1;
+    if (!startDateStr || this.selectedType() !== 'CERTIFICATE') return '';
+    try {
+      const parts = startDateStr.split('-');
+      if (parts.length === 3) {
+        const start = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        const end = new Date(start);
+        end.setDate(end.getDate() + (days - 1));
+        const returnDate = new Date(start);
+        returnDate.setDate(returnDate.getDate() + days);
+
+        const pad = (n: number) => (n < 10 ? '0' + n : n);
+        const fmt = (d: Date) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+        return `Afastamento de ${fmt(start)} até ${fmt(end)} (${days} dia${days > 1 ? 's' : ''}) · Retorno ao trabalho em: ${fmt(returnDate)}`;
+      }
+    } catch {
+      // fallback
+    }
+    return '';
   }
 
   constructor() {
@@ -320,7 +395,10 @@ export class DocumentEditorComponent {
         startDate: doc.startDate || formatLocalDate(),
         days: doc.days || 1,
         text: doc.text || '',
-        justification: doc.justification || ''
+        justification: doc.justification || '',
+        cidCode: doc.cidCode || null,
+        cidDescription: doc.cidDescription || null,
+        showCidOnPrint: doc.showCidOnPrint ?? false
       });
 
       this.itemsFormArray.clear();
@@ -339,13 +417,16 @@ export class DocumentEditorComponent {
         title: DOCUMENT_TYPE_LABELS[type] || 'Documento Clínico',
         documentDate: formatLocalDate(),
         startDate: formatLocalDate(),
-        days: 1
+        days: 1,
+        cidCode: null,
+        cidDescription: null,
+        showCidOnPrint: false
       });
       this.itemsFormArray.clear();
       if (type !== 'CERTIFICATE') {
         this.addItem();
       } else {
-        this.insertCertificateExample();
+        this.applyCertificateTemplate('AFAS');
       }
     }
   }
@@ -420,11 +501,60 @@ export class DocumentEditorComponent {
     }
   }
 
-  insertCertificateExample(): void {
+  applyCertificateTemplate(template: 'AFAS' | 'COMP' | 'APTI' | 'ACOM'): void {
+    const days = Number(this.docForm.get('days')?.value) || 1;
+    switch (template) {
+      case 'AFAS':
+        this.docForm.patchValue({
+          title: 'Atestado Médico de Afastamento',
+          text: `Atesto para os devidos fins que o(a) paciente esteve sob meus cuidados profissionais nesta data, necessitando de ${days} dia(s) de repouso e afastamento de suas atividades laborais/escolares a contar desta data.`
+        });
+        this.toast.show('Modelo de Afastamento aplicado.');
+        break;
+
+      case 'COMP':
+        this.docForm.patchValue({
+          title: 'Declaração de Comparecimento',
+          days: 1,
+          text: 'Declaro para os devidos fins que o(a) paciente compareceu a esta unidade de saúde nesta data para realização de consulta médica e procedimentos ambulatoriais.'
+        });
+        this.toast.show('Modelo de Comparecimento aplicado.');
+        break;
+
+      case 'APTI':
+        this.docForm.patchValue({
+          title: 'Atestado de Aptidão Física',
+          days: 1,
+          text: 'Atesto para os devidos fins que examinei clinicamente o(a) paciente nesta data e o(a) considero APTO(A) para a prática de atividades físicas e esportivas / admissão laboral.'
+        });
+        this.toast.show('Modelo de Aptidão Física aplicado.');
+        break;
+
+      case 'ACOM':
+        this.docForm.patchValue({
+          title: 'Atestado de Acompanhante',
+          days: 1,
+          text: 'Declaro para os devidos fins que o(a) acompanhante esteve presente prestando assistência ao(à) paciente durante atendimento médico nesta data.'
+        });
+        this.toast.show('Modelo de Acompanhante aplicado.');
+        break;
+    }
+  }
+
+  onCidSelected(cid: Cid10Dto): void {
     this.docForm.patchValue({
-      text: 'Exemplo fictício: registra-se a necessidade de afastamento pelo período informado neste documento de demonstração. Sem validade clínica ou jurídica.'
+      cidCode: cid.code,
+      cidDescription: cid.description
     });
-    this.toast.show('Texto de exemplo inserido.');
+    this.toast.show(`CID-10 selecionado: ${cid.code} - ${cid.description}`);
+  }
+
+  onCidCleared(): void {
+    this.docForm.patchValue({
+      cidCode: null,
+      cidDescription: null,
+      showCidOnPrint: false
+    });
   }
 
   private buildDraftPayload(version: number): DocumentDraftDto {
@@ -453,6 +583,9 @@ export class DocumentEditorComponent {
       days: type === 'CERTIFICATE' ? Number(f.days) : null,
       text: type === 'CERTIFICATE' ? (f.text?.trim() || null) : null,
       justification: f.justification?.trim() || null,
+      cidCode: type === 'CERTIFICATE' ? (f.cidCode || null) : null,
+      cidDescription: type === 'CERTIFICATE' ? (f.cidDescription || null) : null,
+      showCidOnPrint: type === 'CERTIFICATE' ? Boolean(f.showCidOnPrint) : false,
       items
     };
   }
@@ -491,6 +624,9 @@ export class DocumentEditorComponent {
         days: draftPayload.days,
         text: draftPayload.text,
         justification: draftPayload.justification,
+        cidCode: draftPayload.cidCode,
+        cidDescription: draftPayload.cidDescription,
+        showCidOnPrint: draftPayload.showCidOnPrint,
         items: draftPayload.items
       };
       this.documentsService.create(this.effectiveEncounterId, createDto).subscribe({

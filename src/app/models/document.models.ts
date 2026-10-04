@@ -58,6 +58,9 @@ export interface DocumentResponseDto {
   days?: number | null;
   text?: string | null;
   justification?: string | null;
+  cidCode?: string | null;
+  cidDescription?: string | null;
+  showCidOnPrint?: boolean;
   completedAt?: string | null;
   cancelledAt?: string | null;
   cancelReason?: string | null;
@@ -83,6 +86,9 @@ export interface DocumentCreateDto {
   days?: number | null;
   text?: string | null;
   justification?: string | null;
+  cidCode?: string | null;
+  cidDescription?: string | null;
+  showCidOnPrint?: boolean;
   items?: DocumentItemDto[];
 }
 
@@ -94,6 +100,9 @@ export interface DocumentDraftDto {
   days?: number | null;
   text?: string | null;
   justification?: string | null;
+  cidCode?: string | null;
+  cidDescription?: string | null;
+  showCidOnPrint?: boolean;
   items?: DocumentItemDto[];
 
   // Compatibilidade transitória
@@ -124,3 +133,13 @@ export interface MedicineCatalogDto {
   status?: string;
   custom?: boolean;
 }
+
+export interface Cid10Dto {
+  code: string;
+  description: string;
+  category?: string;
+  chapter?: string;
+  popularTerms?: string;
+  isFrequent?: boolean;
+}
+

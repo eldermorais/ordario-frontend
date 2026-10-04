@@ -88,12 +88,27 @@ import {
               <div class="document-paper-content" style="min-height: 400px; font-size: 14px; line-height: 1.7; color: #111;">
                 @if (doc.type === 'CERTIFICATE') {
                   <div style="margin: 20px 0;">
-                    <p style="font-size: 15px; font-weight: 600; color: var(--primary-dark);">
-                      Início do afastamento: {{ doc.startDate | date:'dd/MM/yyyy' }} · {{ doc.days || 1 }} dia(s).
-                    </p>
-                    <p style="white-space: pre-wrap; margin-top: 14px; font-size: 15px;">
+                    @if (doc.startDate && doc.days) {
+                      <p style="font-size: 15px; font-weight: 600; color: var(--primary-dark); margin-bottom: 12px;">
+                        Início do afastamento: {{ doc.startDate | date:'dd/MM/yyyy' }} · Período: {{ doc.days }} dia(s).
+                      </p>
+                    }
+
+                    <p style="white-space: pre-wrap; margin: 16px 0; font-size: 15px; line-height: 1.8;">
                       {{ doc.text || 'Texto não preenchido.' }}
                     </p>
+
+                    @if (doc.cidCode && doc.showCidOnPrint) {
+                      <div style="margin: 18px 0; padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;">
+                        <p style="margin: 0; font-size: 14px; color: #1e293b;">
+                          <strong>Diagnóstico (CID-10):</strong> {{ doc.cidCode }} - {{ doc.cidDescription || 'Diagnóstico codificado' }}
+                        </p>
+                        <p style="margin: 4px 0 0; font-size: 11px; color: #64748b; font-style: italic;">
+                          (Divulgação do código CID expressamente autorizada pelo paciente conforme Resolução CFM nº 1.658/2002)
+                        </p>
+                      </div>
+                    }
+
                     @if (doc.justification) {
                       <p style="margin-top: 20px; font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding-left: 12px;">
                         <strong>Observação complementar:</strong> {{ doc.justification }}

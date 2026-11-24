@@ -347,6 +347,111 @@ interface OfficialRouteGroup {
                         </p>
                       }
                     </div>
+                  } @else if (doc.type === 'ATTENDANCE_DECLARATION') {
+                    <div style="margin: 20px 0;">
+                      <div style="margin-bottom: 18px; padding: 12px 14px; background: #f3f8f6; border: 1px solid #cde0d8; border-radius: 6px; font-size: 13.5px;">
+                        <strong>Registro de Comparecimento:</strong>
+                        Data {{ doc.documentDate | date:'dd/MM/yyyy' }}
+                        @if (doc.arrivalTime && doc.departureTime) {
+                          · Período das <strong>{{ doc.arrivalTime }}</strong> às <strong>{{ doc.departureTime }}</strong>
+                        }
+                        @if (doc.companionName) {
+                          <div style="margin-top: 4px;">
+                            <strong>Acompanhante:</strong> {{ doc.companionName }}@if (doc.companionDocument) { (Doc.: {{ doc.companionDocument }}) }
+                          </div>
+                        }
+                      </div>
+                      <p style="white-space: pre-wrap; margin: 16px 0; font-size: 15px; line-height: 1.8;">
+                        {{ doc.text || 'Texto não preenchido.' }}
+                      </p>
+                    </div>
+                  } @else if (doc.type === 'REFERRAL') {
+                    <div style="margin: 16px 0;">
+                      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; background: #edf3fe; border: 1px solid #bdd3fa; border-radius: 6px; margin-bottom: 18px;">
+                        <div>
+                          <span style="font-size: 11px; text-transform: uppercase; color: #1c4e8a; font-weight: 700; display: block;">Encaminhamento para Especialidade / Serviço</span>
+                          <strong style="font-size: 16px; color: var(--ink);">{{ doc.targetSpecialty || 'Especialidade não informada' }}</strong>
+                        </div>
+                        <span class="rx-list-pill" [attr.data-tone]="doc.referralUrgency === 'URGENCIA' ? 'c2' : (doc.referralUrgency === 'PRIORITARIO' ? 'c1' : 'b')">
+                          Prioridade: {{ getReferralUrgencyLabel(doc.referralUrgency) }}
+                        </span>
+                      </div>
+
+                      <h4 style="margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: var(--muted);">Resumo Clínico e Motivo da Referência</h4>
+                      <p style="white-space: pre-wrap; margin: 0 0 18px; font-size: 14px; line-height: 1.7;">
+                        {{ doc.text || 'Resumo clínico não informado.' }}
+                      </p>
+
+                      @if (doc.justification) {
+                        <div style="margin-bottom: 24px; padding: 12px; background: #fafbfa; border-radius: 6px; border: 1px solid var(--line);">
+                          <strong style="font-size: 13px;">Exames realizados / Medicações em uso:</strong>
+                          <p style="margin: 4px 0 0; font-size: 13px; white-space: pre-wrap;">{{ doc.justification }}</p>
+                        </div>
+                      }
+
+                      <div class="rx-counter-referral-box">
+                        <h5>CONTRARREFERÊNCIA (Preenchimento pelo Especialista Consultado)</h5>
+                        <p>Conduta / Parecer: ____________________________________________________________________________</p>
+                        <p>_______________________________________________________________________________________________</p>
+                        <p>Profissional / CRM: ________________________________________ Data: ____ / ____ / ________</p>
+                      </div>
+                    </div>
+                  } @else if (doc.type === 'MEDICAL_REPORT') {
+                    <div style="margin: 16px 0;">
+                      @if (doc.reportPurpose) {
+                        <div style="margin-bottom: 16px; padding: 10px 14px; background: #f8faf9; border: 1px solid var(--line); border-radius: 6px; font-size: 13.5px;">
+                          <strong>Finalidade:</strong> {{ doc.reportPurpose }}
+                        </div>
+                      }
+
+                      <p style="white-space: pre-wrap; margin: 14px 0; font-size: 14.5px; line-height: 1.75;">
+                        {{ doc.text || 'Conteúdo clínico não informado.' }}
+                      </p>
+
+                      @if (doc.cidCode && doc.showCidOnPrint) {
+                        <div style="margin: 18px 0; padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;">
+                          <p style="margin: 0; font-size: 14px; color: #1e293b;">
+                            <strong>CID-10:</strong> {{ doc.cidCode }} - {{ doc.cidDescription || 'Diagnóstico codificado' }}
+                          </p>
+                        </div>
+                      }
+
+                      @if (doc.justification) {
+                        <div style="margin-top: 18px; padding: 12px; background: #fafbfa; border-radius: 6px; border: 1px solid var(--line);">
+                          <strong style="font-size: 13px;">Conclusão / Recomendações:</strong>
+                          <p style="margin: 4px 0 0; font-size: 13.5px; white-space: pre-wrap;">{{ doc.justification }}</p>
+                        </div>
+                      }
+                    </div>
+                  } @else if (doc.type === 'CONSENT_TERM') {
+                    <div style="margin: 16px 0;">
+                      <p style="white-space: pre-wrap; margin: 14px 0; font-size: 14.5px; line-height: 1.75;">
+                        {{ doc.text || 'Texto do termo não preenchido.' }}
+                      </p>
+
+                      @if (doc.justification) {
+                        <div style="margin: 16px 0; padding: 12px; background: #fafbfa; border-radius: 6px; border: 1px solid var(--line);">
+                          <strong style="font-size: 13px;">Observações específicas discutidas:</strong>
+                          <p style="margin: 4px 0 0; font-size: 13px; white-space: pre-wrap;">{{ doc.justification }}</p>
+                        </div>
+                      }
+
+                      <div style="margin: 16px 0; padding: 10px 12px; background: #eef8f4; border: 1px solid #b5dad0; border-radius: 6px; font-size: 12.5px; color: #0f5b4e;">
+                        <strong>Registro de Aceite:</strong>
+                        {{ doc.patientAcceptedTerm ? 'Paciente / responsável confirmou ciência e aceite livre e esclarecido.' : 'Aguardando confirmação de aceite.' }}
+                      </div>
+
+                      <div class="rx-c1-boxes" style="margin-top: 40px;">
+                        <div class="rx-c1-box" style="text-align: center; padding-top: 32px;">
+                          <p>________________________________________</p>
+                          <p><strong>{{ doc.patientName }}</strong> (Paciente / Responsável)</p>
+                        </div>
+                        <div class="rx-c1-box" style="text-align: center; padding-top: 32px;">
+                          <p>________________________________________</p>
+                          <p><strong>{{ doc.authorName }}</strong> ({{ doc.doctorRegistration || 'CRM' }})</p>
+                        </div>
+                      </div>
+                    </div>
                   } @else {
                     @if (doc.items && doc.items.length > 0) {
                       <ol style="padding-left: 20px; margin: 20px 0;">
@@ -618,6 +723,17 @@ export class DocumentPrintPreviewComponent {
 
   formatPatientSex(sex?: PatientSex | null): string {
     return sex ? PATIENT_SEX_LABELS[sex] || 'Não informado' : 'Não informado';
+  }
+
+  getReferralUrgencyLabel(urgency?: string | null): string {
+    switch (urgency) {
+      case 'URGENCIA':
+        return 'Urgência';
+      case 'PRIORITARIO':
+        return 'Prioritário';
+      default:
+        return 'Eletivo';
+    }
   }
 
   canPerformAuthorActions(): boolean {

@@ -1,7 +1,34 @@
 import { PatientSex } from './patient.models';
 
-export type ClinicalDocumentType = 'PRESCRIPTION' | 'CERTIFICATE' | 'EXAMS';
+export type ClinicalDocumentType =
+  | 'PRESCRIPTION'
+  | 'CERTIFICATE'
+  | 'EXAMS'
+  | 'ATTENDANCE_DECLARATION'
+  | 'REFERRAL'
+  | 'MEDICAL_REPORT'
+  | 'CONSENT_TERM';
 export type ClinicalDocumentStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED' | 'REPLACED' | 'DISCARDED';
+
+export const DOCUMENT_TYPE_ORDER: ClinicalDocumentType[] = [
+  'PRESCRIPTION',
+  'CERTIFICATE',
+  'ATTENDANCE_DECLARATION',
+  'EXAMS',
+  'REFERRAL',
+  'MEDICAL_REPORT',
+  'CONSENT_TERM'
+];
+
+export const DOCUMENT_TYPE_SHORT_BADGES: Record<ClinicalDocumentType, string> = {
+  PRESCRIPTION: 'Rx',
+  CERTIFICATE: 'At',
+  EXAMS: 'Ex',
+  ATTENDANCE_DECLARATION: 'DC',
+  REFERRAL: 'Enc',
+  MEDICAL_REPORT: 'Laudo',
+  CONSENT_TERM: 'TCLE'
+};
 
 export type PrescriptionType =
   | 'SIMPLE'
@@ -212,7 +239,11 @@ export function getMedicineControlBadgeLabel(controlType?: MedicineControlType |
 export const DOCUMENT_TYPE_LABELS: Record<ClinicalDocumentType, string> = {
   PRESCRIPTION: 'Receita Médica',
   CERTIFICATE: 'Atestado Médico',
-  EXAMS: 'Solicitação de Exames'
+  EXAMS: 'Solicitação de Exames',
+  ATTENDANCE_DECLARATION: 'Declaração de Comparecimento',
+  REFERRAL: 'Encaminhamento Médico',
+  MEDICAL_REPORT: 'Relatório / Laudo Médico',
+  CONSENT_TERM: 'Termo de Consentimento (TCLE)'
 };
 
 export const DOCUMENT_STATUS_LABELS: Record<ClinicalDocumentStatus, string> = {
@@ -281,6 +312,14 @@ export interface DocumentResponseDto {
   cidCode?: string | null;
   cidDescription?: string | null;
   showCidOnPrint?: boolean;
+  arrivalTime?: string | null;
+  departureTime?: string | null;
+  companionName?: string | null;
+  companionDocument?: string | null;
+  targetSpecialty?: string | null;
+  referralUrgency?: string | null;
+  reportPurpose?: string | null;
+  patientAcceptedTerm?: boolean;
   completedAt?: string | null;
   cancelledAt?: string | null;
   cancelReason?: string | null;
@@ -316,6 +355,14 @@ export interface DocumentCreateDto {
   cidCode?: string | null;
   cidDescription?: string | null;
   showCidOnPrint?: boolean;
+  arrivalTime?: string | null;
+  departureTime?: string | null;
+  companionName?: string | null;
+  companionDocument?: string | null;
+  targetSpecialty?: string | null;
+  referralUrgency?: string | null;
+  reportPurpose?: string | null;
+  patientAcceptedTerm?: boolean;
   items?: DocumentItemDto[];
 }
 
@@ -334,6 +381,14 @@ export interface DocumentDraftDto {
   cidCode?: string | null;
   cidDescription?: string | null;
   showCidOnPrint?: boolean;
+  arrivalTime?: string | null;
+  departureTime?: string | null;
+  companionName?: string | null;
+  companionDocument?: string | null;
+  targetSpecialty?: string | null;
+  referralUrgency?: string | null;
+  reportPurpose?: string | null;
+  patientAcceptedTerm?: boolean;
   items?: DocumentItemDto[];
 
   // Compatibilidade transitória

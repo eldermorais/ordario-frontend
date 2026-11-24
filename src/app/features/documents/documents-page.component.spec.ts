@@ -178,4 +178,22 @@ describe('DocumentsPageComponent', () => {
     component.onSplitDocumentsCreated([mockDocs[0], mockDocs[0]]);
     expect(component.isEditing()).toBe(false);
   });
+
+  it('IMP-03: should filter and label new clinical document types', () => {
+    const fixture = TestBed.createComponent(DocumentsPageComponent);
+    const component = fixture.componentInstance;
+    component.ngOnInit();
+
+    component.documents.set([
+      ...mockDocs,
+      { ...mockDocs[0], id: 'doc-ref', type: 'REFERRAL', title: 'Encaminhamento', targetSpecialty: 'Cardiologia' },
+      { ...mockDocs[0], id: 'doc-rep', type: 'MEDICAL_REPORT', title: 'Laudo', reportPurpose: 'INSS' }
+    ]);
+
+    component.filterType.set('REFERRAL');
+    expect(component.filteredDocuments().length).toBe(1);
+    expect(component.getTypeLabel('REFERRAL')).toBe('Encaminhamento Médico');
+    expect(component.getTypeLabel('ATTENDANCE_DECLARATION')).toBe('Declaração de Comparecimento');
+    expect(component.getTypeLabel('CONSENT_TERM')).toBe('Termo de Consentimento (TCLE)');
+  });
 });

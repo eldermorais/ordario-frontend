@@ -618,4 +618,77 @@ describe('DocumentEditorComponent', () => {
     expect(toastSpy).toHaveBeenCalledWith('Confirme o Termo de Conhecimento de Risco e Consentimento (Lista C2) para concluir.');
     expect(confirmSpy).not.toHaveBeenCalled();
   });
+
+  it('IMP-03: should configure ATTENDANCE_DECLARATION, validate coherent times and strip CID', async () => {
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    fixture.componentRef.setInput('encounterId', 'enc-1');
+    const component = fixture.componentInstance;
+
+    component.selectDocumentType('ATTENDANCE_DECLARATION');
+    component.docForm.patchValue({ cidCode: 'J06', showCidOnPrint: true, companionName: 'Carlos Lima' });
+    component.applyAttendancePreset('14:00', '13:00');
+
+    expect(component.docForm.value.text).toContain('Carlos Lima');
+    const toastSpy = vi.spyOn(toastService, 'show');
+    await component.confirmComplete();
+    expect(toastSpy).toHaveBeenCalledWith('O horário de saída não pode ser anterior ao horário de entrada.');
+
+    component.applyAttendancePreset('14:00', '15:30');
+    expect(component.docForm.value.arrivalTime).toBe('14:00');
+    expect(component.docForm.value.departureTime).toBe('15:30');
+  });
+
+  it('IMP-03: should import encounter summary into REFERRAL and validate targetSpecialty', async () => {
+    const getEncSpy = vi.spyOn(clinicalService, 'getEncounterById').mockReturnValue(of({
+      id: 'enc-1',
+      patientId: 'pat-1',
+      patientName: 'Maria Silva',
+      doctorId: 'doc-1',
+      doctorName: 'Dra. Helena',
+      unitId: 'unit-1',
+      unitName: 'Centro',
+      status: 'DRAFT',
+      startedAt: '2026-11-24T10:00:00Z',
+      content: {
+        chief: 'Dor torácica aos esforços',
+        diagnosis: 'Angina estável a esclarecer',
+        plan: 'Solicitado ECG e avaliação especializada',
+        vitals: { pressure: '130/80', heartRate: '78' }
+      }
+    } as any));
+
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    fixture.componentRef.setInput('encounterId', 'enc-1');
+    const component = fixture.componentInstance;
+
+    component.selectDocumentType('REFERRAL');
+    component.pullEncounterSummaryToReferral();
+    expect(getEncSpy).toHaveBeenCalledWith('enc-1');
+    expect(component.docForm.value.text).toContain('Dor torácica aos esforços');
+    expect(component.docForm.value.text).toContain('PA 130/80');
+
+    const toastSpy = vi.spyOn(toastService, 'show');
+    await component.confirmComplete();
+    expect(toastSpy).toHaveBeenCalledWith('Informe a especialidade ou serviço de destino.');
+  });
+
+  it('IMP-03: should apply MEDICAL_REPORT template and enforce patientAcceptedTerm on CONSENT_TERM', async () => {
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    fixture.componentRef.setInput('encounterId', 'enc-1');
+    const component = fixture.componentInstance;
+    const toastSpy = vi.spyOn(toastService, 'show');
+
+    component.selectDocumentType('MEDICAL_REPORT');
+    component.applyMedicalReportTemplate('INSS');
+    expect(component.docForm.value.reportPurpose).toBe('Perícia Médica / INSS');
+    expect(component.docForm.value.text).toContain('Quadro clínico atual');
+
+    component.selectDocumentType('CONSENT_TERM');
+    component.applyConsentTemplate('TELE');
+    expect(component.docForm.value.title).toContain('Teleconsulta');
+    expect(component.docForm.value.patientAcceptedTerm).toBe(false);
+
+    await component.confirmComplete();
+    expect(toastSpy).toHaveBeenCalledWith('Confirme o esclarecimento e aceite do paciente/responsável.');
+  });
 });

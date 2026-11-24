@@ -242,7 +242,7 @@ import { PatientResponseDto } from '../../../models/patient.models';
                 <div class="document-card">
                   <div>
                     <h3>{{ doc.title }}</h3>
-                    <p>{{ doc.type === 'PRESCRIPTION' ? 'Receita Médica' : (doc.type === 'CERTIFICATE' ? 'Atestado Médico' : 'Pedido de Exame') }}</p>
+                    <p>{{ doc.type === 'PRESCRIPTION' ? 'Receita Médica' : (doc.type === 'CERTIFICATE' ? 'Atestado Médico' : (doc.type === 'ATTENDANCE_DECLARATION' ? 'Declaração de Comparecimento' : (doc.type === 'REFERRAL' ? 'Encaminhamento Médico' : (doc.type === 'MEDICAL_REPORT' ? 'Relatório / Laudo Médico' : (doc.type === 'CONSENT_TERM' ? 'Termo de Consentimento (TCLE)' : 'Pedido de Exames'))))) }}</p>
                     <small>Emitido por {{ doc.authorName }} ({{ doc.doctorRegistration }}) em {{ (doc.completedAt || doc.documentDate) | date:'dd/MM/yyyy HH:mm' }}</small>
                   </div>
                   <div class="document-card-status">

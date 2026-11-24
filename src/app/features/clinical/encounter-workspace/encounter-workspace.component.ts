@@ -29,6 +29,7 @@ import {
   ClinicalDocumentType,
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPE_LABELS,
+  DOCUMENT_TYPE_SHORT_BADGES,
   DocumentResponseDto,
   PRESCRIPTION_TYPE_META
 } from '../../../models/document.models';
@@ -465,6 +466,42 @@ import {
                         <app-icon name="plus" [size]="14" />
                         Exames
                       </button>
+                      <button
+                        type="button"
+                        class="button compact"
+                        (click)="openNewDocument('ATTENDANCE_DECLARATION')"
+                        title="Emitir declaração de comparecimento"
+                      >
+                        <app-icon name="plus" [size]="14" />
+                        Declaração
+                      </button>
+                      <button
+                        type="button"
+                        class="button compact"
+                        (click)="openNewDocument('REFERRAL')"
+                        title="Emitir guia de encaminhamento médico"
+                      >
+                        <app-icon name="plus" [size]="14" />
+                        Encaminhamento
+                      </button>
+                      <button
+                        type="button"
+                        class="button compact"
+                        (click)="openNewDocument('MEDICAL_REPORT')"
+                        title="Emitir relatório ou laudo médico"
+                      >
+                        <app-icon name="plus" [size]="14" />
+                        Laudo
+                      </button>
+                      <button
+                        type="button"
+                        class="button compact"
+                        (click)="openNewDocument('CONSENT_TERM')"
+                        title="Emitir Termo de Consentimento (TCLE)"
+                      >
+                        <app-icon name="plus" [size]="14" />
+                        TCLE
+                      </button>
                     </div>
                   </div>
 
@@ -472,8 +509,8 @@ import {
                     <div class="encounter-documents-list">
                       @for (doc of encounterDocuments(); track doc.id) {
                         <div class="encounter-doc-card" [class.is-draft]="doc.status === 'DRAFT'">
-                          <div class="doc-card-badge" [class.badge-rx]="doc.type === 'PRESCRIPTION'" [class.badge-at]="doc.type === 'CERTIFICATE'" [class.badge-ex]="doc.type === 'EXAMS'">
-                            {{ doc.type === 'PRESCRIPTION' ? 'Rx' : (doc.type === 'CERTIFICATE' ? 'At' : 'Ex') }}
+                          <div class="doc-card-badge" [class.badge-rx]="doc.type === 'PRESCRIPTION'" [class.badge-at]="doc.type === 'CERTIFICATE' || doc.type === 'ATTENDANCE_DECLARATION'" [class.badge-ex]="doc.type === 'EXAMS' || doc.type === 'REFERRAL' || doc.type === 'MEDICAL_REPORT' || doc.type === 'CONSENT_TERM'">
+                            {{ getShortBadge(doc.type) }}
                           </div>
                           <div class="doc-card-info">
                             <div class="doc-card-title-row">
@@ -1511,6 +1548,10 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
 
   getTypeLabel(type: ClinicalDocumentType): string {
     return DOCUMENT_TYPE_LABELS[type] || type;
+  }
+
+  getShortBadge(type: ClinicalDocumentType): string {
+    return DOCUMENT_TYPE_SHORT_BADGES[type] || 'Doc';
   }
 
   getPrescriptionBadgeLabel(doc: DocumentResponseDto): string {

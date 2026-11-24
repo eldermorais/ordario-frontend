@@ -68,7 +68,11 @@ import { PatientSummaryDto } from '../../models/patient.models';
               <select [ngModel]="newDocumentType()" (ngModelChange)="newDocumentType.set($event)" style="margin: 0;">
                 <option value="PRESCRIPTION">Receita médica</option>
                 <option value="CERTIFICATE">Atestado médico</option>
+                <option value="ATTENDANCE_DECLARATION">Declaração de comparecimento</option>
                 <option value="EXAMS">Solicitação de exames</option>
+                <option value="REFERRAL">Encaminhamento médico</option>
+                <option value="MEDICAL_REPORT">Relatório / Laudo médico</option>
+                <option value="CONSENT_TERM">Termo de consentimento (TCLE)</option>
               </select>
             </label>
             <button type="button" class="button primary" aria-label="Novo documento" (click)="startNewDocument()">
@@ -100,7 +104,11 @@ import { PatientSummaryDto } from '../../models/patient.models';
               <option value="all">Todos os tipos</option>
               <option value="PRESCRIPTION">Receitas</option>
               <option value="CERTIFICATE">Atestados</option>
+              <option value="ATTENDANCE_DECLARATION">Declarações de Comparecimento</option>
               <option value="EXAMS">Solicitações de Exame</option>
+              <option value="REFERRAL">Encaminhamentos</option>
+              <option value="MEDICAL_REPORT">Relatórios / Laudos</option>
+              <option value="CONSENT_TERM">Termos (TCLE)</option>
             </select>
           </label>
 
@@ -194,6 +202,18 @@ import { PatientSummaryDto } from '../../models/patient.models';
               }
               @if (doc.splitGroupId) {
                 <span class="rx-split-pill">Receita desmembrada</span>
+              }
+              @if (doc.type === 'ATTENDANCE_DECLARATION' && doc.arrivalTime && doc.departureTime) {
+                <span class="rx-validity-pill">Horário: {{ doc.arrivalTime }}–{{ doc.departureTime }}</span>
+              }
+              @if (doc.type === 'REFERRAL' && doc.targetSpecialty) {
+                <span class="rx-list-pill" data-tone="b">Destino: {{ doc.targetSpecialty }}</span>
+              }
+              @if (doc.type === 'MEDICAL_REPORT' && doc.reportPurpose) {
+                <span class="rx-validity-pill">Finalidade: {{ doc.reportPurpose }}</span>
+              }
+              @if (doc.type === 'CONSENT_TERM' && doc.patientAcceptedTerm) {
+                <span class="rx-list-pill" data-tone="antimicrobial">TCLE Aceito</span>
               }
             </div>
 

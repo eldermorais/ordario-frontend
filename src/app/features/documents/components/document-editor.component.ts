@@ -34,6 +34,7 @@ import {
   Cid10Dto,
   ClinicalDocumentType,
   DOCUMENT_TYPE_LABELS,
+  DOCUMENT_TYPE_ORDER,
   DocumentCreateDto,
   DocumentDraftDto,
   DocumentItemDto,
@@ -140,51 +141,36 @@ const ALLERGY_STOPWORDS = new Set([
       </div>
 
       <form [formGroup]="docForm">
-        <!-- Tipo segmentado, Título e Data -->
-        <div class="rx-topbar-grid">
-          <div class="rx-type-switcher">
-            <span>Tipo de documento</span>
-            <div class="segmented" role="tablist" aria-label="Tipo de documento">
+        <!-- Tipo de documento em barra dedicada -->
+        <div class="rx-doc-type-bar-wrap">
+          <span class="rx-doc-type-bar-label">Tipo de documento</span>
+          <div id="doc-type-bar" class="rx-doc-type-bar" role="tablist" aria-label="Tipo de documento">
+            @for (docType of documentTypeOrder; track docType) {
               <button
                 type="button"
                 role="tab"
-                [class.selected]="selectedType() === 'PRESCRIPTION'"
-                [attr.aria-selected]="selectedType() === 'PRESCRIPTION'"
+                class="rx-doc-type-btn"
+                [class.selected]="selectedType() === docType"
+                [attr.data-doc-type]="docType"
+                [attr.aria-selected]="selectedType() === docType"
                 [disabled]="isTypeLocked()"
-                (click)="selectDocumentType('PRESCRIPTION')"
+                (click)="selectDocumentType(docType)"
               >
-                Receita
+                {{ documentTypeLabels[docType] }}
               </button>
-              <button
-                type="button"
-                role="tab"
-                [class.selected]="selectedType() === 'CERTIFICATE'"
-                [attr.aria-selected]="selectedType() === 'CERTIFICATE'"
-                [disabled]="isTypeLocked()"
-                (click)="selectDocumentType('CERTIFICATE')"
-              >
-                Atestado
-              </button>
-              <button
-                type="button"
-                role="tab"
-                [class.selected]="selectedType() === 'EXAMS'"
-                [attr.aria-selected]="selectedType() === 'EXAMS'"
-                [disabled]="isTypeLocked()"
-                (click)="selectDocumentType('EXAMS')"
-              >
-                Exames
-              </button>
-            </div>
+            }
           </div>
+        </div>
 
+        <!-- Título e Data -->
+        <div class="rx-topbar-grid rx-topbar-grid-2">
           <label class="field" for="doc-title">
             Título do documento *
             <input
               id="doc-title"
               type="text"
               formControlName="title"
-              placeholder="Ex: Receita Médica, Atestado..."
+              placeholder="Ex: Receita Médica, Atestado, Encaminhamento..."
             />
           </label>
 
@@ -1116,6 +1102,259 @@ const ALLERGY_STOPWORDS = new Set([
           </label>
         }
 
+        <!-- ==================== DECLARAÇÃO DE COMPARECIMENTO ==================== -->
+        @if (selectedType() === 'ATTENDANCE_DECLARATION') {
+          <section id="doc-attendance-section" class="rx-general-notes" style="margin-top: 20px;">
+            <div class="rx-fav-label" style="margin-bottom: 10px;">
+              <span>Horário de permanência e acompanhante (sem exposição de CID ou dias de afastamento)</span>
+            </div>
+
+            <div class="rx-note-chips" style="margin-bottom: 12px;">
+              <button type="button" class="rx-chip" (click)="applyAttendancePreset('08:00', '11:30')">Manhã (08:00–11:30)</button>
+              <button type="button" class="rx-chip" (click)="applyAttendancePreset('13:30', '17:00')">Tarde (13:30–17:00)</button>
+              <button type="button" class="rx-chip" (click)="applyAttendancePreset('09:00', '10:00')">Consulta 1h (09:00–10:00)</button>
+            </div>
+
+            <div class="document-grid" style="gap: 12px; margin-bottom: 14px;">
+              <label class="field" for="att-arrival-time">
+                Horário de entrada *
+                <input id="att-arrival-time" type="time" formControlName="arrivalTime" />
+              </label>
+              <label class="field" for="att-departure-time">
+                Horário de saída *
+                <input id="att-departure-time" type="time" formControlName="departureTime" />
+              </label>
+              <label class="field" for="att-companion-name">
+                Nome do acompanhante (opcional)
+                <input id="att-companion-name" type="text" formControlName="companionName" placeholder="Se houver acompanhante..." maxlength="150" />
+              </label>
+              <label class="field" for="att-companion-doc">
+                Documento do acompanhante (opcional)
+                <input id="att-companion-doc" type="text" formControlName="companionDocument" placeholder="RG ou CPF do acompanhante" maxlength="40" />
+              </label>
+            </div>
+
+            <div style="margin-bottom: 10px;">
+              <button type="button" id="btn-sync-attendance-text" class="button compact" (click)="syncAttendanceDeclarationText()">
+                Atualizar texto com horários e acompanhante
+              </button>
+            </div>
+
+            <label class="field" for="doc-attendance-text">
+              Texto da declaração *
+              <textarea
+                id="doc-attendance-text"
+                formControlName="text"
+                rows="4"
+                placeholder="Declaro para os devidos fins que o(a) paciente compareceu..."
+              ></textarea>
+            </label>
+          </section>
+        }
+
+        <!-- ==================== GUIA DE ENCAMINHAMENTO ==================== -->
+        @if (selectedType() === 'REFERRAL') {
+          <section id="doc-referral-section" class="rx-general-notes" style="margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+              <span class="rx-fav-label" style="margin: 0;">Guia de Referência e Contrarreferência</span>
+              @if (effectiveEncounterId) {
+                <button
+                  type="button"
+                  id="btn-pull-encounter-summary"
+                  class="button compact"
+                  [disabled]="isPullingEncounterSummary()"
+                  (click)="pullEncounterSummaryToReferral()"
+                >
+                  {{ isPullingEncounterSummary() ? 'Importando...' : 'Puxar resumo e sinais vitais do atendimento' }}
+                </button>
+              }
+            </div>
+
+            <div class="document-grid" style="gap: 12px; margin-bottom: 14px;">
+              <label class="field" for="ref-target-specialty">
+                Especialidade / Serviço de destino *
+                <input
+                  id="ref-target-specialty"
+                  type="text"
+                  formControlName="targetSpecialty"
+                  list="referral-specialties-list"
+                  placeholder="Ex: Cardiologia, Ortopedia, Psicologia..."
+                  maxlength="120"
+                />
+                <datalist id="referral-specialties-list">
+                  <option value="Cardiologia"></option>
+                  <option value="Endocrinologia"></option>
+                  <option value="Neurologia"></option>
+                  <option value="Ortopedia"></option>
+                  <option value="Dermatologia"></option>
+                  <option value="Ginecologia e Obstetrícia"></option>
+                  <option value="Psiquiatria"></option>
+                  <option value="Psicologia"></option>
+                  <option value="Fisioterapia"></option>
+                  <option value="Nutrição"></option>
+                </datalist>
+              </label>
+
+              <label class="field" for="ref-urgency">
+                Prioridade clínica
+                <select id="ref-urgency" formControlName="referralUrgency">
+                  <option value="ELETIVO">Eletivo / Rotina</option>
+                  <option value="PRIORITARIO">Prioritário / Breve</option>
+                  <option value="URGENCIA">Urgência</option>
+                </select>
+              </label>
+            </div>
+
+            <label class="field" for="doc-referral-text" style="margin-bottom: 14px;">
+              Motivo do encaminhamento e resumo clínico *
+              <textarea
+                id="doc-referral-text"
+                formControlName="text"
+                rows="5"
+                placeholder="Descreva o quadro clínico, sinais vitais relevantes, hipótese diagnóstica e objetivo da avaliação especializada..."
+              ></textarea>
+            </label>
+
+            <label class="field" for="doc-referral-notes" style="margin-bottom: 0;">
+              Exames realizados / medicações em uso (opcional)
+              <textarea
+                id="doc-referral-notes"
+                formControlName="justification"
+                rows="2"
+                placeholder="Ex: ECG e perfil lipídico anexados; em uso de Losartana 50mg..."
+              ></textarea>
+            </label>
+          </section>
+        }
+
+        <!-- ==================== RELATÓRIO / LAUDO MÉDICO ==================== -->
+        @if (selectedType() === 'MEDICAL_REPORT') {
+          <section id="doc-report-section" class="rx-general-notes" style="margin-top: 20px;">
+            <div class="rx-fav-label" style="margin-bottom: 8px;">
+              <span>Finalidade e conteúdo do relatório/laudo</span>
+            </div>
+
+            <div class="rx-note-chips" style="margin-bottom: 10px;">
+              @for (purpose of reportPurposeOptions; track purpose) {
+                <button
+                  type="button"
+                  class="rx-chip"
+                  [class.active]="docForm.get('reportPurpose')?.value === purpose"
+                  (click)="docForm.patchValue({ reportPurpose: purpose })"
+                >
+                  {{ purpose }}
+                </button>
+              }
+            </div>
+
+            <label class="field" for="rep-purpose" style="margin-bottom: 14px;">
+              Finalidade do relatório *
+              <input
+                id="rep-purpose"
+                type="text"
+                formControlName="reportPurpose"
+                placeholder="Ex: Perícia Médica / INSS, Operadora / Convênio, Pré-operatório..."
+                maxlength="120"
+              />
+            </label>
+
+            <div class="rx-note-chips" style="margin-bottom: 10px;">
+              <button type="button" class="rx-chip" (click)="applyMedicalReportTemplate('INSS')">+ Estrutura Pericial / INSS</button>
+              <button type="button" class="rx-chip" (click)="applyMedicalReportTemplate('CLINICO')">+ Evolução Clínica</button>
+              <button type="button" class="rx-chip" (click)="applyMedicalReportTemplate('PRE_OP')">+ Parecer Pré-operatório</button>
+            </div>
+
+            <div style="margin: 14px 0;">
+              <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--ink);">
+                CID-10 relacionado (opcional)
+              </label>
+              <app-cid-search-autocomplete
+                [selectedCidCode]="docForm.get('cidCode')?.value"
+                [selectedCidDescription]="docForm.get('cidDescription')?.value"
+                (cidSelected)="onCidSelected($event)"
+                (cidCleared)="onCidCleared()"
+              />
+            </div>
+
+            @if (docForm.get('cidCode')?.value) {
+              <div style="margin: 10px 0 14px; padding: 10px 14px; background: #f8fafc; border: 1px solid var(--line); border-radius: 6px;">
+                <label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ink);">
+                  <input type="checkbox" formControlName="showCidOnPrint" style="margin-top: 3px;" />
+                  <span>
+                    <strong>Imprimir código CID-10 no relatório/laudo</strong>
+                    <small style="display: block; color: var(--muted); margin-top: 2px;">
+                      Mediante autorização expressa do paciente (Resoluções CFM nº 1.658/2002 e 1.851/2008).
+                    </small>
+                  </span>
+                </label>
+              </div>
+            }
+
+            <label class="field" for="doc-report-text" style="margin-bottom: 14px;">
+              Descrição clínica / laudo *
+              <textarea
+                id="doc-report-text"
+                formControlName="text"
+                rows="6"
+                placeholder="Descreva o histórico clínico, achados relevantes, tratamentos instituídos e estado atual..."
+              ></textarea>
+            </label>
+
+            <label class="field" for="doc-report-conclusion" style="margin-bottom: 0;">
+              Conclusão / Recomendações (opcional)
+              <textarea
+                id="doc-report-conclusion"
+                formControlName="justification"
+                rows="2"
+                placeholder="Conclusão objetiva para a finalidade solicitada..."
+              ></textarea>
+            </label>
+          </section>
+        }
+
+        <!-- ==================== TERMO DE CONSENTIMENTO (TCLE) ==================== -->
+        @if (selectedType() === 'CONSENT_TERM') {
+          <section id="doc-consent-section" class="rx-general-notes" style="margin-top: 20px;">
+            <div class="rx-fav-label" style="margin-bottom: 8px;">
+              <span>Biblioteca de Termos de Consentimento (TCLE)</span>
+            </div>
+
+            <div class="rx-note-chips" style="margin-bottom: 12px;">
+              <button type="button" class="rx-chip" (click)="applyConsentTemplate('PROC')">Procedimento Ambulatorial</button>
+              <button type="button" class="rx-chip" (click)="applyConsentTemplate('TELE')">Teleconsulta (CFM 2.314/2022)</button>
+              <button type="button" class="rx-chip" (click)="applyConsentTemplate('INJETAVEL')">Aplicação Injetável / Infiltração</button>
+              <button type="button" class="rx-chip" (click)="applyConsentTemplate('IMAGEM')">Uso Clínico de Imagem</button>
+            </div>
+
+            <label class="field" for="doc-consent-text" style="margin-bottom: 14px;">
+              Conteúdo do Termo de Consentimento *
+              <textarea
+                id="doc-consent-text"
+                formControlName="text"
+                rows="7"
+                placeholder="Selecione um modelo acima ou redija o termo livre e esclarecido..."
+              ></textarea>
+            </label>
+
+            <label class="field" for="doc-consent-notes" style="margin-bottom: 14px;">
+              Riscos ou observações específicas discutidas (opcional)
+              <textarea
+                id="doc-consent-notes"
+                formControlName="justification"
+                rows="2"
+                placeholder="Ex: Esclarecido sobre edema local transitório e alternativas terapêuticas..."
+              ></textarea>
+            </label>
+
+            <label class="check-field" style="display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; background: #f3f8f6; border: 1px solid #cde0d8; border-radius: 8px; font-size: 13px; cursor: pointer;">
+              <input id="doc-patient-accepted-term" type="checkbox" formControlName="patientAcceptedTerm" style="margin-top: 3px;" />
+              <span>
+                <strong>Confirmo que o paciente (ou responsável legal) recebeu esclarecimento verbal, compreendeu os riscos/benefícios e manifestou aceite livre e esclarecido. *</strong>
+              </span>
+            </label>
+          </section>
+        }
+
         <!-- Rodapé de ações -->
         <div class="document-editor-actions" style="justify-content: space-between;">
           <div style="display: flex; gap: 10px; flex-wrap: wrap;">
@@ -1337,6 +1576,16 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
 
   readonly prescriptionTypeOrder = PRESCRIPTION_TYPE_ORDER;
   readonly prescriptionTypeMetaMap = PRESCRIPTION_TYPE_META;
+  readonly documentTypeOrder = DOCUMENT_TYPE_ORDER;
+  readonly documentTypeLabels = DOCUMENT_TYPE_LABELS;
+  readonly isPullingEncounterSummary = signal<boolean>(false);
+  readonly reportPurposeOptions = [
+    'Perícia Médica / INSS',
+    'Operadora / Convênio',
+    'Avaliação Pré-operatória',
+    'Aptidão Física / Esportiva',
+    'Relatório Assistencial'
+  ];
 
   private readonly itemMetaMap = new WeakMap<FormGroup, ItemRuntimeMeta>();
   private uidCounter = 0;
@@ -1473,6 +1722,14 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
     cidCode: new FormControl<string | null>(null),
     cidDescription: new FormControl<string | null>(null),
     showCidOnPrint: new FormControl<boolean>(false),
+    arrivalTime: new FormControl<string>('08:00'),
+    departureTime: new FormControl<string>('09:30'),
+    companionName: new FormControl<string>(''),
+    companionDocument: new FormControl<string>(''),
+    targetSpecialty: new FormControl<string>(''),
+    referralUrgency: new FormControl<string>('ELETIVO'),
+    reportPurpose: new FormControl<string>(''),
+    patientAcceptedTerm: new FormControl<boolean>(false),
     items: new FormArray<FormGroup>([])
   });
 
@@ -1796,7 +2053,15 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
         justification: doc.justification || '',
         cidCode: doc.cidCode || null,
         cidDescription: doc.cidDescription || null,
-        showCidOnPrint: doc.showCidOnPrint ?? false
+        showCidOnPrint: doc.showCidOnPrint ?? false,
+        arrivalTime: doc.arrivalTime || '08:00',
+        departureTime: doc.departureTime || '09:30',
+        companionName: doc.companionName || '',
+        companionDocument: doc.companionDocument || '',
+        targetSpecialty: doc.targetSpecialty || '',
+        referralUrgency: doc.referralUrgency || 'ELETIVO',
+        reportPurpose: doc.reportPurpose || '',
+        patientAcceptedTerm: Boolean(doc.patientAcceptedTerm)
       });
 
       this.itemsFormArray.clear();
@@ -1829,13 +2094,25 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
         justification: '',
         cidCode: null,
         cidDescription: null,
-        showCidOnPrint: false
+        showCidOnPrint: false,
+        arrivalTime: '08:00',
+        departureTime: '09:30',
+        companionName: '',
+        companionDocument: '',
+        targetSpecialty: '',
+        referralUrgency: 'ELETIVO',
+        reportPurpose: '',
+        patientAcceptedTerm: false
       });
       this.itemsFormArray.clear();
       if (type === 'EXAMS') {
         this.addItem();
       } else if (type === 'CERTIFICATE') {
         this.applyCertificateTemplate('AFAS');
+      } else if (type === 'ATTENDANCE_DECLARATION') {
+        this.syncAttendanceDeclarationText();
+      } else if (type === 'CONSENT_TERM') {
+        this.applyConsentTemplate('PROC');
       }
     }
     this.formRevision.update((n) => n + 1);
@@ -1882,6 +2159,26 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
 
     if (type === 'CERTIFICATE') {
       this.itemsFormArray.clear();
+      this.docForm.patchValue({ text: '', justification: '' });
+      this.applyCertificateTemplate('AFAS');
+    } else if (type === 'ATTENDANCE_DECLARATION') {
+      this.itemsFormArray.clear();
+      this.docForm.patchValue({ cidCode: null, cidDescription: null, showCidOnPrint: false, justification: '' });
+      this.syncAttendanceDeclarationText();
+    } else if (type === 'REFERRAL') {
+      this.itemsFormArray.clear();
+      this.docForm.patchValue({
+        text: '',
+        justification: '',
+        ...(this.docForm.get('referralUrgency')?.value ? {} : { referralUrgency: 'ELETIVO' })
+      });
+    } else if (type === 'MEDICAL_REPORT') {
+      this.itemsFormArray.clear();
+      this.docForm.patchValue({ text: '', justification: '' });
+    } else if (type === 'CONSENT_TERM') {
+      this.itemsFormArray.clear();
+      this.docForm.patchValue({ text: '', justification: '', patientAcceptedTerm: false });
+      this.applyConsentTemplate('PROC');
     } else if (type === 'EXAMS' && this.itemsFormArray.length === 0) {
       this.addItem();
     }
@@ -2670,6 +2967,117 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
     });
   }
 
+  // ==================== NOVOS DOCUMENTOS CLÍNICOS (IMP-03) ====================
+
+  applyAttendancePreset(arrival: string, departure: string): void {
+    this.docForm.patchValue({ arrivalTime: arrival, departureTime: departure });
+    this.syncAttendanceDeclarationText();
+  }
+
+  syncAttendanceDeclarationText(): void {
+    const arrival = this.docForm.get('arrivalTime')?.value || '08:00';
+    const departure = this.docForm.get('departureTime')?.value || '09:30';
+    const companion = this.docForm.get('companionName')?.value?.trim();
+    const companionDoc = this.docForm.get('companionDocument')?.value?.trim();
+
+    let base = `Declaro para os devidos fins que o(a) paciente compareceu a esta unidade de saúde nesta data, permanecendo em atendimento no período das ${arrival} às ${departure}.`;
+    if (companion) {
+      base += ` Esteve acompanhado(a) por ${companion}${companionDoc ? ` (Doc.: ${companionDoc})` : ''}.`;
+    }
+    this.docForm.patchValue({ text: base });
+  }
+
+  pullEncounterSummaryToReferral(): void {
+    const eid = this.effectiveEncounterId;
+    if (!eid || !this.clinicalService || this.isPullingEncounterSummary()) return;
+
+    this.isPullingEncounterSummary.set(true);
+    this.clinicalService.getEncounterById(eid).subscribe({
+      next: (enc) => {
+        this.isPullingEncounterSummary.set(false);
+        const c = enc.content || {};
+        const v = c.vitals || enc.vitals || {};
+        const lines: string[] = [];
+        const chief = c.chief || enc.chiefComplaint;
+        const hpi = c.hpi || enc.hpi;
+        const exam = c.exam || enc.physicalExam;
+        const diagnosis = c.diagnosis || enc.diagnosis;
+        const plan = c.plan || enc.plan;
+
+        if (chief) lines.push(`Queixa Principal: ${chief}`);
+        if (hpi) lines.push(`História Clínica: ${hpi}`);
+        const vitalsParts = [
+          v.pressure ? `PA ${v.pressure}` : '',
+          v.heartRate ? `FC ${v.heartRate}` : '',
+          v.temperature ? `Temp ${v.temperature}` : '',
+          v.saturation ? `SatO2 ${v.saturation}` : '',
+          v.weight ? `Peso ${v.weight}` : '',
+          v.height ? `Altura ${v.height}` : ''
+        ].filter(Boolean);
+        if (vitalsParts.length > 0) lines.push(`Sinais Vitais: ${vitalsParts.join(' · ')}`);
+        if (exam) lines.push(`Exame Físico: ${exam}`);
+        if (diagnosis) lines.push(`Hipótese Diagnóstica: ${diagnosis}`);
+
+        if (lines.length > 0) {
+          this.docForm.patchValue({ text: lines.join('\n') });
+        }
+        if (plan && !this.docForm.get('justification')?.value?.trim()) {
+          this.docForm.patchValue({ justification: plan });
+        }
+        this.toast.success('Resumo clínico do atendimento importado.');
+      },
+      error: () => {
+        this.isPullingEncounterSummary.set(false);
+        this.toast.show('Não foi possível importar os dados do atendimento.');
+      }
+    });
+  }
+
+  applyMedicalReportTemplate(kind: 'INSS' | 'CLINICO' | 'PRE_OP'): void {
+    if (kind === 'INSS') {
+      this.docForm.patchValue({
+        reportPurpose: 'Perícia Médica / INSS',
+        text: '1. Identificação e histórico clínico:\nPaciente em acompanhamento médico regular nesta unidade.\n\n2. Quadro clínico atual e achados objetivos:\nApresenta quadro clínico que requer seguimento terapêutico contínuo.\n\n3. Tratamento instituído e prognóstico:\nEm uso de terapia medicamentosa e medidas não farmacológicas, com necessidade de reavaliação periódica.'
+      });
+    } else if (kind === 'CLINICO') {
+      this.docForm.patchValue({
+        reportPurpose: 'Relatório Assistencial',
+        text: 'Relato para fins assistenciais que o(a) paciente encontra-se em acompanhamento ambulatorial regular, mantendo adesão ao plano terapêutico proposto e evolução clínica monitorada.'
+      });
+    } else {
+      this.docForm.patchValue({
+        reportPurpose: 'Avaliação Pré-operatória',
+        text: 'Paciente avaliado(a) clinicamente para procedimento cirúrgico eletivo. Sem sinais de descompensação aguda no exame físico atual, apresentando risco cirúrgico compatível para liberação conforme exames complementares anexos.'
+      });
+    }
+    this.toast.show('Modelo estruturado de relatório aplicado.');
+  }
+
+  applyConsentTemplate(kind: 'PROC' | 'TELE' | 'INJETAVEL' | 'IMAGEM'): void {
+    if (kind === 'PROC') {
+      this.docForm.patchValue({
+        title: 'Termo de Consentimento — Procedimento Ambulatorial',
+        text: 'Declaro que fui devidamente informado(a) pelo(a) médico(a) responsável sobre a indicação, benefícios esperados, alternativas terapêuticas e possíveis riscos ou complicações inerentes ao procedimento ambulatorial proposto. Tive oportunidade de esclarecer todas as minhas dúvidas e concordo livremente com sua realização.'
+      });
+    } else if (kind === 'TELE') {
+      this.docForm.patchValue({
+        title: 'Termo de Consentimento para Teleconsulta (CFM 2.314/2022)',
+        text: 'Declaro estar ciente e concordar com a realização do atendimento médico na modalidade de Telemedicina (teleconsulta), conforme Resolução CFM nº 2.314/2022, compreendendo suas limitações técnicas quanto ao exame físico presencial e autorizando o registro das informações em prontuário eletrônico seguro.'
+      });
+    } else if (kind === 'INJETAVEL') {
+      this.docForm.patchValue({
+        title: 'Termo de Consentimento — Aplicação Injetável / Infiltração',
+        text: 'Declaro ter sido esclarecido(a) sobre a técnica, indicação clínica, cuidados pós-aplicação e eventuais reações adversas locais ou sistêmicas associadas à administração de medicamento injetável / infiltração, autorizando sua execução.'
+      });
+    } else {
+      this.docForm.patchValue({
+        title: 'Termo de Autorização de Registro Clínico de Imagem',
+        text: 'Autorizo o registro de imagens clínicas estritamente para fins de documentação evolutiva em prontuário médico e acompanhamento terapêutico, assegurado o sigilo profissional e a conformidade com a LGPD (Lei nº 13.709/2018).'
+      });
+    }
+    this.toast.show('Modelo de TCLE aplicado.');
+  }
+
   // ==================== PERSISTÊNCIA DO DOCUMENTO ====================
 
   private buildDraftPayload(version: number): DocumentDraftDto {
@@ -2677,7 +3085,7 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
     const type = f.type!;
 
     const items: DocumentItemDto[] =
-      type !== 'CERTIFICATE'
+      type === 'PRESCRIPTION' || type === 'EXAMS'
         ? (f.items || [])
             .filter((it: any) => Boolean(it?.name?.trim()))
             .map((it: any, idx: number) => ({
@@ -2693,6 +3101,14 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
             }))
         : [];
 
+    const hasTextBody =
+      type === 'CERTIFICATE' ||
+      type === 'ATTENDANCE_DECLARATION' ||
+      type === 'REFERRAL' ||
+      type === 'MEDICAL_REPORT' ||
+      type === 'CONSENT_TERM';
+    const supportsCid = type === 'CERTIFICATE' || type === 'MEDICAL_REPORT';
+
     return {
       version,
       title: f.title?.trim() || 'Documento',
@@ -2703,11 +3119,19 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
       consentTermAcknowledged: type === 'PRESCRIPTION' ? Boolean(f.consentTermAcknowledged) : false,
       startDate: type === 'CERTIFICATE' ? f.startDate || null : null,
       days: type === 'CERTIFICATE' ? Number(f.days) : null,
-      text: type === 'CERTIFICATE' ? f.text?.trim() || null : null,
+      text: hasTextBody ? f.text?.trim() || null : null,
       justification: f.justification?.trim() || null,
-      cidCode: type === 'CERTIFICATE' ? f.cidCode || null : null,
-      cidDescription: type === 'CERTIFICATE' ? f.cidDescription || null : null,
-      showCidOnPrint: type === 'CERTIFICATE' ? Boolean(f.showCidOnPrint) : false,
+      cidCode: supportsCid ? f.cidCode || null : null,
+      cidDescription: supportsCid ? f.cidDescription || null : null,
+      showCidOnPrint: supportsCid ? Boolean(f.showCidOnPrint) : false,
+      arrivalTime: type === 'ATTENDANCE_DECLARATION' ? f.arrivalTime || null : null,
+      departureTime: type === 'ATTENDANCE_DECLARATION' ? f.departureTime || null : null,
+      companionName: type === 'ATTENDANCE_DECLARATION' ? f.companionName?.trim() || null : null,
+      companionDocument: type === 'ATTENDANCE_DECLARATION' ? f.companionDocument?.trim() || null : null,
+      targetSpecialty: type === 'REFERRAL' ? f.targetSpecialty?.trim() || null : null,
+      referralUrgency: type === 'REFERRAL' ? f.referralUrgency || 'ELETIVO' : null,
+      reportPurpose: type === 'MEDICAL_REPORT' ? f.reportPurpose?.trim() || null : null,
+      patientAcceptedTerm: type === 'CONSENT_TERM' ? Boolean(f.patientAcceptedTerm) : false,
       items
     };
   }
@@ -2765,6 +3189,14 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
         cidCode: draftPayload.cidCode,
         cidDescription: draftPayload.cidDescription,
         showCidOnPrint: draftPayload.showCidOnPrint,
+        arrivalTime: draftPayload.arrivalTime,
+        departureTime: draftPayload.departureTime,
+        companionName: draftPayload.companionName,
+        companionDocument: draftPayload.companionDocument,
+        targetSpecialty: draftPayload.targetSpecialty,
+        referralUrgency: draftPayload.referralUrgency,
+        reportPurpose: draftPayload.reportPurpose,
+        patientAcceptedTerm: draftPayload.patientAcceptedTerm,
         items: draftPayload.items
       };
       this.documentsService.create(hasEncounter ? this.effectiveEncounterId : null, createDto).subscribe({
@@ -2805,6 +3237,46 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
       }
       if (!f.days || f.days < 1 || f.days > 365) {
         this.toast.show('Informe a quantidade de dias entre 1 e 365.');
+        return;
+      }
+    } else if (this.selectedType() === 'ATTENDANCE_DECLARATION') {
+      if (!f.arrivalTime?.trim() || !f.departureTime?.trim()) {
+        this.toast.show('Informe os horários de entrada e saída.');
+        return;
+      }
+      if (f.departureTime.trim() < f.arrivalTime.trim()) {
+        this.toast.show('O horário de saída não pode ser anterior ao horário de entrada.');
+        return;
+      }
+      if (!f.text?.trim()) {
+        this.toast.show('Preencha o texto da declaração de comparecimento.');
+        return;
+      }
+    } else if (this.selectedType() === 'REFERRAL') {
+      if (!f.targetSpecialty?.trim()) {
+        this.toast.show('Informe a especialidade ou serviço de destino.');
+        return;
+      }
+      if (!f.text?.trim()) {
+        this.toast.show('Descreva o motivo clínico do encaminhamento.');
+        return;
+      }
+    } else if (this.selectedType() === 'MEDICAL_REPORT') {
+      if (!f.reportPurpose?.trim()) {
+        this.toast.show('Informe a finalidade do relatório/laudo médico.');
+        return;
+      }
+      if (!f.text?.trim()) {
+        this.toast.show('Preencha o conteúdo clínico do relatório/laudo.');
+        return;
+      }
+    } else if (this.selectedType() === 'CONSENT_TERM') {
+      if (!f.text?.trim()) {
+        this.toast.show('Preencha o conteúdo do Termo de Consentimento (TCLE).');
+        return;
+      }
+      if (!f.patientAcceptedTerm) {
+        this.toast.show('Confirme o esclarecimento e aceite do paciente/responsável.');
         return;
       }
     } else {
@@ -2900,6 +3372,14 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
         cidCode: draftPayload.cidCode,
         cidDescription: draftPayload.cidDescription,
         showCidOnPrint: draftPayload.showCidOnPrint,
+        arrivalTime: draftPayload.arrivalTime,
+        departureTime: draftPayload.departureTime,
+        companionName: draftPayload.companionName,
+        companionDocument: draftPayload.companionDocument,
+        targetSpecialty: draftPayload.targetSpecialty,
+        referralUrgency: draftPayload.referralUrgency,
+        reportPurpose: draftPayload.reportPurpose,
+        patientAcceptedTerm: draftPayload.patientAcceptedTerm,
         items: draftPayload.items
       };
       this.documentsService.create(hasEncounter ? this.effectiveEncounterId : null, createDto).subscribe({

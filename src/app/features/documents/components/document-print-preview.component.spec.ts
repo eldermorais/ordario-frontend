@@ -187,4 +187,60 @@ describe('DocumentPrintPreviewComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('TERMO DE CONHECIMENTO DE RISCO E CONSENTIMENTO PÓS-INFORMAÇÃO');
     expect(fixture.nativeElement.textContent).toContain('C2-00912');
   });
+
+  it('IMP-03: should render REFERRAL with targetSpecialty and counter-referral block', () => {
+    const fixture = TestBed.createComponent(DocumentPrintPreviewComponent);
+    fixture.componentRef.setInput('document', {
+      ...mockCompletedDoc,
+      type: 'REFERRAL',
+      title: 'Guia de Encaminhamento Médico',
+      targetSpecialty: 'Cardiologia',
+      referralUrgency: 'PRIORITARIO',
+      text: 'Paciente com palpitações recorrentes.',
+      justification: 'ECG em anexo.'
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Cardiologia');
+    expect(fixture.nativeElement.textContent).toContain('Prioritário');
+    expect(fixture.nativeElement.textContent).toContain('CONTRARREFERÊNCIA');
+  });
+
+  it('IMP-03: should render ATTENDANCE_DECLARATION, MEDICAL_REPORT and CONSENT_TERM', () => {
+    const fixture = TestBed.createComponent(DocumentPrintPreviewComponent);
+    fixture.componentRef.setInput('document', {
+      ...mockCompletedDoc,
+      type: 'ATTENDANCE_DECLARATION',
+      title: 'Declaração de Comparecimento',
+      arrivalTime: '08:30',
+      departureTime: '10:00',
+      companionName: 'Ana Paula',
+      text: 'Compareceu para consulta.'
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('08:30');
+    expect(fixture.nativeElement.textContent).toContain('10:00');
+    expect(fixture.nativeElement.textContent).toContain('Ana Paula');
+
+    fixture.componentRef.setInput('document', {
+      ...mockCompletedDoc,
+      type: 'MEDICAL_REPORT',
+      title: 'Relatório Médico',
+      reportPurpose: 'Perícia INSS',
+      text: 'Relato clínico detalhado.'
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Perícia INSS');
+
+    fixture.componentRef.setInput('document', {
+      ...mockCompletedDoc,
+      type: 'CONSENT_TERM',
+      title: 'Termo de Consentimento (TCLE)',
+      patientAcceptedTerm: true,
+      text: 'Termo de teleconsulta.'
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Paciente / Responsável');
+    expect(fixture.nativeElement.textContent).toContain('aceite livre e esclarecido');
+  });
 });

@@ -5,6 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
 import { DocumentEditorComponent } from './document-editor.component';
 import { DocumentsService } from '../services/documents.service';
+import { PatientsService } from '../../patients/services/patients.service';
 import { ClinicalService } from '../../clinical/services/clinical.service';
 import { PrescriptionFavoritesService } from '../services/prescription-favorites.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -13,6 +14,7 @@ import { DocumentResponseDto } from '../../../models/document.models';
 
 describe('DocumentEditorComponent', () => {
   let documentsService: DocumentsService;
+  let patientsService: PatientsService;
   let clinicalService: ClinicalService;
   let favoritesService: PrescriptionFavoritesService;
   let toastService: ToastService;
@@ -44,6 +46,7 @@ describe('DocumentEditorComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         DocumentsService,
+        PatientsService,
         ClinicalService,
         PrescriptionFavoritesService,
         ToastService
@@ -51,6 +54,7 @@ describe('DocumentEditorComponent', () => {
     }).compileComponents();
 
     documentsService = TestBed.inject(DocumentsService);
+    patientsService = TestBed.inject(PatientsService);
     clinicalService = TestBed.inject(ClinicalService);
     favoritesService = TestBed.inject(PrescriptionFavoritesService);
     toastService = TestBed.inject(ToastService);
@@ -443,5 +447,175 @@ describe('DocumentEditorComponent', () => {
     expect(component.docForm.value.patientId).toBe('');
     expect(component.patientAllergies().length).toBe(0);
     expect(component.previousPrescription()).toBeNull();
+  });
+
+  it('CA-01: should promote SIMPLE to ANTIMICROBIAL automatically when selecting antimicrobial medicine', () => {
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    fixture.componentRef.setInput('encounterId', 'enc-1');
+    const component = fixture.componentInstance;
+
+    expect(component.selectedPrescriptionType()).toBe('SIMPLE');
+
+    component.onHeroMedicineSelected({
+      id: 'med-amox',
+      name: 'AMOXICILINA',
+      activeIngredient: 'Amoxicilina Tri-hidratada',
+      presentation: '500 mg Cápsula',
+      defaultRoute: 'Oral',
+      controlType: 'ANTIMICROBIAL',
+      anvisaList: 'RDC471',
+      maxTreatmentDays: 10
+    });
+
+    expect(component.selectedPrescriptionType()).toBe('ANTIMICROBIAL');
+    expect(component.activePrescriptionMeta().copiesCount).toBe(2);
+    expect(component.calculatedValidUntil()).toBeTruthy();
+    expect(component.itemsFormArray.length).toBe(1);
+  });
+
+  it('CA-06: should detect mixed classes, open split modal, and invoke splitPrescription', () => {
+    const splitSpy = vi.spyOn(documentsService, 'splitPrescription').mockReturnValue(of([
+      { ...mockDoc, id: 'rx-1', prescriptionType: 'SIMPLE', splitGroupId: 'grp-1' },
+      { ...mockDoc, id: 'rx-2', prescriptionType: 'SPECIAL_CONTROL_C1', splitGroupId: 'grp-1' }
+    ]));
+
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    fixture.componentRef.setInput('encounterId', 'enc-1');
+    const component = fixture.componentInstance;
+    const splitEmitSpy = vi.spyOn(component.splitSaved, 'emit');
+
+    component.onHeroMedicineSelected({
+      id: 'med-par',
+      name: 'PARACETAMOL',
+      controlType: 'SIMPLE'
+    });
+    expect(component.pendingSplitProposal()).toBeNull();
+
+    component.onHeroMedicineSelected({
+      id: 'med-sert',
+      name: 'CLORIDRATO DE SERTRALINA',
+      presentation: '50 mg Comprimido',
+      controlType: 'CONTROLLED_C1',
+      anvisaList: 'C1'
+    });
+
+    const proposal = component.pendingSplitProposal();
+    expect(proposal).not.toBeNull();
+    expect(proposal!.groups.length).toBe(2);
+    expect(proposal!.groups.map((g) => g.prescriptionType)).toEqual(['SIMPLE', 'SPECIAL_CONTROL_C1']);
+
+    component.confirmSplitPrescription();
+    expect(splitSpy).toHaveBeenCalled();
+    expect(splitEmitSpy).toHaveBeenCalledWith(expect.arrayContaining([
+      expect.objectContaining({ id: 'rx-1', splitGroupId: 'grp-1' })
+    ]));
+  });
+
+  it('CA-05: should offer split modal when exceeding maxItems=1 in NOTIFICATION_A', () => {
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    fixture.componentRef.setInput('encounterId', 'enc-1');
+    const component = fixture.componentInstance;
+
+    component.selectPrescriptionType('NOTIFICATION_A', true);
+    component.onHeroMedicineSelected({
+      id: 'med-a1',
+      name: 'SULFATO DE MORFINA',
+      controlType: 'LIST_A',
+      anvisaList: 'A1'
+    });
+    expect(component.itemsFormArray.length).toBe(1);
+
+    component.onHeroMedicineSelected({
+      id: 'med-a3',
+      name: 'METILFENIDATO',
+      controlType: 'LIST_A',
+      anvisaList: 'A3'
+    });
+    expect(component.pendingSplitProposal()).not.toBeNull();
+    expect(component.pendingSplitProposal()!.groups.length).toBe(2);
+  });
+
+  it('CA-02 & RN-07b: should detect missing sex for ANTIMICROBIAL, fix inline via updateRegulatoryProfile and preserve items', async () => {
+    vi.spyOn(clinicalService, 'listAllergies').mockReturnValue(of([]));
+    vi.spyOn(documentsService, 'listByPatient').mockReturnValue(of([]));
+    vi.spyOn(patientsService, 'getById').mockReturnValue(of({
+      id: 'pat-9',
+      clinicId: 'clinic-1',
+      name: 'Lucas Ferreira',
+      dob: '1994-03-10',
+      sex: null,
+      active: true,
+      version: 1,
+      createdAt: '2026-01-01T00:00:00Z'
+    }));
+    const regSpy = vi.spyOn(patientsService, 'updateRegulatoryProfile').mockReturnValue(of({
+      id: 'pat-9',
+      clinicId: 'clinic-1',
+      name: 'Lucas Ferreira',
+      dob: '1994-03-10',
+      sex: 'MALE',
+      active: true,
+      version: 2,
+      createdAt: '2026-01-01T00:00:00Z'
+    }));
+
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    fixture.componentRef.setInput('patientId', 'pat-9');
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.onHeroMedicineSelected({
+      id: 'med-amox',
+      name: 'AMOXICILINA',
+      controlType: 'ANTIMICROBIAL'
+    });
+
+    expect(component.missingRegulatoryRequirements()).toEqual(['sex']);
+
+    await component.confirmComplete();
+    expect(component.showInlinePatientFix()).toBe(true);
+    expect(component.itemsFormArray.length).toBe(1);
+
+    component.inlineFixSex = 'MALE';
+    component.saveInlinePatientFix();
+    expect(regSpy).toHaveBeenCalledWith('pat-9', expect.objectContaining({ sex: 'MALE' }));
+    expect(component.missingRegulatoryRequirements()).toEqual([]);
+    expect(component.showInlinePatientFix()).toBe(false);
+    expect(component.itemsFormArray.length).toBe(1);
+  });
+
+  it('CA-07: should block SPECIAL_RETINOID_C2 completion without notificationNumber or consentTermAcknowledged', async () => {
+    vi.spyOn(clinicalService, 'listAllergies').mockReturnValue(of([]));
+    vi.spyOn(documentsService, 'listByPatient').mockReturnValue(of([]));
+    vi.spyOn(patientsService, 'getById').mockReturnValue(of({
+      id: 'pat-c2',
+      clinicId: 'clinic-1',
+      name: 'Mariana Oliveira',
+      dob: '2000-07-03',
+      sex: 'FEMALE',
+      address: { street: 'Rua A', city: 'São Paulo', state: 'SP' },
+      active: true,
+      version: 1,
+      createdAt: '2026-01-01T00:00:00Z'
+    }));
+
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    fixture.componentRef.setInput('patientId', 'pat-c2');
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const toastSpy = vi.spyOn(toastService, 'show');
+    const confirmSpy = vi.spyOn(dialogService, 'confirm').mockResolvedValue(false);
+
+    component.selectPrescriptionType('SPECIAL_RETINOID_C2', true);
+    component.addItem({ name: 'ISOTRETINOÍNA', presentation: '20 mg' });
+
+    await component.confirmComplete();
+    expect(toastSpy).toHaveBeenCalledWith('Informe o número da notificação (talonário oficial) antes de concluir.');
+    expect(confirmSpy).not.toHaveBeenCalled();
+
+    component.docForm.patchValue({ notificationNumber: 'C2-2026-001', consentTermAcknowledged: false });
+    await component.confirmComplete();
+    expect(toastSpy).toHaveBeenCalledWith('Confirme o Termo de Conhecimento de Risco e Consentimento (Lista C2) para concluir.');
+    expect(confirmSpy).not.toHaveBeenCalled();
   });
 });

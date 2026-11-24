@@ -122,4 +122,34 @@ describe('PatientFormDrawerComponent', () => {
     expect(savedScheduleSpy).toHaveBeenCalledWith(createdPatient);
     expect(savedSpy).not.toHaveBeenCalled();
   });
+
+  it('should include sex field in patientForm and submit selected sex', () => {
+    const createSpy = vi.spyOn(patientsService, 'create').mockReturnValue(of({
+      id: 'pat-sex-1',
+      clinicId: 'c1',
+      name: 'Mariana Costa',
+      dob: '1995-02-20',
+      sex: 'FEMALE',
+      active: true,
+      version: 1,
+      createdAt: '2026-11-24T12:00:00Z'
+    }));
+    vi.spyOn(patientsService, 'checkDuplicates').mockReturnValue(of([]));
+
+    const fixture = TestBed.createComponent(PatientFormDrawerComponent);
+    const component = fixture.componentInstance;
+
+    expect(component.patientForm.contains('sex')).toBe(true);
+    component.patientForm.patchValue({
+      name: 'Mariana Costa',
+      dob: '1995-02-20',
+      sex: 'FEMALE'
+    });
+    component.onSubmit(false);
+
+    expect(createSpy).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Mariana Costa',
+      sex: 'FEMALE'
+    }));
+  });
 });

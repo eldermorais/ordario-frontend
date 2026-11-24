@@ -5,7 +5,7 @@ import { DrawerComponent } from '../../../shared/components/drawer/drawer.compon
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { PatientsService } from '../services/patients.service';
 import { CepLookupService } from '../../../core/services/cep-lookup.service';
-import { PatientRequestDto, PatientResponseDto, PatientSummaryDto } from '../../../models/patient.models';
+import { PatientRequestDto, PatientResponseDto, PatientSex, PatientSummaryDto } from '../../../models/patient.models';
 import { cpfValidator } from '../../../shared/validators/cpf.validator';
 import { ToastService } from '../../../core/services/toast.service';
 import { DialogService } from '../../../core/services/dialog.service';
@@ -124,6 +124,17 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
                 }
               </label>
             </div>
+
+            <label class="field" for="patient-sex" style="max-width: 260px;">
+              Sexo cadastral (exigido para antimicrobianos)
+              <select id="patient-sex" formControlName="sex">
+                <option value="">Não selecionado</option>
+                <option value="FEMALE">Feminino</option>
+                <option value="MALE">Masculino</option>
+                <option value="OTHER">Outro</option>
+                <option value="NOT_INFORMED">Não informado</option>
+              </select>
+            </label>
           </fieldset>
 
           <!-- 2. Contato -->
@@ -433,6 +444,7 @@ export class PatientFormDrawerComponent {
     socialName: new FormControl('', [Validators.maxLength(120)]),
     cpf: new FormControl('', [cpfValidator()]),
     dob: new FormControl('', [Validators.required, PatientFormDrawerComponent.pastOrPresentValidator()]),
+    sex: new FormControl<PatientSex | ''>(''),
     phone: new FormControl(''),
     alternatePhone: new FormControl(''),
     phoneOwner: new FormControl<'PATIENT' | 'GUARDIAN'>('PATIENT'),
@@ -473,6 +485,7 @@ export class PatientFormDrawerComponent {
             socialName: p.socialName || '',
             cpf: p.cpf || '',
             dob: p.dob,
+            sex: p.sex || '',
             phone: p.phone || '',
             alternatePhone: p.alternatePhone || '',
             phoneOwner: p.phoneOwner || 'PATIENT',
@@ -504,6 +517,7 @@ export class PatientFormDrawerComponent {
           });
         } else {
           this.patientForm.reset({
+            sex: '',
             phoneOwner: 'PATIENT',
             contactPreference: 'PHONE',
             whatsappConsent: false,
@@ -668,6 +682,7 @@ export class PatientFormDrawerComponent {
       socialName: f.socialName ? f.socialName.trim() : undefined,
       cpf: f.cpf ? f.cpf.replace(/\D/g, '') : undefined,
       dob: f.dob!,
+      sex: f.sex ? (f.sex as PatientSex) : null,
       phone: f.phone ? f.phone.trim() : undefined,
       alternatePhone: f.alternatePhone ? f.alternatePhone.trim() : undefined,
       phoneOwner: f.phoneOwner as any,

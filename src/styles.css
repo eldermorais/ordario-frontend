@@ -232,4 +232,79 @@ dialog.patient-editor{width:650px}.patient-editor .panel-body{padding:24px 30px}
   .page-heading>.docs-heading-actions .button:has(svg){width:auto;font-size:13px;gap:8px;padding:0 14px;white-space:nowrap}
 }
 
+/* Native select picker cleanup (prevents Chromium HMR double arrow glitch) */
+select::picker-icon{display:none}
+
+/* Anvisa regulated prescription selector, inline patient completion and official A4 print */
+.rx-subtype-section{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.rx-subtype-header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.rx-subtype-header>span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+.rx-subtype-header>small{font-size:12px;color:var(--muted)}
+.rx-subtype-bar{display:flex;flex-wrap:wrap;gap:6px}
+.rx-subtype-btn{border:1px solid #d3ddd6;background:#fff;border-radius:8px;padding:7px 12px;display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;cursor:pointer;text-align:left;transition:border-color .15s,background .15s}
+.rx-subtype-btn>span{font-size:12.5px;font-weight:600;color:var(--ink)}
+.rx-subtype-btn>small{font-size:11px;color:var(--muted)}
+.rx-subtype-btn:hover{border-color:var(--primary);background:#f4faf7}
+.rx-subtype-btn.selected{background:var(--primary);border-color:var(--primary)}
+.rx-subtype-btn.selected>span,.rx-subtype-btn.selected>small{color:#fff}
+.rx-regulatory-strip{padding:8px 12px;border-radius:8px;font-size:12px;background:#f3f8f6;border:1px solid #cde0d8;color:var(--ink)}
+.rx-regulatory-strip[data-tone="antimicrobial"]{background:#eaf6f4;border-color:#a9dcd2}
+.rx-regulatory-strip[data-tone="c1"]{background:#fef6e4;border-color:#efd296}
+.rx-regulatory-strip[data-tone="b"]{background:#edf3fe;border-color:#bdd3fa}
+.rx-regulatory-strip[data-tone="a"]{background:#fef9dc;border-color:#e8cd68}
+.rx-regulatory-strip[data-tone="c2"]{background:#fdf0f0;border-color:#efc2c2}
+.rx-regulatory-banner{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:8px;background:#fff8e6;border:1px solid #ecc977;color:#724900;font-size:13px;margin-bottom:14px}
+.rx-regulatory-banner-main{display:flex;align-items:flex-start;gap:10px}
+.rx-inline-fix{border:1px solid #cbd9d3;border-radius:10px;background:#f9fcfb;padding:16px;margin-bottom:16px}
+.rx-inline-fix-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.rx-inline-fix-head strong{font-size:14px;color:var(--ink)}
+.rx-inline-fix-head small{font-size:12px;color:var(--muted)}
+.rx-inline-fix-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px}
+.rx-inline-fix-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.rx-duration-warning{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:7px;background:#fff6e3;border:1px solid #edd08c;color:#7a4d00;font-size:12px;font-weight:600}
+.rx-notification-card{border-color:#c6d5ec;background:#fafcff}
+.rx-preview-copy-switch{display:inline-flex;gap:6px;flex-wrap:wrap}
+.rx-a4-c1-mini{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:10px;border:1px dashed #b9c9c2;border-radius:6px;padding:6px 8px;margin-bottom:10px;text-align:left;color:var(--muted)}
+.rx-print-stage{padding:24px;background:#eaeded;display:flex;flex-direction:column;align-items:center;gap:24px}
+.rx-official-paper{background:#fff;width:100%;max-width:794px;min-height:1123px;padding:40px 44px;box-shadow:0 4px 16px rgba(0,0,0,.08);position:relative}
+.rx-notif-banner{padding:10px 14px;border-radius:6px;margin-bottom:16px;font-size:12px;display:flex;flex-direction:column;gap:2px}
+.rx-notif-banner.tone-a{background:#fef7cc;border:2px solid #d4b12a;color:#574200}
+.rx-notif-banner.tone-b{background:#e7f0fd;border:2px solid #4880c8;color:#143a6d}
+.rx-notif-banner.tone-c2{background:#fdecec;border:2px solid #c94a4a;color:#6e1919}
+.rx-official-header{text-align:left;border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:18px}
+.rx-official-clinic{margin:0;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.rx-official-title{margin:4px 0 0;font-size:19px;color:var(--ink);line-height:1.25}
+.rx-official-validity{margin:6px 0 0;font-size:12px;color:var(--primary-dark)}
+.rx-official-badges{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.rx-copy-badge{font-size:11px;font-weight:700;padding:4px 10px;border-radius:6px;background:var(--teal);color:var(--primary-dark);border:1px solid #b5dad0}
+.rx-official-identity-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+.rx-identity-box{background:#f9fbfa;border:1px solid var(--line);border-radius:6px;padding:12px;font-size:12.5px;line-height:1.5}
+.rx-identity-box h4{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+.rx-identity-box p{margin:2px 0;color:var(--ink)}
+.rx-official-content{min-height:360px}
+.rx-official-signature{text-align:center;margin:28px 0 20px;font-size:13px}
+.rx-c1-boxes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+.rx-c1-box{border:1px solid #8ea39a;border-radius:6px;padding:10px 12px;font-size:11.5px;line-height:1.7}
+.rx-c1-box h5{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink);border-bottom:1px solid var(--line);padding-bottom:4px}
+.rx-c1-box p{margin:2px 0;white-space:normal}
+.rx-c1-stamp-area{min-height:66px;display:flex;align-items:center;justify-content:center;border:1px dashed #b9c9c2;border-radius:4px;color:var(--muted);font-size:11px;margin:8px 0}
+.rx-list-pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eef3f1;color:var(--ink)}
+.rx-list-pill[data-tone="antimicrobial"]{background:#e4f5f1;color:#0f5b4e}
+.rx-list-pill[data-tone="c1"]{background:#fef3dc;color:#844e06}
+.rx-list-pill[data-tone="b"]{background:#e6f0fd;color:#1c4e8a}
+.rx-list-pill[data-tone="a"]{background:#fef8d6;color:#6b5300}
+.rx-list-pill[data-tone="c2"]{background:#fdecec;color:#8f2323}
+.rx-validity-pill{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#f3f6f5;color:var(--muted)}
+.rx-validity-pill.expired{background:#fdecec;color:#8f2323}
+.rx-split-pill{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#edf3fe;color:#1c4e8a}
+@media(max-width:780px){.rx-inline-fix-grid,.rx-official-identity-grid,.rx-c1-boxes{grid-template-columns:1fr}}
+@media print{
+  body:has(#document-print-root)>*{display:block!important}
+  body:has(#document-print-root) .sidebar,body:has(#document-print-root) .topbar,body:has(#document-print-root) .no-print{display:none!important}
+  body:has(#document-print-root) .shell{margin-left:0!important}
+  body:has(#document-print-root) #document-print-root{padding:0!important;background:#fff!important;display:block!important}
+  body:has(#document-print-root) .document-paper + .document-paper{page-break-before:always;break-before:page}
+  body:has(#document-print-root) .rx-official-paper,body:has(#document-print-root) .rx-consent-paper{box-shadow:none!important;border:0!important;min-height:0!important;padding:0!important;max-width:none!important}
+}
+
 

@@ -152,4 +152,30 @@ describe('DocumentsPageComponent', () => {
     expect(component.filterType()).toBe('all');
     expect(component.filterStatus()).toBe('all');
   });
+
+  it('should format prescription subtype badges, expiration status, and handle splitDocumentsCreated', () => {
+    const fixture = TestBed.createComponent(DocumentsPageComponent);
+    const component = fixture.componentInstance;
+    component.ngOnInit();
+
+    expect(component.getPrescriptionBadgeLabel({
+      ...mockDocs[0],
+      prescriptionType: 'SPECIAL_CONTROL_C1',
+      copiesCount: 2
+    })).toBe('Controle C1 · 2 vias');
+
+    expect(component.isPrescriptionExpired({
+      ...mockDocs[0],
+      validUntil: '2020-01-01'
+    })).toBe(true);
+
+    expect(component.isPrescriptionExpired({
+      ...mockDocs[0],
+      validUntil: '2099-12-31'
+    })).toBe(false);
+
+    component.isEditing.set(true);
+    component.onSplitDocumentsCreated([mockDocs[0], mockDocs[0]]);
+    expect(component.isEditing()).toBe(false);
+  });
 });

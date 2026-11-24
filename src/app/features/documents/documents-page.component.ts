@@ -15,7 +15,8 @@ import {
   ClinicalDocumentType,
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPE_LABELS,
-  DocumentResponseDto
+  DocumentResponseDto,
+  PRESCRIPTION_TYPE_META
 } from '../../models/document.models';
 import { PatientSummaryDto } from '../../models/patient.models';
 
@@ -46,18 +47,19 @@ import { PatientSummaryDto } from '../../models/patient.models';
         [initialType]="newDocumentType()"
         [documentToEdit]="editingDocument()"
         (saved)="onDocumentSaved($event)"
+        (splitSaved)="onSplitDocumentsCreated($event)"
         (discarded)="onDocumentDiscarded()"
         (cancel)="closeEditor()"
       />
     } @else {
-      <!-- Cabeçalho Principal Fiel ao Protótipo -->
+      <!-- Cabeçalho Principal -->
       <div class="page-heading">
         <div>
-          <div class="eyebrow">Área clínica · dados fictícios</div>
+          <div class="eyebrow">Área clínica</div>
           <h1>
             {{ selectedPatient() ? 'Documentos de ' + selectedPatient()?.name : 'Documentos Clínicos' }}
           </h1>
-          <p>Elaboração manual. Assinatura e envio são apenas simulações.</p>
+          <p>Emissão estruturada de receituários regulados (Anvisa), atestados médicos e pedidos de exames.</p>
         </div>
 
         @if (canCreateNewDocument()) {
@@ -178,8 +180,21 @@ import { PatientSummaryDto } from '../../models/patient.models';
       <ng-template #documentCard let-doc>
         <article class="document-card" style="display: flex; justify-content: space-between; gap: 16px; border: 1px solid var(--line); border-radius: 8px; padding: 20px; background: white; margin-bottom: 14px;">
           <div style="flex: 1;">
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
               <span class="eyebrow" style="font-size: 11px;">{{ getTypeLabel(doc.type) }}</span>
+              @if (doc.type === 'PRESCRIPTION' && doc.prescriptionType) {
+                <span class="rx-list-pill" [attr.data-tone]="getPrescriptionTone(doc)">
+                  {{ getPrescriptionBadgeLabel(doc) }}
+                </span>
+              }
+              @if (doc.validUntil) {
+                <span class="rx-validity-pill" [class.expired]="isPrescriptionExpired(doc)">
+                  {{ isPrescriptionExpired(doc) ? 'Expirada em ' : 'Válida até ' }}{{ doc.validUntil | date:'dd/MM/yyyy' }}
+                </span>
+              }
+              @if (doc.splitGroupId) {
+                <span class="rx-split-pill">Receita desmembrada</span>
+              }
             </div>
 
             <h3 style="margin: 0 0 6px; font-size: 18px; color: var(--ink);">{{ doc.title }}</h3>
@@ -397,6 +412,22 @@ export class DocumentsPageComponent implements OnInit {
     return DOCUMENT_TYPE_LABELS[type] || type;
   }
 
+  getPrescriptionBadgeLabel(doc: DocumentResponseDto): string {
+    const meta = PRESCRIPTION_TYPE_META[doc.prescriptionType || 'SIMPLE'] || PRESCRIPTION_TYPE_META.SIMPLE;
+    const copies = doc.copiesCount ?? meta.copiesCount;
+    return copies === 2 ? `${meta.shortLabel} · 2 vias` : `${meta.shortLabel} · 1 via`;
+  }
+
+  getPrescriptionTone(doc: DocumentResponseDto): string {
+    return (PRESCRIPTION_TYPE_META[doc.prescriptionType || 'SIMPLE'] || PRESCRIPTION_TYPE_META.SIMPLE).tone;
+  }
+
+  isPrescriptionExpired(doc: DocumentResponseDto): boolean {
+    if (!doc.validUntil) return false;
+    const todayIso = new Date().toISOString().slice(0, 10);
+    return doc.validUntil < todayIso;
+  }
+
   getStatusLabel(status: ClinicalDocumentStatus): string {
     return DOCUMENT_STATUS_LABELS[status] || status;
   }
@@ -442,6 +473,13 @@ export class DocumentsPageComponent implements OnInit {
     this.isEditing.set(false);
     this.editingDocument.set(null);
     this.openPreviewFor(doc);
+    this.loadDocuments();
+  }
+
+  onSplitDocumentsCreated(docs: DocumentResponseDto[]): void {
+    this.isEditing.set(false);
+    this.editingDocument.set(null);
+    this.toast.show(`${docs.length} receituários salvos como rascunho no grupo de desmembramento.`);
     this.loadDocuments();
   }
 

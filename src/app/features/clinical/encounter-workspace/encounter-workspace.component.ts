@@ -29,7 +29,8 @@ import {
   ClinicalDocumentType,
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPE_LABELS,
-  DocumentResponseDto
+  DocumentResponseDto,
+  PRESCRIPTION_TYPE_META
 } from '../../../models/document.models';
 
 @Component({
@@ -67,6 +68,7 @@ import {
           [documentToEdit]="editingDocument()"
           [initialType]="documentInitialType()"
           (saved)="onDocumentSaved($event)"
+          (splitSaved)="onDocumentsSplit($event)"
           (cancel)="closeDocumentEditor()"
           (discarded)="onDocumentDiscarded()"
         />
@@ -476,6 +478,11 @@ import {
                           <div class="doc-card-info">
                             <div class="doc-card-title-row">
                               <strong>{{ doc.title || getTypeLabel(doc.type) }}</strong>
+                              @if (doc.type === 'PRESCRIPTION' && doc.prescriptionType) {
+                                <span class="rx-list-pill" [attr.data-tone]="getPrescriptionTone(doc)">
+                                  {{ getPrescriptionBadgeLabel(doc) }}
+                                </span>
+                              }
                               <span class="doc-status-pill" [class.status-draft]="doc.status === 'DRAFT'" [class.status-completed]="doc.status === 'COMPLETED'">
                                 {{ getStatusLabel(doc.status) }}
                               </span>
@@ -1484,6 +1491,11 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
     this.toast.show(doc.status === 'COMPLETED' ? 'Documento concluído com sucesso.' : 'Rascunho de documento salvo.');
   }
 
+  onDocumentsSplit(docs: DocumentResponseDto[]): void {
+    this.closeDocumentEditor();
+    this.toast.show(`${docs.length} receituários separados vinculados ao atendimento.`);
+  }
+
   onDocumentDiscarded(): void {
     this.closeDocumentEditor();
     this.toast.show('Rascunho de documento descartado.');
@@ -1499,6 +1511,16 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
 
   getTypeLabel(type: ClinicalDocumentType): string {
     return DOCUMENT_TYPE_LABELS[type] || type;
+  }
+
+  getPrescriptionBadgeLabel(doc: DocumentResponseDto): string {
+    const meta = PRESCRIPTION_TYPE_META[doc.prescriptionType || 'SIMPLE'] || PRESCRIPTION_TYPE_META.SIMPLE;
+    const copies = doc.copiesCount ?? meta.copiesCount;
+    return copies === 2 ? `${meta.shortLabel} · 2 vias` : `${meta.shortLabel} · 1 via`;
+  }
+
+  getPrescriptionTone(doc: DocumentResponseDto): string {
+    return (PRESCRIPTION_TYPE_META[doc.prescriptionType || 'SIMPLE'] || PRESCRIPTION_TYPE_META.SIMPLE).tone;
   }
 
   getStatusLabel(status: string): string {

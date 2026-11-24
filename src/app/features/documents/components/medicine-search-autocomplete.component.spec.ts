@@ -144,4 +144,32 @@ describe('MedicineSearchAutocompleteComponent', () => {
     expect(component.hasSearched()).toBe(false);
     expect(component.isOpen()).toBe(false);
   });
+
+  it('should display regulatory control badge for controlled and antimicrobial medicines', () => {
+    component.items.set([
+      {
+        id: 'med-amox',
+        name: 'AMOXICILINA',
+        presentation: '500 mg Cápsula',
+        regulatoryCategory: 'Genérico',
+        controlType: 'ANTIMICROBIAL',
+        anvisaList: 'RDC471'
+      },
+      {
+        id: 'med-c2',
+        name: 'ISOTRETINOÍNA',
+        presentation: '20 mg Cápsula',
+        regulatoryCategory: 'Referência',
+        controlType: 'LIST_C2',
+        anvisaList: 'C2'
+      }
+    ]);
+    component.isOpen.set(true);
+    fixture.detectChanges();
+
+    const badges = Array.from(fixture.nativeElement.querySelectorAll('.med-control-badge')) as HTMLElement[];
+    expect(badges.length).toBe(2);
+    expect(badges[0].textContent?.trim()).toBe('Antimicrobiano · 2 vias');
+    expect(badges[1].textContent?.trim()).toBe('Lista C2 · Termo');
+  });
 });

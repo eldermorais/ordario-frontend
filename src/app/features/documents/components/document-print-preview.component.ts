@@ -7,12 +7,23 @@ import { ToastService } from '../../../core/services/toast.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { PatientResponseDto } from '../../../models/patient.models';
+import { PATIENT_SEX_LABELS, PatientResponseDto, PatientSex } from '../../../models/patient.models';
 import {
   DOCUMENT_STATUS_LABELS,
-  DOCUMENT_TYPE_LABELS,
-  DocumentResponseDto
+  DocumentItemDto,
+  DocumentResponseDto,
+  PRESCRIPTION_TYPE_META,
+  PrescriptionType
 } from '../../../models/document.models';
+
+interface OfficialRouteGroup {
+  route: string;
+  items: Array<{
+    order: number;
+    item: DocumentItemDto;
+    posology: string;
+  }>;
+}
 
 @Component({
   selector: 'app-document-print-preview',
@@ -26,7 +37,13 @@ import {
           <div>
             <span class="eyebrow">ÁREA CLÍNICA</span>
             <h3 style="margin: 2px 0 0; font-size: 16px;">{{ doc.title }}</h3>
-            <small style="color: var(--muted);">Status: {{ getStatusLabel(doc.status) }} · ID: {{ doc.id }}</small>
+            <small style="color: var(--muted);">
+              Status: {{ getStatusLabel(doc.status) }}
+              @if (doc.type === 'PRESCRIPTION') {
+                · {{ rxMeta().label }} · {{ prescriptionCopies().length }} {{ prescriptionCopies().length === 2 ? 'vias' : 'via' }}
+              }
+              · ID: {{ doc.id }}
+            </small>
           </div>
 
           <div style="display: flex; gap: 10px; align-items: center;">
@@ -40,193 +57,343 @@ import {
           </div>
         </div>
 
-        <!-- Layout A4 Fiel ao Protótipo -->
-        <div id="document-print-root" style="padding: 24px; background: #eaeded; display: flex; justify-content: center;">
-          <article class="document-paper" style="background: white; width: 100%; max-width: 794px; min-height: 1123px; padding: 48px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; position: relative;">
-            <div class="document-print-layout">
-              <!-- Aviso de Demonstração -->
-              <div class="document-warning" style="background: #fff8e6; border: 1px dashed #d4a017; color: #7a5800; padding: 10px 14px; border-radius: 6px; font-size: 11px; text-align: center; font-weight: 700; margin-bottom: 24px;">
-                DOCUMENTO DE DEMONSTRAÇÃO — SEM VALIDADE CLÍNICA OU JURÍDICA
-              </div>
-
-              <!-- Cabeçalho da Clínica / Unidade -->
-              <div class="document-paper-header" style="border-bottom: 2px solid var(--ink); padding-bottom: 16px; margin-bottom: 24px;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                  <div>
-                    <p style="margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px;">
-                      {{ doc.clinicName || 'AppClin Clínica Médica' }} · {{ doc.unitName || 'Unidade Central' }}
-                    </p>
-                    <h1 style="margin: 8px 0 0; font-size: 24px; color: var(--ink);">{{ doc.title }}</h1>
-                  </div>
-                  <span class="badge" [class.status-1]="doc.status === 'COMPLETED'" [class.status-4]="doc.status === 'CANCELLED'" style="font-size: 12px; font-weight: 700;">
-                    {{ getStatusLabel(doc.status).toUpperCase() }}
-                  </span>
-                </div>
-              </div>
-
-              <!-- Identificação do Paciente e Profissional -->
-              <dl class="document-identity" style="margin: 0 0 28px; background: #fafbfa; padding: 16px; border-radius: 6px; border: 1px solid var(--line); font-size: 13px;">
-                <div>
-                  <dt style="color: var(--muted); font-size: 11px; text-transform: uppercase; font-weight: 600;">Paciente</dt>
-                  <dd style="margin: 2px 0 0; font-size: 14px; font-weight: 700; color: var(--ink);">{{ doc.patientName }}</dd>
-                </div>
-                <div>
-                  <dt style="color: var(--muted); font-size: 11px; text-transform: uppercase; font-weight: 600;">Nascimento</dt>
-                  <dd style="margin: 2px 0 0; font-size: 14px; color: var(--ink);">{{ (doc.patientDob | date:'dd/MM/yyyy') || 'Não informado' }}</dd>
-                </div>
-                <div>
-                  <dt style="color: var(--muted); font-size: 11px; text-transform: uppercase; font-weight: 600;">Médico Autor</dt>
-                  <dd style="margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var(--ink);">
-                    {{ doc.authorName }}
-                    <span style="font-weight: 400; color: var(--muted); font-size: 12px;">({{ doc.doctorRegistration || 'CRM' }})</span>
-                  </dd>
-                </div>
-                <div>
-                  <dt style="color: var(--muted); font-size: 11px; text-transform: uppercase; font-weight: 600;">Data do Documento</dt>
-                  <dd style="margin: 2px 0 0; font-size: 14px; color: var(--ink);">{{ doc.documentDate | date:'dd/MM/yyyy' }}</dd>
-                </div>
-              </dl>
-
-              <!-- Conteúdo Clínico Estruturado -->
-              <div class="document-paper-content" style="min-height: 400px; font-size: 14px; line-height: 1.7; color: #111;">
-                @if (doc.type === 'CERTIFICATE') {
-                  <div style="margin: 20px 0;">
-                    @if (doc.startDate && doc.days) {
-                      <p style="font-size: 15px; font-weight: 600; color: var(--primary-dark); margin-bottom: 12px;">
-                        Início do afastamento: {{ doc.startDate | date:'dd/MM/yyyy' }} · Período: {{ doc.days }} dia(s).
-                      </p>
-                    }
-
-                    <p style="white-space: pre-wrap; margin: 16px 0; font-size: 15px; line-height: 1.8;">
-                      {{ doc.text || 'Texto não preenchido.' }}
-                    </p>
-
-                    @if (doc.cidCode && doc.showCidOnPrint) {
-                      <div style="margin: 18px 0; padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;">
-                        <p style="margin: 0; font-size: 14px; color: #1e293b;">
-                          <strong>Diagnóstico (CID-10):</strong> {{ doc.cidCode }} - {{ doc.cidDescription || 'Diagnóstico codificado' }}
-                        </p>
-                        <p style="margin: 4px 0 0; font-size: 11px; color: #64748b; font-style: italic;">
-                          (Divulgação do código CID expressamente autorizada pelo paciente conforme Resolução CFM nº 1.658/2002)
-                        </p>
+        <!-- Folhas A4 (1 via simples/atestados/exames ou 2 vias oficiais + termo C2) -->
+        <div id="document-print-root" class="rx-print-stage">
+          @if (doc.type === 'PRESCRIPTION') {
+            @for (copyNum of prescriptionCopies(); track copyNum) {
+              <article
+                class="document-paper rx-official-paper"
+                [attr.data-rx-tone]="rxMeta().tone"
+                [attr.data-copy-number]="copyNum"
+              >
+                <div class="document-print-layout">
+                  @if (isNotificationType()) {
+                    <div
+                      class="rx-notif-banner"
+                      [class.tone-a]="effectiveRxType() === 'NOTIFICATION_A'"
+                      [class.tone-b]="effectiveRxType() === 'NOTIFICATION_B1' || effectiveRxType() === 'NOTIFICATION_B2'"
+                      [class.tone-c2]="effectiveRxType() === 'SPECIAL_RETINOID_C2'"
+                    >
+                      <div>
+                        <strong>{{ rxMeta().officialHeader }}</strong>
+                        @if (doc.notificationNumber) {
+                          <span> · Notificação nº {{ doc.notificationNumber }}@if (doc.notificationSeries) { ({{ doc.notificationSeries }}) }</span>
+                        }
                       </div>
+                      <small>
+                        Espelho clínico oficial pré-SNCR — conferir numeração do talonário físico correspondente (Portaria 344/98).
+                      </small>
+                    </div>
+                  }
+
+                  <!-- Cabeçalho Oficial -->
+                  <div class="document-paper-header rx-official-header">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap;">
+                      <div style="text-align: left;">
+                        <p class="rx-official-clinic">
+                          {{ doc.clinicName || 'AppClin Clínica Médica' }} · {{ doc.unitName || 'Unidade Central' }}
+                        </p>
+                        <h1 class="rx-official-title">
+                          {{ effectiveRxType() === 'SIMPLE' ? doc.title : rxMeta().officialHeader }}
+                        </h1>
+                        @if (doc.validUntil) {
+                          <p class="rx-official-validity">
+                            Validade: até <strong>{{ doc.validUntil | date:'dd/MM/yyyy' }}</strong>
+                            @if (effectiveRxType() === 'ANTIMICROBIAL') {
+                              <span>(10 dias — RDC Anvisa nº 471/2021)</span>
+                            } @else {
+                              <span>(30 dias — Portaria SVS/MS nº 344/1998)</span>
+                            }
+                          </p>
+                        }
+                      </div>
+
+                      <div class="rx-official-badges">
+                        @if (prescriptionCopies().length === 2) {
+                          <span class="rx-copy-badge">
+                            {{ copyNum === 1 ? '1ª VIA — RETENÇÃO DA FARMÁCIA' : '2ª VIA — ORIENTAÇÃO AO PACIENTE' }}
+                          </span>
+                        }
+                        <span class="badge" [class.status-1]="doc.status === 'COMPLETED'" [class.status-4]="doc.status === 'CANCELLED'">
+                          {{ getStatusLabel(doc.status).toUpperCase() }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Identificação do Emitente e Paciente -->
+                  <div class="rx-official-identity-grid">
+                    <div class="rx-identity-box">
+                      <h4>Identificação do Emitente</h4>
+                      <p><strong>{{ doc.authorName }}</strong> · {{ doc.doctorRegistration || 'CRM' }}</p>
+                      <p>{{ doc.clinicName || 'AppClin Clínica Médica' }} · {{ doc.unitName || 'Unidade Central' }}</p>
+                      @if (doc.issuerAddress) {
+                        <p>Endereço: {{ doc.issuerAddress }}</p>
+                      }
+                      @if (doc.issuerPhone) {
+                        <p>Telefone: {{ doc.issuerPhone }}</p>
+                      }
+                    </div>
+
+                    <div class="rx-identity-box">
+                      <h4>Identificação do Paciente</h4>
+                      <p><strong>{{ doc.patientName }}</strong></p>
+                      <p>
+                        Nasc.: {{ (doc.patientDob | date:'dd/MM/yyyy') || 'Não informado' }}
+                        @if (doc.patientAgeLabel) {
+                          · Idade: {{ doc.patientAgeLabel }}
+                        }
+                        @if (effectiveRxType() === 'ANTIMICROBIAL' || effectiveRxType() === 'SPECIAL_RETINOID_C2') {
+                          · Sexo: {{ formatPatientSex(doc.patientSex) }}
+                        }
+                      </p>
+                      @if (doc.patientFullAddress) {
+                        <p>Endereço: {{ doc.patientFullAddress }}</p>
+                      } @else if (rxMeta().requiresPatientAddress) {
+                        <p style="color: #9a3030;">Endereço: Não informado</p>
+                      }
+                      <p>Emissão: {{ doc.documentDate | date:'dd/MM/yyyy' }}</p>
+                    </div>
+                  </div>
+
+                  <!-- Itens Prescritos Agrupados por Via -->
+                  <div class="document-paper-content rx-official-content">
+                    @if (rxRouteGroups().length > 0) {
+                      @for (group of rxRouteGroups(); track group.route) {
+                        <div class="rx-a4-route-group" style="margin-bottom: 18px;">
+                          <div class="rx-a4-route-title">{{ group.route }}</div>
+                          @for (entry of group.items; track entry.order) {
+                            <div class="rx-a4-med-row" style="margin-bottom: 14px;">
+                              <div class="rx-a4-med-top">
+                                <span>
+                                  {{ entry.order }}. {{ entry.item.name }}@if (entry.item.presentation) { — {{ entry.item.presentation }} }
+                                </span>
+                                <span class="rx-a4-leader"></span>
+                                @if (entry.item.quantity) {
+                                  <span>{{ entry.item.quantity }}</span>
+                                }
+                              </div>
+                              <div class="rx-a4-posology">{{ entry.posology }}</div>
+                            </div>
+                          }
+                        </div>
+                      }
+                    } @else {
+                      <p class="time-muted">Nenhum medicamento registrado.</p>
                     }
 
                     @if (doc.justification) {
-                      <p style="margin-top: 20px; font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding-left: 12px;">
-                        <strong>Observação complementar:</strong> {{ doc.justification }}
+                      <div style="margin-top: 20px; padding: 12px; background: #fafbfa; border-radius: 6px; border: 1px solid var(--line);">
+                        <strong style="font-size: 13px;">Orientações gerais:</strong>
+                        <p style="margin: 4px 0 0; font-size: 13px; white-space: pre-wrap;">{{ doc.justification }}</p>
+                      </div>
+                    }
+                  </div>
+
+                  <!-- Assinatura do Médico -->
+                  <div class="rx-official-signature">
+                    <div class="rx-a4-sign-line"></div>
+                    <p style="margin: 0;"><strong>{{ doc.authorName }}</strong> · {{ doc.doctorRegistration || 'CRM' }}</p>
+                    <small>Emitido em {{ doc.documentDate | date:'dd/MM/yyyy' }}</small>
+                  </div>
+
+                  <!-- Quadros Legais de Comprador e Fornecedor (Portaria 344/98 Lista C1 e Notificações) -->
+                  @if (effectiveRxType() === 'SPECIAL_CONTROL_C1' || isNotificationType()) {
+                    <div class="rx-c1-boxes">
+                      <div class="rx-c1-box">
+                        <h5>Identificação do Comprador</h5>
+                        <p>Nome: ________________________________________</p>
+                        <p>Identidade: ___________________ Órgão Em.: ______</p>
+                        <p>Endereço: ____________________________________</p>
+                        <p>Cidade/UF: ___________________ Tel: ____________</p>
+                      </div>
+                      <div class="rx-c1-box">
+                        <h5>Identificação do Fornecedor</h5>
+                        <div class="rx-c1-stamp-area">Carimbo e Assinatura do Farmacêutico</div>
+                        <p>Data da dispensação: ____ / ____ / ________</p>
+                      </div>
+                    </div>
+                  }
+
+                  <!-- Rodapé Técnico -->
+                  <div class="document-paper-footer">
+                    <p style="margin: 0;">
+                      <strong>{{ isSigned() ? 'Assinatura digital simulada concluída' : 'Conferência documental / assinatura física ou eletrônica' }}</strong>
+                      @if (signedAt()) {
+                        · {{ signedAt() | date:'dd/MM/yyyy HH:mm' }}
+                      }
+                    </p>
+                    <p style="margin: 0;">
+                      Identificador: {{ doc.id }}
+                      @if (doc.splitGroupId) {
+                        · Grupo de desmembramento: {{ doc.splitGroupId }}
+                      }
+                    </p>
+                    @if (doc.status === 'CANCELLED') {
+                      <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
+                        Cancelado: {{ doc.cancelReason || 'Cancelamento registrado' }}
+                      </p>
+                    }
+                    @if (doc.replacedById) {
+                      <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
+                        Substituído pelo documento ID: {{ doc.replacedById }}
                       </p>
                     }
                   </div>
-                } @else if (doc.type === 'PRESCRIPTION') {
-                  @if (doc.items && doc.items.length > 0) {
-                    <ol style="padding-left: 20px; margin: 20px 0;">
-                      @for (item of doc.items; track (item.itemOrder || $index)) {
-                        <li style="margin-bottom: 20px;">
-                          <h3 style="margin: 0; font-size: 16px; color: var(--ink);">{{ item.name }}</h3>
-                          <dl class="document-dose" style="margin: 8px 0; font-size: 13px; background: #f8faf8; padding: 10px; border-radius: 6px;">
-                            @if (item.presentation) {
-                              <div>
-                                <dt style="color: var(--muted); font-size: 11px;">Apresentação</dt>
-                                <dd style="margin: 0; font-weight: 600;">{{ item.presentation }}</dd>
-                              </div>
-                            }
-                            @if (item.dose) {
-                              <div>
-                                <dt style="color: var(--muted); font-size: 11px;">Dose</dt>
-                                <dd style="margin: 0; font-weight: 600;">{{ item.dose }}</dd>
-                              </div>
-                            }
-                            @if (item.route) {
-                              <div>
-                                <dt style="color: var(--muted); font-size: 11px;">Via</dt>
-                                <dd style="margin: 0; font-weight: 600;">{{ item.route }}</dd>
-                              </div>
-                            }
-                            @if (item.frequency) {
-                              <div>
-                                <dt style="color: var(--muted); font-size: 11px;">Frequência</dt>
-                                <dd style="margin: 0; font-weight: 600;">{{ item.frequency }}</dd>
-                              </div>
-                            }
-                            @if (item.duration) {
-                              <div>
-                                <dt style="color: var(--muted); font-size: 11px;">Duração</dt>
-                                <dd style="margin: 0; font-weight: 600;">{{ item.duration }}</dd>
-                              </div>
-                            }
-                            @if (item.quantity) {
-                              <div>
-                                <dt style="color: var(--muted); font-size: 11px;">Quantidade</dt>
-                                <dd style="margin: 0; font-weight: 600;">{{ item.quantity }}</dd>
-                              </div>
-                            }
-                          </dl>
-                          @if (item.notes) {
-                            <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
-                              <strong>Orientações:</strong> {{ item.notes }}
-                            </p>
-                          }
-                        </li>
-                      }
-                    </ol>
-                  } @else {
-                    <p class="time-muted">Nenhum medicamento registrado.</p>
-                  }
-                  @if (doc.justification) {
-                    <div style="margin-top: 24px; padding: 12px; background: #fafbfa; border-radius: 6px; border: 1px solid var(--line);">
-                      <strong style="font-size: 13px;">Orientações gerais:</strong>
-                      <p style="margin: 4px 0 0; font-size: 13px; white-space: pre-wrap;">{{ doc.justification }}</p>
-                    </div>
-                  }
-                } @else {
-                  <!-- EXAMS -->
-                  @if (doc.items && doc.items.length > 0) {
-                    <ol style="padding-left: 20px; margin: 20px 0;">
-                      @for (item of doc.items; track (item.itemOrder || $index)) {
-                        <li style="margin-bottom: 14px;">
-                          <h3 style="margin: 0; font-size: 15px; color: var(--ink);">{{ item.name }}</h3>
-                          @if (item.notes) {
-                            <p style="margin: 2px 0 0; font-size: 13px; color: var(--muted);">
-                              Orientações: {{ item.notes }}
-                            </p>
-                          }
-                        </li>
-                      }
-                    </ol>
-                  }
-                  @if (doc.justification) {
-                    <div style="margin-top: 24px; padding: 12px; background: #fafbfa; border-radius: 6px; border: 1px solid var(--line);">
-                      <strong style="font-size: 13px;">Justificativa clínica:</strong>
-                      <p style="margin: 4px 0 0; font-size: 13px;">{{ doc.justification }}</p>
-                    </div>
-                  }
-                }
-              </div>
+                </div>
+              </article>
+            }
 
-              <!-- Rodapé da Folha Impressa -->
-              <div class="document-paper-footer" style="border-top: 1px solid var(--line); padding-top: 18px; margin-top: 40px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px;">
-                <p style="margin: 0;">
-                  <strong>{{ isSigned() ? 'Assinatura digital simulada concluída' : 'Sem assinatura digital' }}</strong>
-                  @if (signedAt()) {
-                    · {{ signedAt() | date:'dd/MM/yyyy HH:mm' }}
+            <!-- Página Adicional Obrigatória: Termo de Consentimento Lista C2 -->
+            @if (effectiveRxType() === 'SPECIAL_RETINOID_C2') {
+              <article class="document-paper rx-consent-paper">
+                <div class="document-print-layout">
+                  <div class="document-paper-header rx-official-header">
+                    <p class="rx-official-clinic">{{ doc.clinicName || 'AppClin Clínica Médica' }} · Lista C2 (Portaria 344/98)</p>
+                    <h1 class="rx-official-title">TERMO DE CONHECIMENTO DE RISCO E CONSENTIMENTO PÓS-INFORMAÇÃO</h1>
+                  </div>
+                  <div class="document-paper-content" style="min-height: 260px; font-size: 13.5px; line-height: 1.7;">
+                    <p>
+                      Eu, <strong>{{ doc.patientName }}</strong>, declaro que recebi do(a) médico(a)
+                      <strong>{{ doc.authorName }}</strong> ({{ doc.doctorRegistration || 'CRM' }}) todas as orientações sobre
+                      riscos, efeitos adversos, teratogenicidade e cuidados obrigatórios referentes ao uso de retinoide sistêmico
+                      (<strong>{{ doc.items[0]?.name || 'Retinoide Lista C2' }}</strong>), comprometendo-me a seguir rigorosamente a prescrição
+                      e a não compartilhar este medicamento com terceiros.
+                    </p>
+                    @if (doc.notificationNumber) {
+                      <p><strong>Vinculado à Notificação Especial C2 nº:</strong> {{ doc.notificationNumber }}</p>
+                    }
+                    <div class="rx-c1-boxes" style="margin-top: 48px;">
+                      <div class="rx-c1-box" style="text-align: center; padding-top: 32px;">
+                        <p>________________________________________</p>
+                        <p><strong>{{ doc.patientName }}</strong> (Paciente / Responsável)</p>
+                      </div>
+                      <div class="rx-c1-box" style="text-align: center; padding-top: 32px;">
+                        <p>________________________________________</p>
+                        <p><strong>{{ doc.authorName }}</strong> ({{ doc.doctorRegistration || 'CRM' }})</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            }
+          } @else {
+            <!-- Atestados e Pedidos de Exames -->
+            <article class="document-paper" style="background: white; width: 100%; max-width: 794px; min-height: 1123px; padding: 48px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; position: relative;">
+              <div class="document-print-layout">
+                <div class="document-paper-header" style="border-bottom: 2px solid var(--ink); padding-bottom: 16px; margin-bottom: 24px;">
+                  <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                    <div>
+                      <p style="margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px;">
+                        {{ doc.clinicName || 'AppClin Clínica Médica' }} · {{ doc.unitName || 'Unidade Central' }}
+                      </p>
+                      <h1 style="margin: 8px 0 0; font-size: 24px; color: var(--ink);">{{ doc.title }}</h1>
+                    </div>
+                    <span class="badge" [class.status-1]="doc.status === 'COMPLETED'" [class.status-4]="doc.status === 'CANCELLED'" style="font-size: 12px; font-weight: 700;">
+                      {{ getStatusLabel(doc.status).toUpperCase() }}
+                    </span>
+                  </div>
+                </div>
+
+                <dl class="document-identity" style="margin: 0 0 28px; background: #fafbfa; padding: 16px; border-radius: 6px; border: 1px solid var(--line); font-size: 13px;">
+                  <div>
+                    <dt style="color: var(--muted); font-size: 11px; text-transform: uppercase; font-weight: 600;">Paciente</dt>
+                    <dd style="margin: 2px 0 0; font-size: 14px; font-weight: 700; color: var(--ink);">{{ doc.patientName }}</dd>
+                  </div>
+                  <div>
+                    <dt style="color: var(--muted); font-size: 11px; text-transform: uppercase; font-weight: 600;">Nascimento</dt>
+                    <dd style="margin: 2px 0 0; font-size: 14px; color: var(--ink);">{{ (doc.patientDob | date:'dd/MM/yyyy') || 'Não informado' }}</dd>
+                  </div>
+                  <div>
+                    <dt style="color: var(--muted); font-size: 11px; text-transform: uppercase; font-weight: 600;">Médico Autor</dt>
+                    <dd style="margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var(--ink);">
+                      {{ doc.authorName }}
+                      <span style="font-weight: 400; color: var(--muted); font-size: 12px;">({{ doc.doctorRegistration || 'CRM' }})</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt style="color: var(--muted); font-size: 11px; text-transform: uppercase; font-weight: 600;">Data do Documento</dt>
+                    <dd style="margin: 2px 0 0; font-size: 14px; color: var(--ink);">{{ doc.documentDate | date:'dd/MM/yyyy' }}</dd>
+                  </div>
+                </dl>
+
+                <div class="document-paper-content" style="min-height: 400px; font-size: 14px; line-height: 1.7; color: #111;">
+                  @if (doc.type === 'CERTIFICATE') {
+                    <div style="margin: 20px 0;">
+                      @if (doc.startDate && doc.days) {
+                        <p style="font-size: 15px; font-weight: 600; color: var(--primary-dark); margin-bottom: 12px;">
+                          Início do afastamento: {{ doc.startDate | date:'dd/MM/yyyy' }} · Período: {{ doc.days }} dia(s).
+                        </p>
+                      }
+
+                      <p style="white-space: pre-wrap; margin: 16px 0; font-size: 15px; line-height: 1.8;">
+                        {{ doc.text || 'Texto não preenchido.' }}
+                      </p>
+
+                      @if (doc.cidCode && doc.showCidOnPrint) {
+                        <div style="margin: 18px 0; padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px;">
+                          <p style="margin: 0; font-size: 14px; color: #1e293b;">
+                            <strong>Diagnóstico (CID-10):</strong> {{ doc.cidCode }} - {{ doc.cidDescription || 'Diagnóstico codificado' }}
+                          </p>
+                          <p style="margin: 4px 0 0; font-size: 11px; color: #64748b; font-style: italic;">
+                            (Divulgação do código CID expressamente autorizada pelo paciente conforme Resolução CFM nº 1.658/2002)
+                          </p>
+                        </div>
+                      }
+
+                      @if (doc.justification) {
+                        <p style="margin-top: 20px; font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding-left: 12px;">
+                          <strong>Observação complementar:</strong> {{ doc.justification }}
+                        </p>
+                      }
+                    </div>
+                  } @else {
+                    @if (doc.items && doc.items.length > 0) {
+                      <ol style="padding-left: 20px; margin: 20px 0;">
+                        @for (item of doc.items; track (item.itemOrder || $index)) {
+                          <li style="margin-bottom: 14px;">
+                            <h3 style="margin: 0; font-size: 15px; color: var(--ink);">{{ item.name }}</h3>
+                            @if (item.notes) {
+                              <p style="margin: 2px 0 0; font-size: 13px; color: var(--muted);">
+                                Orientações: {{ item.notes }}
+                              </p>
+                            }
+                          </li>
+                        }
+                      </ol>
+                    }
+                    @if (doc.justification) {
+                      <div style="margin-top: 24px; padding: 12px; background: #fafbfa; border-radius: 6px; border: 1px solid var(--line);">
+                        <strong style="font-size: 13px;">Justificativa clínica:</strong>
+                        <p style="margin: 4px 0 0; font-size: 13px;">{{ doc.justification }}</p>
+                      </div>
+                    }
                   }
-                </p>
-                <p style="margin: 0;">Autor: {{ doc.authorName }} ({{ doc.doctorRegistration || 'CRM' }})@if (doc.encounterId) { · Atendimento ID: {{ doc.encounterId }} }</p>
-                <p style="margin: 0;">Identificador interno do documento: {{ doc.id }}</p>
-                @if (doc.status === 'CANCELLED') {
-                  <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
-                    Cancelado: {{ doc.cancelReason || 'Cancelamento registrado' }}
+                </div>
+
+                <div class="document-paper-footer" style="border-top: 1px solid var(--line); padding-top: 18px; margin-top: 40px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px;">
+                  <p style="margin: 0;">
+                    <strong>{{ isSigned() ? 'Assinatura digital simulada concluída' : 'Sem assinatura digital' }}</strong>
+                    @if (signedAt()) {
+                      · {{ signedAt() | date:'dd/MM/yyyy HH:mm' }}
+                    }
                   </p>
-                }
-                @if (doc.replacedById) {
-                  <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
-                    Substituído pelo documento ID: {{ doc.replacedById }}
-                  </p>
-                }
+                  <p style="margin: 0;">Autor: {{ doc.authorName }} ({{ doc.doctorRegistration || 'CRM' }})@if (doc.encounterId) { · Atendimento ID: {{ doc.encounterId }} }</p>
+                  <p style="margin: 0;">Identificador interno do documento: {{ doc.id }}</p>
+                  @if (doc.status === 'CANCELLED') {
+                    <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
+                      Cancelado: {{ doc.cancelReason || 'Cancelamento registrado' }}
+                    </p>
+                  }
+                  @if (doc.replacedById) {
+                    <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
+                      Substituído pelo documento ID: {{ doc.replacedById }}
+                    </p>
+                  }
+                </div>
               </div>
-            </div>
-          </article>
+            </article>
+          }
         </div>
 
         <!-- Seção de Ações do Autor (Oculta na Impressão) -->
@@ -269,7 +436,6 @@ import {
               </button>
             </div>
 
-            <!-- Painel de Envio Simulado por WhatsApp -->
             @if (openSendPanel()) {
               <div style="margin-top: 20px; padding: 16px; background: #f8faf8; border: 1px solid var(--line); border-radius: 8px;">
                 <h4 style="margin: 0 0 10px; font-size: 14px;">Conferir Destinatário para Envio Simulado</h4>
@@ -312,7 +478,6 @@ import {
               </div>
             }
 
-            <!-- Formulário de Cancelamento do Documento -->
             <details style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line);">
               <summary style="font-size: 14px; font-weight: 600; cursor: pointer; color: #ad3d3d;">
                 Cancelar documento
@@ -352,7 +517,6 @@ export class DocumentPrintPreviewComponent {
   readonly updated = output<DocumentResponseDto>();
   readonly correct = output<DocumentResponseDto>();
 
-  // Ações de Simulação
   readonly isSigned = signal<boolean>(false);
   readonly signedAt = signal<string | null>(null);
   readonly isSigning = signal<boolean>(false);
@@ -364,6 +528,46 @@ export class DocumentPrintPreviewComponent {
 
   readonly isCancelling = signal<boolean>(false);
   cancelReason: string = '';
+
+  readonly effectiveRxType = computed<PrescriptionType>(() => {
+    const doc = this.document();
+    return doc?.prescriptionType || 'SIMPLE';
+  });
+
+  readonly rxMeta = computed(() => {
+    return PRESCRIPTION_TYPE_META[this.effectiveRxType()] || PRESCRIPTION_TYPE_META.SIMPLE;
+  });
+
+  readonly isNotificationType = computed(() => {
+    const t = this.effectiveRxType();
+    return t === 'NOTIFICATION_B1' || t === 'NOTIFICATION_B2' || t === 'NOTIFICATION_A' || t === 'SPECIAL_RETINOID_C2';
+  });
+
+  readonly prescriptionCopies = computed<number[]>(() => {
+    const doc = this.document();
+    if (!doc || doc.type !== 'PRESCRIPTION') return [1];
+    const count = doc.copiesCount ?? this.rxMeta().copiesCount;
+    return count === 2 ? [1, 2] : [1];
+  });
+
+  readonly rxRouteGroups = computed<OfficialRouteGroup[]>(() => {
+    const doc = this.document();
+    if (!doc || doc.type !== 'PRESCRIPTION' || !doc.items?.length) return [];
+    const groups = new Map<string, OfficialRouteGroup['items']>();
+    let order = 1;
+    for (const item of doc.items) {
+      const routeHeading = this.formatRouteHeading(item.route);
+      if (!groups.has(routeHeading)) {
+        groups.set(routeHeading, []);
+      }
+      groups.get(routeHeading)!.push({
+        order: order++,
+        item,
+        posology: this.formatPosology(item)
+      });
+    }
+    return Array.from(groups.entries()).map(([route, items]) => ({ route, items }));
+  });
 
   readonly recipientPhoneDisplay = computed(() => {
     const phone = this.recipientPatient()?.phone?.trim();
@@ -410,6 +614,10 @@ export class DocumentPrintPreviewComponent {
 
   getStatusLabel(status: any): string {
     return DOCUMENT_STATUS_LABELS[status as keyof typeof DOCUMENT_STATUS_LABELS] || status;
+  }
+
+  formatPatientSex(sex?: PatientSex | null): string {
+    return sex ? PATIENT_SEX_LABELS[sex] || 'Não informado' : 'Não informado';
   }
 
   canPerformAuthorActions(): boolean {
@@ -475,5 +683,33 @@ export class DocumentPrintPreviewComponent {
         }
       }
     });
+  }
+
+  private formatRouteHeading(route?: string): string {
+    const raw = (route || 'Oral').trim();
+    const norm = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (norm.startsWith('uso ') || norm.startsWith('via ')) {
+      return raw.toUpperCase();
+    }
+    return `USO ${raw.toUpperCase()}`;
+  }
+
+  private formatPosology(item: DocumentItemDto): string {
+    const routeRaw = (item.route || 'Oral').trim();
+    const norm = routeRaw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    let verb = 'Tomar';
+    if (norm.includes('nasal') || norm.includes('topic') || norm.includes('dermat')) verb = 'Aplicar';
+    else if (norm.includes('oftalm') || norm.includes('ocular')) verb = 'Instilar';
+    else if (norm.includes('inalat')) verb = 'Inalar';
+
+    const parts = [
+      item.dose?.trim() ? `${verb} ${item.dose.trim()}` : '',
+      routeRaw ? `(Via ${routeRaw})` : '',
+      item.frequency?.trim() || '',
+      item.duration?.trim() || ''
+    ].filter(Boolean);
+    const base = parts.join(', ');
+    const notes = item.notes?.trim() ? ` ${item.notes.trim()}` : '';
+    return base ? `${base}.${notes}` : notes.trim() || 'Conforme orientação médica.';
   }
 }

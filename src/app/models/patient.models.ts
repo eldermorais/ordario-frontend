@@ -2,6 +2,14 @@ import { AddressDto } from './clinic.models';
 
 export type ContactPreference = 'PHONE' | 'WHATSAPP' | 'EMAIL' | 'NONE';
 export type PhoneOwner = 'PATIENT' | 'GUARDIAN';
+export type PatientSex = 'MALE' | 'FEMALE' | 'OTHER' | 'NOT_INFORMED';
+
+export const PATIENT_SEX_LABELS: Record<PatientSex, string> = {
+  FEMALE: 'Feminino',
+  MALE: 'Masculino',
+  OTHER: 'Outro',
+  NOT_INFORMED: 'Não informado'
+};
 
 export interface GuardianDto {
   name: string;
@@ -21,6 +29,7 @@ export interface PatientRequestDto {
   socialName?: string;
   cpf?: string;
   dob: string;
+  sex?: PatientSex | null;
   gender?: string;
   phone?: string;
   alternatePhone?: string;
@@ -57,6 +66,7 @@ export interface PatientSummaryDto {
   socialName?: string;
   cpf?: string;
   dob: string;
+  sex?: PatientSex | null;
   phone?: string;
   phoneOwner?: PhoneOwner;
   active: boolean;

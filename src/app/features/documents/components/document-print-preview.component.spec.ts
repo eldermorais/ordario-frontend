@@ -126,4 +126,65 @@ describe('DocumentPrintPreviewComponent', () => {
     vi.spyOn(authService, 'isDoctor').mockReturnValue(false);
     expect(component.canPerformAuthorActions()).toBe(false);
   });
+
+  it('CA-04: should render 2 official copies with Comprador/Fornecedor boxes for SPECIAL_CONTROL_C1', () => {
+    const fixture = TestBed.createComponent(DocumentPrintPreviewComponent);
+    fixture.componentRef.setInput('document', {
+      ...mockCompletedDoc,
+      prescriptionType: 'SPECIAL_CONTROL_C1',
+      copiesCount: 2,
+      validUntil: '2026-04-19',
+      patientFullAddress: 'Rua das Flores, 120 - São Paulo/SP',
+      issuerAddress: 'Av. Paulista, 1000 - São Paulo/SP',
+      issuerPhone: '(11) 3000-1000',
+      items: [{ itemOrder: 1, name: 'Sertralina 50mg', dose: '1 cp', route: 'Oral', frequency: '1x/dia' }]
+    });
+    fixture.detectChanges();
+
+    const papers = fixture.nativeElement.querySelectorAll('.rx-official-paper');
+    expect(papers.length).toBe(2);
+    expect(fixture.nativeElement.textContent).toContain('1ª VIA — RETENÇÃO DA FARMÁCIA');
+    expect(fixture.nativeElement.textContent).toContain('2ª VIA — ORIENTAÇÃO AO PACIENTE');
+    expect(fixture.nativeElement.textContent).toContain('Identificação do Comprador');
+    expect(fixture.nativeElement.textContent).toContain('Identificação do Fornecedor');
+  });
+
+  it('should render age, sex and 10-day validity for ANTIMICROBIAL in 2 copies', () => {
+    const fixture = TestBed.createComponent(DocumentPrintPreviewComponent);
+    fixture.componentRef.setInput('document', {
+      ...mockCompletedDoc,
+      prescriptionType: 'ANTIMICROBIAL',
+      copiesCount: 2,
+      validUntil: '2026-03-30',
+      patientSex: 'FEMALE',
+      patientAgeLabel: '40 anos'
+    });
+    fixture.detectChanges();
+
+    const papers = fixture.nativeElement.querySelectorAll('.rx-official-paper');
+    expect(papers.length).toBe(2);
+    expect(fixture.nativeElement.textContent).toContain('Sexo: Feminino');
+    expect(fixture.nativeElement.textContent).toContain('Idade: 40 anos');
+    expect(fixture.nativeElement.textContent).toContain('RDC Anvisa nº 471/2021');
+  });
+
+  it('CA-07: should render extra consent term page for SPECIAL_RETINOID_C2', () => {
+    const fixture = TestBed.createComponent(DocumentPrintPreviewComponent);
+    fixture.componentRef.setInput('document', {
+      ...mockCompletedDoc,
+      prescriptionType: 'SPECIAL_RETINOID_C2',
+      copiesCount: 2,
+      validUntil: '2026-04-19',
+      notificationNumber: 'C2-00912',
+      consentTermAcknowledged: true,
+      patientSex: 'FEMALE',
+      patientFullAddress: 'Rua das Flores, 120 - São Paulo/SP',
+      items: [{ itemOrder: 1, name: 'ISOTRETINOÍNA', presentation: '20 mg Cápsula' }]
+    });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.rx-consent-paper')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('TERMO DE CONHECIMENTO DE RISCO E CONSENTIMENTO PÓS-INFORMAÇÃO');
+    expect(fixture.nativeElement.textContent).toContain('C2-00912');
+  });
 });

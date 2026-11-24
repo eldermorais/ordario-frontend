@@ -16,7 +16,7 @@ import { CommonModule } from '@angular/common';
 import { Subject, Subscription, of } from 'rxjs';
 import { catchError, debounceTime, switchMap } from 'rxjs/operators';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { MedicineCatalogDto } from '../../../models/document.models';
+import { MedicineCatalogDto, MedicineControlType, getMedicineControlBadgeLabel } from '../../../models/document.models';
 import { MedicineCatalogService } from '../services/medicine-catalog.service';
 
 @Component({
@@ -82,16 +82,26 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
               >
                 <div class="med-item-top">
                   <strong class="med-item-name">{{ item.name }}</strong>
-                  @if (item.regulatoryCategory) {
-                    <span
-                      class="med-badge"
-                      [class.badge-generic]="item.regulatoryCategory === 'Genérico'"
-                      [class.badge-reference]="item.regulatoryCategory === 'Referência'"
-                      [class.badge-similar]="item.regulatoryCategory === 'Similar'"
-                    >
-                      {{ item.regulatoryCategory }}
-                    </span>
-                  }
+                  <div class="med-badges-row">
+                    @if (getControlBadge(item); as ctrlLabel) {
+                      <span
+                        class="med-badge med-control-badge"
+                        [ngClass]="getControlBadgeClass(item.controlType)"
+                      >
+                        {{ ctrlLabel }}
+                      </span>
+                    }
+                    @if (item.regulatoryCategory) {
+                      <span
+                        class="med-badge"
+                        [class.badge-generic]="item.regulatoryCategory === 'Genérico'"
+                        [class.badge-reference]="item.regulatoryCategory === 'Referência'"
+                        [class.badge-similar]="item.regulatoryCategory === 'Similar'"
+                      >
+                        {{ item.regulatoryCategory }}
+                      </span>
+                    }
+                  </div>
                 </div>
 
                 <div class="med-item-details">
@@ -275,6 +285,13 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
       font-weight: 600;
       color: var(--ink, #233735);
     }
+    .med-badges-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
     .med-badge {
       font-size: 11px;
       font-weight: 600;
@@ -283,6 +300,31 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
       background: #eef2f0;
       color: var(--ink, #233735);
       white-space: nowrap;
+    }
+    .badge-control-antimicrobial {
+      background: #e4f5f1;
+      color: #0f5b4e;
+      border: 1px solid #b6dfd5;
+    }
+    .badge-control-c1 {
+      background: #fef3dc;
+      color: #844e06;
+      border: 1px solid #f2d59b;
+    }
+    .badge-control-b {
+      background: #e6f0fd;
+      color: #1c4e8a;
+      border: 1px solid #bcd4f6;
+    }
+    .badge-control-a {
+      background: #fef8d6;
+      color: #6b5300;
+      border: 1px solid #e6cb5c;
+    }
+    .badge-control-c2 {
+      background: #fdecec;
+      color: #8f2323;
+      border: 1px solid #f4c2c2;
     }
     .badge-generic {
       background: var(--blue, #edf3fd);
@@ -498,6 +540,28 @@ export class MedicineSearchAutocompleteComponent implements OnInit, OnChanges, O
     this.hasSearched.set(false);
     this.isOpen.set(false);
     this.valueChange.emit('');
+  }
+
+  getControlBadge(item: MedicineCatalogDto): string | null {
+    return getMedicineControlBadgeLabel(item.controlType, item.anvisaList);
+  }
+
+  getControlBadgeClass(controlType?: MedicineControlType): string {
+    switch (controlType) {
+      case 'ANTIMICROBIAL':
+        return 'badge-control-antimicrobial';
+      case 'CONTROLLED_C1':
+        return 'badge-control-c1';
+      case 'LIST_B1':
+      case 'LIST_B2':
+        return 'badge-control-b';
+      case 'LIST_A':
+        return 'badge-control-a';
+      case 'LIST_C2':
+        return 'badge-control-c2';
+      default:
+        return '';
+    }
   }
 
   @HostListener('document:click', ['$event'])

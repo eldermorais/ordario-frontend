@@ -24,6 +24,7 @@ import { PatientsService } from '../../patients/services/patients.service';
 import { ClinicalService } from '../../clinical/services/clinical.service';
 import { PrescriptionFavoritesService } from '../services/prescription-favorites.service';
 import { AuthService } from '../../../core/auth/auth.service';
+import { CepLookupService } from '../../../core/services/cep-lookup.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
@@ -38,11 +39,17 @@ import {
   DocumentItemDto,
   DocumentResponseDto,
   MedicineCatalogDto,
+  MedicineControlType,
+  PRESCRIPTION_TYPE_META,
+  PRESCRIPTION_TYPE_ORDER,
   PrescriptionFavoriteItemDto,
-  PrescriptionTemplateDto
+  PrescriptionSplitGroupDto,
+  PrescriptionTemplateDto,
+  PrescriptionType,
+  mapMedicineControlToPrescriptionType
 } from '../../../models/document.models';
 import { AllergyDto } from '../../../models/medical.models';
-import { PatientSummaryDto } from '../../../models/patient.models';
+import { PATIENT_SEX_LABELS, PatientResponseDto, PatientSex, PatientSummaryDto } from '../../../models/patient.models';
 import { formatLocalDate } from '../../../shared/utils/date-utils';
 import { MedicineSearchAutocompleteComponent } from './medicine-search-autocomplete.component';
 import { CidSearchAutocompleteComponent } from './cid-search-autocomplete.component';
@@ -50,6 +57,13 @@ import { CidSearchAutocompleteComponent } from './cid-search-autocomplete.compon
 interface ItemRuntimeMeta {
   uid: string;
   activeIngredient?: string;
+  controlType?: MedicineControlType;
+}
+
+interface PendingSplitGroup {
+  prescriptionType: PrescriptionType;
+  label: string;
+  items: DocumentItemDto[];
 }
 
 interface PreviewRouteGroup {
@@ -260,6 +274,151 @@ const ALLERGY_STOPWORDS = new Set([
 
         <!-- ==================== EDITOR DE RECEITA (SPLIT-VIEW) ==================== -->
         @if (selectedType() === 'PRESCRIPTION') {
+          <!-- Seletor de Subtipo Regulatório Anvisa -->
+          <section class="rx-subtype-section" aria-label="Tipo de receituário Anvisa">
+            <div class="rx-subtype-header">
+              <span>Modelo de receituário (Anvisa)</span>
+              <small>{{ activePrescriptionMeta().legalBasis }}</small>
+            </div>
+            <div id="rx-subtype-bar" class="rx-subtype-bar" role="radiogroup" aria-label="Subtipo de receituário">
+              @for (subType of prescriptionTypeOrder; track subType) {
+                @let meta = prescriptionTypeMetaMap[subType];
+                <button
+                  type="button"
+                  role="radio"
+                  class="rx-subtype-btn"
+                  [class.selected]="selectedPrescriptionType() === subType"
+                  [attr.data-rx-type]="subType"
+                  [attr.aria-checked]="selectedPrescriptionType() === subType"
+                  (click)="selectPrescriptionType(subType)"
+                >
+                  <span>{{ meta.label }}</span>
+                  <small>{{ meta.copiesCount === 2 ? '2 vias' : '1 via' }}@if (meta.validityDays) { · {{ meta.validityDays }}d }</small>
+                </button>
+              }
+            </div>
+            <div class="rx-regulatory-strip" [attr.data-tone]="activePrescriptionMeta().tone">
+              <div>
+                <strong>{{ activePrescriptionMeta().officialHeader }}</strong>
+                <span>
+                  · {{ activePrescriptionMeta().copiesCount === 2 ? 'Impressão em 2 vias (Farmácia + Paciente)' : 'Via única' }}
+                  @if (calculatedValidUntil(); as validDate) {
+                    · Válida até <strong>{{ validDate | date:'dd/MM/yyyy' }}</strong>
+                  }
+                  @if (activePrescriptionMeta().maxItems; as maxIt) {
+                    · Máx. {{ maxIt }} {{ maxIt === 1 ? 'item' : 'substâncias' }} por folha
+                  }
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Banner de Pendências Cadastrais + Edição Rápida Inline (RN-07b) -->
+          @if (effectivePatientId && missingRegulatoryRequirements().length > 0) {
+            <div id="rx-regulatory-banner" class="rx-regulatory-banner" role="alert">
+              <div class="rx-regulatory-banner-main">
+                <app-icon [name]="'alert'" [size]="18" />
+                <div>
+                  <strong>Pendência cadastral para {{ activePrescriptionMeta().shortLabel }}:</strong>
+                  {{ ' ' }}<span>{{ missingRegulatorySummary() }}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                id="btn-open-inline-patient-fix"
+                class="button compact"
+                (click)="openInlinePatientFix()"
+              >
+                {{ showInlinePatientFix() ? 'Fechar ajuste rápido' : 'Completar cadastro aqui' }}
+              </button>
+            </div>
+
+            @if (showInlinePatientFix()) {
+              <section id="rx-inline-patient-fix" class="rx-inline-fix" aria-label="Completar dados obrigatórios do paciente">
+                <div class="rx-inline-fix-head">
+                  <strong>Completar cadastro de {{ displayPatientName() }} sem perder a receita</strong>
+                  <small>Salva diretamente no prontuário cadastral do paciente.</small>
+                </div>
+                <div class="rx-inline-fix-grid">
+                  <label class="field" for="inline-pat-sex">
+                    Sexo cadastral *
+                    <select id="inline-pat-sex" [(ngModel)]="inlineFixSex" [ngModelOptions]="{standalone: true}">
+                      <option value="">Selecione...</option>
+                      <option value="FEMALE">Feminino</option>
+                      <option value="MALE">Masculino</option>
+                      <option value="OTHER">Outro</option>
+                      <option value="NOT_INFORMED">Não informado</option>
+                    </select>
+                  </label>
+                  <label class="field" for="inline-pat-cep">
+                    CEP
+                    <div style="display: flex; gap: 6px; margin-top: 9px;">
+                      <input
+                        id="inline-pat-cep"
+                        type="text"
+                        [(ngModel)]="inlineFixAddress.postalCode"
+                        [ngModelOptions]="{standalone: true}"
+                        placeholder="00000-000"
+                        maxlength="9"
+                        style="margin-top: 0; flex: 1;"
+                        (blur)="lookupInlineCep(true)"
+                      />
+                      <button
+                        type="button"
+                        id="btn-inline-cep-lookup"
+                        class="button compact"
+                        [disabled]="isLookingUpInlineCep()"
+                        (click)="lookupInlineCep(false)"
+                      >
+                        {{ isLookingUpInlineCep() ? '...' : 'CEP' }}
+                      </button>
+                    </div>
+                  </label>
+                  <label class="field" for="inline-pat-street" style="grid-column: span 2;">
+                    Logradouro *
+                    <input
+                      id="inline-pat-street"
+                      type="text"
+                      [(ngModel)]="inlineFixAddress.street"
+                      [ngModelOptions]="{standalone: true}"
+                      placeholder="Rua, Avenida..."
+                    />
+                  </label>
+                  <label class="field" for="inline-pat-number">
+                    Número
+                    <input id="inline-pat-number" type="text" [(ngModel)]="inlineFixAddress.number" [ngModelOptions]="{standalone: true}" />
+                  </label>
+                  <label class="field" for="inline-pat-neighborhood">
+                    Bairro
+                    <input id="inline-pat-neighborhood" type="text" [(ngModel)]="inlineFixAddress.neighborhood" [ngModelOptions]="{standalone: true}" />
+                  </label>
+                  <label class="field" for="inline-pat-city">
+                    Cidade *
+                    <input id="inline-pat-city" type="text" [(ngModel)]="inlineFixAddress.city" [ngModelOptions]="{standalone: true}" />
+                  </label>
+                  <label class="field" for="inline-pat-state">
+                    UF *
+                    <input id="inline-pat-state" type="text" [(ngModel)]="inlineFixAddress.state" [ngModelOptions]="{standalone: true}" maxlength="2" placeholder="SP" />
+                  </label>
+                </div>
+                <div class="rx-inline-fix-actions">
+                  <button type="button" class="button compact" (click)="showInlinePatientFix.set(false)" [disabled]="isSavingInlineFix()">
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    id="btn-save-inline-patient-fix"
+                    class="button primary compact"
+                    [disabled]="isSavingInlineFix()"
+                    (click)="saveInlinePatientFix()"
+                  >
+                    {{ isSavingInlineFix() ? 'Salvando...' : 'Salvar e liberar receita' }}
+                  </button>
+                </div>
+              </section>
+            }
+          }
+
           <div class="rx-workspace">
             <!-- Coluna Esquerda: Favoritos, Busca Hero e Cartões Inteligentes -->
             <div class="rx-editor-col">
@@ -484,6 +643,13 @@ const ALLERGY_STOPWORDS = new Set([
                       {{ formatItemPosology(itemGroup.getRawValue()) }}
                     </div>
 
+                    @if (getItemDurationWarning(itemGroup); as durWarn) {
+                      <div class="rx-duration-warning" role="status">
+                        <app-icon [name]="'alert'" [size]="15" />
+                        <span>{{ durWarn }}</span>
+                      </div>
+                    }
+
                     <!-- Chips de 1 clique -->
                     <div class="rx-chip-rows">
                       <div class="rx-chip-row">
@@ -593,6 +759,49 @@ const ALLERGY_STOPWORDS = new Set([
                 }
               </div>
 
+              <!-- Bloco Específico de Talonário / Termo para Notificações A/B/C2 -->
+              @if (activePrescriptionMeta().requiresNotificationNumber) {
+                <section id="rx-notification-card" class="rx-general-notes rx-notification-card" aria-label="Dados do talonário oficial Anvisa">
+                  <div class="rx-fav-label" style="margin-bottom: 10px;">
+                    <span>Dados do Talonário Oficial ({{ activePrescriptionMeta().shortLabel }})</span>
+                  </div>
+                  <div class="document-grid" style="gap: 12px;">
+                    <label class="field" for="rx-notification-number" style="margin: 0;">
+                      Nº da Notificação / Talonário *
+                      <input
+                        id="rx-notification-number"
+                        type="text"
+                        formControlName="notificationNumber"
+                        placeholder="Ex: SP-2026-000148"
+                        maxlength="60"
+                      />
+                    </label>
+                    <label class="field" for="rx-notification-series" style="margin: 0;">
+                      Série / UF (opcional)
+                      <input
+                        id="rx-notification-series"
+                        type="text"
+                        formControlName="notificationSeries"
+                        placeholder="Ex: Série A / SP"
+                        maxlength="30"
+                      />
+                    </label>
+                  </div>
+                  <small style="display: block; color: var(--muted); margin-top: 8px; font-size: 12px;">
+                    Enquanto a integração SNCR (RDC 873/2024) e ICP-Brasil não estiver ativa, utilize o número do talonário oficial azul/amarelo e imprima o espelho de orientação ao paciente.
+                  </small>
+
+                  @if (activePrescriptionMeta().requiresConsentTerm) {
+                    <label class="check-field" style="display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; font-size: 13px; cursor: pointer;">
+                      <input id="rx-consent-term" type="checkbox" formControlName="consentTermAcknowledged" style="margin-top: 3px;" />
+                      <span>
+                        <strong>Confirmo que o Termo de Conhecimento de Risco e Consentimento (2 vias — Lista C2)</strong> foi explicado e será assinado junto ao paciente na impressão.
+                      </span>
+                    </label>
+                  }
+                </section>
+              }
+
               <!-- Orientações gerais da receita -->
               <section class="rx-general-notes">
                 <label class="field" for="doc-rx-general-notes">
@@ -622,9 +831,29 @@ const ALLERGY_STOPWORDS = new Set([
             <aside class="rx-preview-panel" [class.mobile-hidden]="!showMobilePreview()" aria-label="Prévia da receita em A4">
               <div class="rx-preview-bar">
                 <span>Prévia ao vivo (Folha A4)</span>
+                @if (activePrescriptionMeta().copiesCount === 2) {
+                  <div class="rx-preview-copy-switch" role="group" aria-label="Alternar via na prévia">
+                    <button
+                      type="button"
+                      class="rx-chip"
+                      [class.active]="previewCopyIndex() === 1"
+                      (click)="previewCopyIndex.set(1)"
+                    >
+                      1ª Via (Farmácia)
+                    </button>
+                    <button
+                      type="button"
+                      class="rx-chip"
+                      [class.active]="previewCopyIndex() === 2"
+                      (click)="previewCopyIndex.set(2)"
+                    >
+                      2ª Via (Paciente)
+                    </button>
+                  </div>
+                }
               </div>
 
-              <div class="rx-a4-sheet">
+              <div class="rx-a4-sheet" [attr.data-rx-tone]="activePrescriptionMeta().tone">
                 <div>
                   <div class="rx-a4-head">
                     <div>
@@ -632,16 +861,41 @@ const ALLERGY_STOPWORDS = new Set([
                       <small>{{ effectiveDocument?.unitName || 'Receituário Médico Digital' }}</small>
                     </div>
                     <div style="text-align: right;">
-                      <strong style="font-size: 12px;">{{ docForm.get('title')?.value || 'Receita Médica' }}</strong>
-                      <small>{{ (docForm.get('documentDate')?.value | date:'dd/MM/yyyy') || '' }}</small>
+                      <strong style="font-size: 12px;">{{ activePrescriptionMeta().officialHeader }}</strong>
+                      <small>
+                        {{ (docForm.get('documentDate')?.value | date:'dd/MM/yyyy') || '' }}
+                        @if (activePrescriptionMeta().copiesCount === 2) {
+                          · {{ previewCopyIndex() === 1 ? '1ª VIA — FARMÁCIA' : '2ª VIA — PACIENTE' }}
+                        }
+                      </small>
+                      @if (calculatedValidUntil(); as validDate) {
+                        <small style="display: block; font-weight: 600; color: var(--primary-dark);">
+                          Válida até {{ validDate | date:'dd/MM/yyyy' }}
+                        </small>
+                      }
                     </div>
                   </div>
 
                   <div class="rx-a4-patient">
-                    <span>
-                      <strong>Paciente:</strong>
-                      {{ displayPatientName() || 'Selecione um paciente' }}
-                    </span>
+                    <div>
+                      <span>
+                        <strong>Paciente:</strong>
+                        {{ displayPatientName() || 'Selecione um paciente' }}
+                      </span>
+                      @if (selectedPrescriptionType() === 'ANTIMICROBIAL' || selectedPrescriptionType() === 'SPECIAL_RETINOID_C2') {
+                        <div style="margin-top: 2px; font-size: 11px; color: var(--muted);">
+                          Sexo: {{ formatPatientSexLabel(selectedPatientDetail()?.sex || selectedPatientSummary?.sex) || 'Pendente' }}
+                          @if (displayPatientAgeLabel(); as ageLbl) {
+                            · Idade: {{ ageLbl }}
+                          }
+                        </div>
+                      }
+                      @if (activePrescriptionMeta().requiresPatientAddress) {
+                        <div style="margin-top: 2px; font-size: 11px; color: var(--muted);">
+                          Endereço: {{ displayPatientAddressFormatted() || 'Endereço completo pendente' }}
+                        </div>
+                      }
+                    </div>
                     @if (selectedPatientSummary?.cpf) {
                       <span>CPF: {{ selectedPatientSummary!.cpf | cpf }}</span>
                     }
@@ -682,6 +936,20 @@ const ALLERGY_STOPWORDS = new Set([
                 </div>
 
                 <div class="rx-a4-footer">
+                  @if (selectedPrescriptionType() === 'SPECIAL_CONTROL_C1') {
+                    <div class="rx-a4-c1-mini">
+                      <span><strong>Comprador:</strong> Nome / RG / Endereço / Telefone</span>
+                      <span><strong>Fornecedor:</strong> Carimbo / Assinatura / Data</span>
+                    </div>
+                  }
+                  @if (activePrescriptionMeta().requiresNotificationNumber && docForm.get('notificationNumber')?.value) {
+                    <div style="margin-bottom: 8px; font-size: 11px; font-weight: 600; color: var(--ink);">
+                      Notificação nº {{ docForm.get('notificationNumber')?.value }}
+                      @if (docForm.get('notificationSeries')?.value) {
+                        ({{ docForm.get('notificationSeries')?.value }})
+                      }
+                    </div>
+                  }
                   <div class="rx-a4-sign-line"></div>
                   <div><strong>{{ displayDoctorName() }}</strong></div>
                   <div>Documento em elaboração · Conferência prévia à conclusão</div>
@@ -952,6 +1220,60 @@ const ALLERGY_STOPWORDS = new Set([
         </div>
       </div>
     }
+
+    <!-- Modal de Desmembramento Inteligente de Receita Mista (RN-04) -->
+    @if (pendingSplitProposal(); as splitInfo) {
+      <div id="rx-split-modal" class="modal-backdrop" (click)="cancelPendingSplit()">
+        <div class="modal-container" style="width: min(560px, 100%);" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <span class="eyebrow" style="margin-bottom: 2px;">Conformidade Sanitária Anvisa</span>
+            <h3>Receita com medicamentos de regimes diferentes</h3>
+          </div>
+
+          <div class="panel-body">
+            <p class="form-intro" style="margin-bottom: 14px;">
+              {{ splitInfo.reason }}
+            </p>
+            <p style="font-size: 13px; color: var(--ink); margin: 0 0 10px;">
+              Podemos desmembrar automaticamente em receituários separados vinculados a este atendimento:
+            </p>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              @for (grp of splitInfo.groups; track grp.prescriptionType + '-' + $index) {
+                <div style="border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #f8faf9;">
+                  <strong style="font-size: 13px; color: var(--primary-dark);">{{ grp.label }}</strong>
+                  <ul style="margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: var(--ink);">
+                    @for (it of grp.items; track $index) {
+                      <li>{{ it.name }}@if (it.presentation) { — {{ it.presentation }} }</li>
+                    }
+                  </ul>
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="panel-footer">
+            <button
+              type="button"
+              id="btn-cancel-split-rx"
+              class="button"
+              [disabled]="isSplittingPrescription()"
+              (click)="cancelPendingSplit()"
+            >
+              Manter item atual
+            </button>
+            <button
+              type="button"
+              id="btn-confirm-split-rx"
+              class="button primary"
+              [disabled]="isSplittingPrescription()"
+              (click)="confirmSplitPrescription()"
+            >
+              {{ isSplittingPrescription() ? 'Desmembrando...' : 'Desmembrar automaticamente' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    }
   `
 })
 export class DocumentEditorComponent implements OnInit, OnDestroy {
@@ -960,6 +1282,7 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
   private readonly clinicalService = inject(ClinicalService, { optional: true });
   private readonly favoritesService = inject(PrescriptionFavoritesService, { optional: true });
   private readonly authService = inject(AuthService, { optional: true });
+  private readonly cepLookup = inject(CepLookupService, { optional: true });
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(DialogService);
 
@@ -972,6 +1295,7 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
   readonly internalPatients = signal<PatientSummaryDto[]>([]);
   readonly pickedPatient = signal<PatientSummaryDto | null>(null);
   readonly resolvedPatientById = signal<PatientSummaryDto | null>(null);
+  readonly selectedPatientDetail = signal<PatientResponseDto | null>(null);
 
   readonly patientAllergies = signal<AllergyDto[]>([]);
   readonly previousPrescription = signal<DocumentResponseDto | null>(null);
@@ -979,9 +1303,30 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
   readonly favoriteItems = signal<PrescriptionFavoriteItemDto[]>([]);
 
   readonly showMobilePreview = signal<boolean>(false);
+  readonly previewCopyIndex = signal<1 | 2>(1);
   readonly expandedFineTuneUids = signal<Set<string>>(new Set());
   readonly acknowledgedAllergyUids = signal<Set<string>>(new Set());
   readonly savingFavoriteUid = signal<string | null>(null);
+
+  readonly showInlinePatientFix = signal<boolean>(false);
+  readonly isSavingInlineFix = signal<boolean>(false);
+  readonly isLookingUpInlineCep = signal<boolean>(false);
+  inlineFixSex: PatientSex | '' = '';
+  inlineFixAddress = {
+    postalCode: '',
+    street: '',
+    number: '',
+    complement: '',
+    neighborhood: '',
+    city: '',
+    state: ''
+  };
+
+  readonly pendingSplitProposal = signal<{
+    reason: string;
+    groups: PendingSplitGroup[];
+  } | null>(null);
+  readonly isSplittingPrescription = signal<boolean>(false);
 
   readonly isSaveTemplateModalOpen = signal<boolean>(false);
   readonly isSavingTemplate = signal<boolean>(false);
@@ -989,6 +1334,9 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
   templateModalCategory = '';
 
   readonly formRevision = signal<number>(0);
+
+  readonly prescriptionTypeOrder = PRESCRIPTION_TYPE_ORDER;
+  readonly prescriptionTypeMetaMap = PRESCRIPTION_TYPE_META;
 
   private readonly itemMetaMap = new WeakMap<FormGroup, ItemRuntimeMeta>();
   private uidCounter = 0;
@@ -1057,15 +1405,65 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
   }
 
   readonly saved = output<DocumentResponseDto>();
+  readonly splitSaved = output<DocumentResponseDto[]>();
   readonly cancel = output<void>();
   readonly discarded = output<void>();
 
   readonly isSubmitting = signal<boolean>(false);
   readonly selectedType = signal<ClinicalDocumentType>('PRESCRIPTION');
+  readonly selectedPrescriptionType = signal<PrescriptionType>('SIMPLE');
+
+  readonly activePrescriptionMeta = computed(() => {
+    return PRESCRIPTION_TYPE_META[this.selectedPrescriptionType()] || PRESCRIPTION_TYPE_META.SIMPLE;
+  });
+
+  readonly calculatedValidUntil = computed(() => {
+    this.formRevision();
+    const meta = this.activePrescriptionMeta();
+    if (!meta.validityDays) return null;
+    const baseStr = this.docForm.get('documentDate')?.value || formatLocalDate();
+    const parts = baseStr.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return null;
+    const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+    dt.setDate(dt.getDate() + meta.validityDays);
+    const pad = (n: number) => (n < 10 ? '0' + n : String(n));
+    return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+  });
+
+  readonly missingRegulatoryRequirements = computed(() => {
+    if (this.selectedType() !== 'PRESCRIPTION' || !this.effectivePatientId) return [];
+    const meta = this.activePrescriptionMeta();
+    const detail = this.selectedPatientDetail();
+    if (!detail) return [];
+
+    const missing: Array<'sex' | 'address'> = [];
+    if (meta.requiresPatientSex && !detail.sex) {
+      missing.push('sex');
+    }
+    if (meta.requiresPatientAddress) {
+      const addr = detail.address;
+      if (!addr?.street?.trim() || !addr?.city?.trim() || !addr?.state?.trim()) {
+        missing.push('address');
+      }
+    }
+    return missing;
+  });
+
+  readonly missingRegulatorySummary = computed(() => {
+    const missing = this.missingRegulatoryRequirements();
+    const labels: string[] = [];
+    if (missing.includes('sex')) labels.push('Sexo cadastral');
+    if (missing.includes('address')) labels.push('Endereço completo (logradouro, cidade e UF)');
+    return labels.join(' e ');
+  });
 
   readonly docForm = new FormGroup({
     patientId: new FormControl<string>(''),
     type: new FormControl<ClinicalDocumentType>('PRESCRIPTION', [Validators.required]),
+    prescriptionType: new FormControl<PrescriptionType>('SIMPLE'),
+    notificationNumber: new FormControl<string>(''),
+    notificationSeries: new FormControl<string>(''),
+    consentTermAcknowledged: new FormControl<boolean>(false),
     title: new FormControl(DOCUMENT_TYPE_LABELS['PRESCRIPTION'], [Validators.required]),
     documentDate: new FormControl(formatLocalDate(), [Validators.required]),
     startDate: new FormControl(formatLocalDate()),
@@ -1305,6 +1703,8 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
     this.acknowledgedAllergyUids.set(new Set());
     this.patientAllergies.set([]);
     this.previousPrescription.set(null);
+    this.selectedPatientDetail.set(null);
+    this.showInlinePatientFix.set(false);
 
     if (this.clinicalService) {
       this.clinicalService.listAllergies(patientId).subscribe({
@@ -1331,19 +1731,23 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
       error: () => {}
     });
 
-    if (!this.selectedPatientSummary && this.patientsService) {
+    if (this.patientsService) {
       this.patientsService.getById(patientId).subscribe({
         next: (pat) => {
-          this.resolvedPatientById.set({
-            id: pat.id,
-            name: pat.name,
-            socialName: pat.socialName,
-            cpf: pat.cpf,
-            dob: pat.dob,
-            phone: pat.phone,
-            phoneOwner: pat.phoneOwner,
-            active: pat.active
-          });
+          this.selectedPatientDetail.set(pat);
+          if (!this.selectedPatientSummary) {
+            this.resolvedPatientById.set({
+              id: pat.id,
+              name: pat.name,
+              socialName: pat.socialName,
+              cpf: pat.cpf,
+              dob: pat.dob,
+              sex: pat.sex,
+              phone: pat.phone,
+              phoneOwner: pat.phoneOwner,
+              active: pat.active
+            });
+          }
         },
         error: () => {}
       });
@@ -1359,6 +1763,8 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
       this.lastLoadedPatientId = '';
       this.patientAllergies.set([]);
       this.previousPrescription.set(null);
+      this.selectedPatientDetail.set(null);
+      this.showInlinePatientFix.set(false);
       this.acknowledgedAllergyUids.set(new Set());
     }
   }
@@ -1370,10 +1776,18 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
     }
 
     if (doc) {
+      const rxType: PrescriptionType =
+        doc.type === 'PRESCRIPTION' ? (doc.prescriptionType || 'SIMPLE') : 'SIMPLE';
       this.selectedType.set(doc.type);
+      this.selectedPrescriptionType.set(rxType);
+      this.previewCopyIndex.set(1);
       this.docForm.patchValue({
         patientId: doc.patientId || this.patientId() || '',
         type: doc.type,
+        prescriptionType: rxType,
+        notificationNumber: doc.notificationNumber || '',
+        notificationSeries: doc.notificationSeries || '',
+        consentTermAcknowledged: Boolean(doc.consentTermAcknowledged),
         title: doc.title,
         documentDate: doc.documentDate || formatLocalDate(),
         startDate: doc.startDate || formatLocalDate(),
@@ -1399,9 +1813,15 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
     } else {
       const type = this.initialType() || 'PRESCRIPTION';
       this.selectedType.set(type);
+      this.selectedPrescriptionType.set('SIMPLE');
+      this.previewCopyIndex.set(1);
       this.docForm.patchValue({
         patientId: this.patientId() || '',
         type: type,
+        prescriptionType: 'SIMPLE',
+        notificationNumber: '',
+        notificationSeries: '',
+        consentTermAcknowledged: false,
         title: DOCUMENT_TYPE_LABELS[type] || 'Documento Clínico',
         documentDate: formatLocalDate(),
         startDate: formatLocalDate(),
@@ -1419,6 +1839,33 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
       }
     }
     this.formRevision.update((n) => n + 1);
+  }
+
+  selectPrescriptionType(rxType: PrescriptionType, silent = false): void {
+    if (this.selectedPrescriptionType() === rxType) return;
+    const prevMeta = this.activePrescriptionMeta();
+    const nextMeta = PRESCRIPTION_TYPE_META[rxType] || PRESCRIPTION_TYPE_META.SIMPLE;
+    this.selectedPrescriptionType.set(rxType);
+    this.previewCopyIndex.set(1);
+
+    const currentTitle = (this.docForm.get('title')?.value || '').trim();
+    const isDefaultTitle =
+      !currentTitle ||
+      currentTitle === prevMeta.defaultTitle ||
+      currentTitle === DOCUMENT_TYPE_LABELS.PRESCRIPTION ||
+      Object.values(PRESCRIPTION_TYPE_META).some((m) => m.defaultTitle === currentTitle);
+
+    this.docForm.patchValue({
+      prescriptionType: rxType,
+      ...(isDefaultTitle ? { title: nextMeta.defaultTitle } : {})
+    });
+
+    if (!silent) {
+      const details = nextMeta.copiesCount === 2
+        ? `${nextMeta.label} (${nextMeta.copiesCount} vias${nextMeta.validityDays ? ` · validade ${nextMeta.validityDays} dias` : ''})`
+        : nextMeta.label;
+      this.toast.show(`Receituário definido para ${details}.`);
+    }
   }
 
   selectDocumentType(type: ClinicalDocumentType): void {
@@ -1441,7 +1888,10 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
     this.formRevision.update((n) => n + 1);
   }
 
-  addItem(initial?: DocumentItemDto, options?: { expandFineTune?: boolean; activeIngredient?: string }): void {
+  addItem(
+    initial?: DocumentItemDto,
+    options?: { expandFineTune?: boolean; activeIngredient?: string; controlType?: MedicineControlType }
+  ): void {
     const isPrescription = this.selectedType() === 'PRESCRIPTION';
     const group = new FormGroup({
       name: new FormControl(initial?.name || initial?.title || '', [Validators.required]),
@@ -1454,7 +1904,11 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
       notes: new FormControl(initial?.notes || initial?.instructions || '')
     });
     const uid = `rx-item-${++this.uidCounter}`;
-    this.itemMetaMap.set(group, { uid, activeIngredient: options?.activeIngredient });
+    this.itemMetaMap.set(group, {
+      uid,
+      activeIngredient: options?.activeIngredient,
+      controlType: options?.controlType
+    });
     this.itemsFormArray.push(group);
 
     if (options?.expandFineTune) {
@@ -1471,19 +1925,297 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
   }
 
   onHeroMedicineSelected(medicine: MedicineCatalogDto): void {
-    this.addItem(
-      {
-        name: medicine.name,
-        presentation: medicine.presentation || '',
-        dose: this.inferDefaultDose(medicine),
-        route: medicine.defaultRoute || 'Oral',
-        frequency: 'De 8 em 8 horas',
-        duration: 'Por 5 dias',
-        quantity: '1 caixa'
-      },
-      { activeIngredient: medicine.activeIngredient }
-    );
+    const candidateItem: DocumentItemDto = {
+      name: medicine.name,
+      presentation: medicine.presentation || '',
+      dose: this.inferDefaultDose(medicine),
+      route: medicine.defaultRoute || 'Oral',
+      frequency: 'De 8 em 8 horas',
+      duration: medicine.controlType === 'ANTIMICROBIAL' ? 'Por 7 dias' : 'Por 5 dias',
+      quantity: '1 caixa'
+    };
+
+    const currentType = this.selectedPrescriptionType();
+    const itemRequiredType = mapMedicineControlToPrescriptionType(medicine.controlType);
+    const existingValidCount = this.validPrescriptionCount();
+
+    if (existingValidCount === 0) {
+      if (itemRequiredType !== 'SIMPLE' && currentType === 'SIMPLE') {
+        this.selectPrescriptionType(itemRequiredType, true);
+        const promotedMeta = PRESCRIPTION_TYPE_META[itemRequiredType];
+        this.toast.show(
+          `Receita ajustada para ${promotedMeta.label} (${promotedMeta.copiesCount} vias${promotedMeta.validityDays ? ` · validade ${promotedMeta.validityDays} dias` : ''}).`
+        );
+      }
+      this.addItem(candidateItem, {
+        activeIngredient: medicine.activeIngredient,
+        controlType: medicine.controlType
+      });
+      this.toast.show(`Adicionado: ${medicine.name}`);
+      return;
+    }
+
+    const currentMeta = PRESCRIPTION_TYPE_META[currentType];
+    const hasClassConflict = medicine.controlType !== undefined && itemRequiredType !== currentType;
+    const exceedsItemLimit = currentMeta.maxItems != null && existingValidCount + 1 > currentMeta.maxItems;
+
+    if (hasClassConflict || exceedsItemLimit) {
+      this.openMixedSplitModal(candidateItem, medicine, itemRequiredType, currentType, exceedsItemLimit);
+      return;
+    }
+
+    this.addItem(candidateItem, {
+      activeIngredient: medicine.activeIngredient,
+      controlType: medicine.controlType
+    });
     this.toast.show(`Adicionado: ${medicine.name}`);
+  }
+
+  private openMixedSplitModal(
+    newItem: DocumentItemDto,
+    medicine: MedicineCatalogDto,
+    newType: PrescriptionType,
+    currentType: PrescriptionType,
+    exceedsItemLimit: boolean
+  ): void {
+    const existingItems = this.validPrescriptionItems().map((it) => ({ ...it }));
+    const groupsByType = new Map<PrescriptionType, DocumentItemDto[]>();
+
+    for (const control of this.itemsFormArray.controls) {
+      const val = control.getRawValue() as DocumentItemDto;
+      if (!val.name?.trim()) continue;
+      const meta = this.itemMetaMap.get(control);
+      const itemRxType = meta?.controlType ? mapMedicineControlToPrescriptionType(meta.controlType) : currentType;
+      const targetList = groupsByType.get(itemRxType) || [];
+      targetList.push({
+        name: val.name.trim(),
+        presentation: val.presentation?.trim() || undefined,
+        dose: val.dose?.trim() || undefined,
+        route: val.route?.trim() || undefined,
+        frequency: val.frequency?.trim() || undefined,
+        duration: val.duration?.trim() || undefined,
+        quantity: val.quantity?.trim() || undefined,
+        notes: val.notes?.trim() || undefined
+      });
+      groupsByType.set(itemRxType, targetList);
+    }
+
+    const newTargetType = exceedsItemLimit ? newType : newType;
+    const groups: PendingSplitGroup[] = [];
+
+    for (const [rxType, items] of groupsByType.entries()) {
+      const m = PRESCRIPTION_TYPE_META[rxType];
+      groups.push({
+        prescriptionType: rxType,
+        label: `${m.label} (${m.copiesCount} ${m.copiesCount === 2 ? 'vias' : 'via'})`,
+        items
+      });
+    }
+
+    const existingSameGroup = groups.find(
+      (g) => g.prescriptionType === newTargetType &&
+        (PRESCRIPTION_TYPE_META[g.prescriptionType].maxItems == null ||
+          g.items.length < PRESCRIPTION_TYPE_META[g.prescriptionType].maxItems!)
+    );
+
+    if (existingSameGroup) {
+      existingSameGroup.items.push(newItem);
+    } else {
+      const nm = PRESCRIPTION_TYPE_META[newTargetType];
+      groups.push({
+        prescriptionType: newTargetType,
+        label: `${nm.label} (${nm.copiesCount} ${nm.copiesCount === 2 ? 'vias' : 'via'})`,
+        items: [newItem]
+      });
+    }
+
+    const reason = exceedsItemLimit
+      ? `${PRESCRIPTION_TYPE_META[currentType].label} permite no máximo ${PRESCRIPTION_TYPE_META[currentType].maxItems} medicamento(s) por folha. Ao incluir ${medicine.name} (${existingItems.length + 1} itens), é necessário gerar outro receituário.`
+      : `O medicamento ${medicine.name} exige ${PRESCRIPTION_TYPE_META[newType].label}, incompatível na mesma folha com ${PRESCRIPTION_TYPE_META[currentType].label}.`;
+
+    this.pendingSplitProposal.set({ reason, groups });
+  }
+
+  cancelPendingSplit(): void {
+    if (this.isSplittingPrescription()) return;
+    this.pendingSplitProposal.set(null);
+  }
+
+  confirmSplitPrescription(): void {
+    const proposal = this.pendingSplitProposal();
+    if (!proposal || this.isSplittingPrescription()) return;
+
+    const hasEncounter = Boolean(
+      this.effectiveEncounterId && this.effectiveEncounterId !== '00000000-0000-0000-0000-000000000000'
+    );
+    if (!hasEncounter && !this.effectivePatientId) {
+      this.toast.show('Selecione o paciente antes de desmembrar o receituário.');
+      return;
+    }
+
+    const payloadGroups: PrescriptionSplitGroupDto[] = proposal.groups.map((grp) => ({
+      prescriptionType: grp.prescriptionType,
+      title: PRESCRIPTION_TYPE_META[grp.prescriptionType].defaultTitle,
+      justification: this.docForm.get('justification')?.value?.trim() || undefined,
+      items: grp.items.map((it, idx) => ({ ...it, itemOrder: idx + 1 }))
+    }));
+
+    this.isSplittingPrescription.set(true);
+    this.documentsService
+      .splitPrescription({
+        encounterId: hasEncounter ? this.effectiveEncounterId : undefined,
+        patientId: this.effectivePatientId || undefined,
+        documentDate: this.docForm.get('documentDate')?.value || formatLocalDate(),
+        groups: payloadGroups
+      })
+      .subscribe({
+        next: (docs) => {
+          this.isSplittingPrescription.set(false);
+          this.pendingSplitProposal.set(null);
+          this.toast.show(`${docs.length} receituários separados criados como rascunho!`);
+          this.splitSaved.emit(docs);
+        },
+        error: (err) => {
+          this.isSplittingPrescription.set(false);
+          if (err?.status !== 422) {
+            this.toast.show(err.error?.detail || 'Erro ao desmembrar receituário.');
+          }
+        }
+      });
+  }
+
+  openInlinePatientFix(): void {
+    const nextState = !this.showInlinePatientFix();
+    this.showInlinePatientFix.set(nextState);
+    if (nextState) {
+      const detail = this.selectedPatientDetail();
+      this.inlineFixSex = (detail?.sex || '') as PatientSex | '';
+      this.inlineFixAddress = {
+        postalCode: detail?.address?.postalCode || detail?.address?.zipCode || '',
+        street: detail?.address?.street || '',
+        number: detail?.address?.number || '',
+        complement: detail?.address?.complement || '',
+        neighborhood: detail?.address?.neighborhood || '',
+        city: detail?.address?.city || '',
+        state: detail?.address?.state || ''
+      };
+    }
+  }
+
+  lookupInlineCep(silentIfMissing = false): void {
+    const digits = (this.inlineFixAddress.postalCode || '').replace(/\D/g, '');
+    if (digits.length !== 8) {
+      if (!silentIfMissing) {
+        this.toast.warning('Informe um CEP válido com 8 dígitos.');
+      }
+      return;
+    }
+    const formatted = digits.replace(/(\d{5})(\d{3})/, '$1-$2');
+    this.inlineFixAddress.postalCode = formatted;
+    if (!this.cepLookup) return;
+
+    this.isLookingUpInlineCep.set(true);
+    this.cepLookup.lookup(digits).subscribe({
+      next: (addr) => {
+        this.isLookingUpInlineCep.set(false);
+        if (!addr) {
+          if (!silentIfMissing) {
+            this.toast.warning('CEP não encontrado. Preencha manualmente.');
+          }
+          return;
+        }
+        this.inlineFixAddress.street = addr.street || this.inlineFixAddress.street;
+        this.inlineFixAddress.neighborhood = addr.neighborhood || this.inlineFixAddress.neighborhood;
+        this.inlineFixAddress.city = addr.city || this.inlineFixAddress.city;
+        this.inlineFixAddress.state = addr.state || this.inlineFixAddress.state;
+        this.toast.success('Endereço preenchido via CEP.');
+      },
+      error: () => {
+        this.isLookingUpInlineCep.set(false);
+      }
+    });
+  }
+
+  saveInlinePatientFix(): void {
+    const pid = this.effectivePatientId;
+    if (!pid || !this.patientsService) return;
+
+    const missing = this.missingRegulatoryRequirements();
+    if (missing.includes('sex') && !this.inlineFixSex) {
+      this.toast.show('Selecione o sexo cadastral do paciente.');
+      return;
+    }
+    if (missing.includes('address') && (!this.inlineFixAddress.street.trim() || !this.inlineFixAddress.city.trim() || !this.inlineFixAddress.state.trim())) {
+      this.toast.show('Preencha logradouro, cidade e UF do paciente.');
+      return;
+    }
+
+    this.isSavingInlineFix.set(true);
+    this.patientsService
+      .updateRegulatoryProfile(pid, {
+        sex: this.inlineFixSex ? (this.inlineFixSex as PatientSex) : null,
+        address: {
+          postalCode: this.inlineFixAddress.postalCode.trim() || undefined,
+          street: this.inlineFixAddress.street.trim() || undefined,
+          number: this.inlineFixAddress.number.trim() || undefined,
+          complement: this.inlineFixAddress.complement.trim() || undefined,
+          neighborhood: this.inlineFixAddress.neighborhood.trim() || undefined,
+          city: this.inlineFixAddress.city.trim() || undefined,
+          state: this.inlineFixAddress.state.trim().toUpperCase() || undefined
+        }
+      })
+      .subscribe({
+        next: (updated) => {
+          this.isSavingInlineFix.set(false);
+          this.selectedPatientDetail.set(updated);
+          this.showInlinePatientFix.set(false);
+          this.toast.success('Dados cadastrais do paciente atualizados! Receita preservada.');
+        },
+        error: (err) => {
+          this.isSavingInlineFix.set(false);
+          this.toast.show(err.error?.detail || 'Não foi possível atualizar o cadastro do paciente.');
+        }
+      });
+  }
+
+  formatPatientSexLabel(sex?: PatientSex | null): string | null {
+    return sex ? PATIENT_SEX_LABELS[sex] || null : null;
+  }
+
+  displayPatientAgeLabel(): string | null {
+    const dob = this.selectedPatientDetail()?.dob || this.selectedPatientSummary?.dob || this.effectiveDocument?.patientDob;
+    if (!dob) return null;
+    const birth = new Date(dob + 'T00:00:00');
+    if (isNaN(birth.getTime())) return null;
+    const today = new Date();
+    let years = today.getFullYear() - birth.getFullYear();
+    const m = today.getMonth() - birth.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) years--;
+    return `${Math.max(0, years)} anos`;
+  }
+
+  displayPatientAddressFormatted(): string | null {
+    const addr = this.selectedPatientDetail()?.address;
+    if (!addr) return this.effectiveDocument?.patientFullAddress || null;
+    const parts = [
+      [addr.street?.trim(), addr.number?.trim()].filter(Boolean).join(', '),
+      addr.neighborhood?.trim(),
+      [addr.city?.trim(), addr.state?.trim()].filter(Boolean).join('/'),
+      addr.postalCode?.trim() ? `CEP ${addr.postalCode.trim()}` : ''
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(' - ') : null;
+  }
+
+  getItemDurationWarning(group: FormGroup): string | null {
+    this.formRevision();
+    const maxDays = this.activePrescriptionMeta().maxTreatmentDays;
+    if (!maxDays) return null;
+    const rawDuration = (group.get('duration')?.value || '').toString();
+    const match = rawDuration.match(/(\d+)/);
+    if (!match) return null;
+    const days = Number(match[1]);
+    if (isNaN(days) || days <= maxDays) return null;
+    return `Atenção: duração informada (${days} dias) excede o limite padrão de ${maxDays} dias para ${this.activePrescriptionMeta().shortLabel}.`;
   }
 
   onHeroCustomMedicine(term: string): void {
@@ -1692,6 +2424,7 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
       .createTemplate({
         name: this.templateModalName.trim(),
         category: this.templateModalCategory.trim() || undefined,
+        prescriptionType: this.selectedPrescriptionType(),
         generalNotes: this.docForm.get('justification')?.value?.trim() || undefined,
         items: validItems
       })
@@ -1720,6 +2453,9 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
     }
 
     this.itemsFormArray.clear();
+    if (tpl.prescriptionType) {
+      this.selectPrescriptionType(tpl.prescriptionType, true);
+    }
     for (const item of tpl.items || []) {
       this.addItem(item);
     }
@@ -1765,6 +2501,9 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
     }
 
     this.itemsFormArray.clear();
+    if (prevRx.prescriptionType) {
+      this.selectPrescriptionType(prevRx.prescriptionType, true);
+    }
     for (const item of prevRx.items) {
       this.addItem(item);
     }
@@ -1958,6 +2697,10 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
       version,
       title: f.title?.trim() || 'Documento',
       documentDate: f.documentDate || formatLocalDate(),
+      prescriptionType: type === 'PRESCRIPTION' ? (f.prescriptionType || 'SIMPLE') : undefined,
+      notificationNumber: type === 'PRESCRIPTION' ? (f.notificationNumber?.trim() || null) : null,
+      notificationSeries: type === 'PRESCRIPTION' ? (f.notificationSeries?.trim() || null) : null,
+      consentTermAcknowledged: type === 'PRESCRIPTION' ? Boolean(f.consentTermAcknowledged) : false,
       startDate: type === 'CERTIFICATE' ? f.startDate || null : null,
       days: type === 'CERTIFICATE' ? Number(f.days) : null,
       text: type === 'CERTIFICATE' ? f.text?.trim() || null : null,
@@ -2008,6 +2751,10 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
         patientId: this.effectivePatientId || undefined,
         encounterId: hasEncounter ? this.effectiveEncounterId : undefined,
         type: f.type!,
+        prescriptionType: draftPayload.prescriptionType,
+        notificationNumber: draftPayload.notificationNumber,
+        notificationSeries: draftPayload.notificationSeries,
+        consentTermAcknowledged: draftPayload.consentTermAcknowledged,
         originalDocumentId: this.documentToEdit()?.originalId || undefined,
         title: draftPayload.title,
         documentDate: draftPayload.documentDate,
@@ -2061,14 +2808,37 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
         return;
       }
     } else {
-      const items = f.items || [];
-      if (items.length === 0 || !items.some((it: any) => it.name?.trim())) {
+      const items = (f.items || []).filter((it: any) => it.name?.trim());
+      if (items.length === 0) {
         this.toast.show('Adicione ao menos um item válido.');
         return;
       }
       if (this.hasUnacknowledgedAllergyConflicts()) {
         this.toast.show('Resolva ou confirme o alerta de alergia antes de concluir a receita.');
         return;
+      }
+      if (this.selectedType() === 'PRESCRIPTION') {
+        const meta = this.activePrescriptionMeta();
+        if (meta.maxItems != null && items.length > meta.maxItems) {
+          this.toast.show(`${meta.label} permite no máximo ${meta.maxItems} item(ns) por folha.`);
+          return;
+        }
+        const missing = this.missingRegulatoryRequirements();
+        if (missing.length > 0) {
+          if (!this.showInlinePatientFix()) {
+            this.openInlinePatientFix();
+          }
+          this.toast.show(`Complete o cadastro do paciente (${this.missingRegulatorySummary()}) antes de concluir.`);
+          return;
+        }
+        if (meta.requiresNotificationNumber && !f.notificationNumber?.trim()) {
+          this.toast.show('Informe o número da notificação (talonário oficial) antes de concluir.');
+          return;
+        }
+        if (meta.requiresConsentTerm && !f.consentTermAcknowledged) {
+          this.toast.show('Confirme o Termo de Conhecimento de Risco e Consentimento (Lista C2) para concluir.');
+          return;
+        }
       }
     }
 
@@ -2116,6 +2886,10 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
         patientId: this.effectivePatientId || undefined,
         encounterId: hasEncounter ? this.effectiveEncounterId : undefined,
         type: f.type!,
+        prescriptionType: draftPayload.prescriptionType,
+        notificationNumber: draftPayload.notificationNumber,
+        notificationSeries: draftPayload.notificationSeries,
+        consentTermAcknowledged: draftPayload.consentTermAcknowledged,
         originalDocumentId: this.documentToEdit()?.originalId || undefined,
         title: draftPayload.title,
         documentDate: draftPayload.documentDate,

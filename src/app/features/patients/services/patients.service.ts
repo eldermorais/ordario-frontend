@@ -5,8 +5,10 @@ import {
   PatientDuplicateCheckDto,
   PatientRequestDto,
   PatientResponseDto,
+  PatientSex,
   PatientSummaryDto
 } from '../../../models/patient.models';
+import { AddressDto } from '../../../models/clinic.models';
 import { PageResponse } from '../../../models/common.models';
 
 @Injectable({
@@ -48,6 +50,13 @@ export class PatientsService {
 
   update(id: string, dto: PatientRequestDto): Observable<PatientResponseDto> {
     return this.http.put<PatientResponseDto>(`/api/patients/${id}`, dto);
+  }
+
+  updateRegulatoryProfile(
+    id: string,
+    payload: { sex?: PatientSex | null; address?: AddressDto }
+  ): Observable<PatientResponseDto> {
+    return this.http.patch<PatientResponseDto>(`/api/patients/${id}/regulatory-profile`, payload);
   }
 
   toggleActive(id: string): Observable<PatientResponseDto> {

@@ -8,7 +8,8 @@ import {
   DocumentCompleteDto,
   DocumentCreateDto,
   DocumentDraftDto,
-  DocumentResponseDto
+  DocumentResponseDto,
+  PrescriptionSplitRequestDto
 } from '../../../models/document.models';
 
 @Injectable({
@@ -78,5 +79,9 @@ export class DocumentsService {
     let params = new HttpParams();
     if (version != null) params = params.set('version', version.toString());
     return this.http.post<DocumentResponseDto>(`/api/documents/${id}/discard`, null, { params });
+  }
+
+  splitPrescription(dto: PrescriptionSplitRequestDto): Observable<DocumentResponseDto[]> {
+    return this.http.post<DocumentResponseDto[]>('/api/documents/split-prescription', dto);
   }
 }

@@ -29,12 +29,14 @@ describe('PatientProfileComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should start on data tab and allow switching to history tab', () => {
+  it('should start on data tab and allow switching to history and attachments tabs', () => {
     const fixture = TestBed.createComponent(PatientProfileComponent);
     const component = fixture.componentInstance;
     expect(component.activeTab()).toBe('data');
     component.activeTab.set('history');
     expect(component.activeTab()).toBe('history');
+    component.activeTab.set('attachments');
+    expect(component.activeTab()).toBe('attachments');
   });
 
   it('should map contact preference label correctly', () => {

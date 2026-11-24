@@ -6,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { EncounterWorkspaceComponent } from './encounter-workspace.component';
 import { ClinicalService } from '../services/clinical.service';
+import { AttachmentService } from '../../../core/services/attachment.service';
 import { AgendaService } from '../../agenda/services/agenda.service';
 import { DocumentsService } from '../../documents/services/documents.service';
 import { ToastService } from '../../../core/services/toast.service';
@@ -15,6 +16,7 @@ import { DocumentResponseDto } from '../../../models/document.models';
 
 describe('EncounterWorkspaceComponent', () => {
   let clinicalService: ClinicalService;
+  let attachmentService: AttachmentService;
   let documentsService: DocumentsService;
   let agendaService: AgendaService;
 
@@ -62,6 +64,7 @@ describe('EncounterWorkspaceComponent', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         ClinicalService,
+        AttachmentService,
         AgendaService,
         DocumentsService,
         ToastService,
@@ -70,12 +73,13 @@ describe('EncounterWorkspaceComponent', () => {
     }).compileComponents();
 
     clinicalService = TestBed.inject(ClinicalService);
+    attachmentService = TestBed.inject(AttachmentService);
     documentsService = TestBed.inject(DocumentsService);
     agendaService = TestBed.inject(AgendaService);
 
     vi.spyOn(clinicalService, 'getEncounterById').mockReturnValue(of(mockEncounter));
     vi.spyOn(clinicalService, 'getPatientChart').mockReturnValue(of({ encounters: [], allergies: [], medications: [] } as any));
-    vi.spyOn(clinicalService, 'listAttachments').mockReturnValue(of([]));
+    vi.spyOn(attachmentService, 'listByPatient').mockReturnValue(of([]));
     vi.spyOn(agendaService, 'getProfessionals').mockReturnValue(of([]));
     vi.spyOn(agendaService, 'getProcedures').mockReturnValue(of([]));
     vi.spyOn(documentsService, 'listByEncounter').mockReturnValue(of(mockDocs));
@@ -169,13 +173,18 @@ describe('EncounterWorkspaceComponent', () => {
     expect(component.clinicalForm.controls.diagnosis.value).toBe('M54.5 - Dor lombar baixa\nR51 - Cefaleia');
   });
 
-  it('should submit clinical attachment with truncated fields and update attachments list', () => {
-    const addAttachmentSpy = vi.spyOn(clinicalService, 'addAttachment').mockReturnValue(
+  it('should upload clinical attachment via multipart AttachmentService and open viewer', () => {
+    const uploadSpy = vi.spyOn(attachmentService, 'upload').mockReturnValue(
       of({
         id: 'att-1',
+        patientId: 'pat-1',
+        encounterId: 'enc-123',
         name: 'hemograma-paciente.pdf',
         mimeType: 'application/pdf',
-        description: 'Hemograma completo'
+        sizeBytes: 1200,
+        category: 'EXAM_RESULT',
+        description: 'Hemograma completo',
+        hasBinaryContent: true
       })
     );
 
@@ -185,23 +194,24 @@ describe('EncounterWorkspaceComponent', () => {
     component.loadEncounter();
     fixture.detectChanges();
 
-    const longName = `${'a'.repeat(170)}.pdf`;
-    component.selectedAttachmentFile = new File(['pdf-content'], longName, { type: 'application/pdf' });
+    const file = new File(['%PDF-1.4'], 'hemograma-paciente.pdf', { type: 'application/pdf' });
+    component.selectedAttachmentFile = file;
     component.attachmentDescription = '   Hemograma completo   ';
+    component.attachmentCategory = 'EXAM_RESULT';
     const enc = component.encounter()!;
 
     component.submitAttachment(enc);
 
-    expect(addAttachmentSpy).toHaveBeenCalledTimes(1);
-    const [patId, encId, sentDto] = addAttachmentSpy.mock.calls[0];
-    expect(patId).toBe('pat-1');
-    expect(encId).toBe('enc-123');
-    expect(sentDto.name.length).toBeLessThanOrEqual(150);
-    expect(sentDto.mimeType).toBe('application/pdf');
-    expect((sentDto.storageKey || '').length).toBeLessThanOrEqual(250);
-    expect(sentDto.description).toBe('Hemograma completo');
+    expect(uploadSpy).toHaveBeenCalledWith('pat-1', file, {
+      encounterId: 'enc-123',
+      description: 'Hemograma completo',
+      category: 'EXAM_RESULT'
+    });
     expect(component.attachments().length).toBe(1);
     expect(component.selectedAttachmentFile).toBeNull();
     expect(component.attachmentDescription).toBe('');
+
+    component.openAttachmentViewer(component.attachments()[0]);
+    expect(component.viewingAttachment()?.id).toBe('att-1');
   });
 });

@@ -1,14 +1,22 @@
 import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { PatientResponseDto } from '../../../models/patient.models';
 import { AppointmentResponseDto } from '../../../models/scheduling.models';
+import {
+  ATTACHMENT_CATEGORY_LABELS,
+  AttachmentCategory,
+  AttachmentDto
+} from '../../../models/medical.models';
 import { AvatarComponent } from '../../../shared/components/avatar/avatar.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { AttachmentViewerModalComponent } from '../../../shared/components/attachment-viewer-modal/attachment-viewer-modal.component';
 import { CpfPipe } from '../../../shared/pipes/cpf.pipe';
 import { PatientsService } from '../services/patients.service';
 import { AgendaService } from '../../agenda/services/agenda.service';
+import { AttachmentService } from '../../../core/services/attachment.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { DialogService } from '../../../core/services/dialog.service';
@@ -19,7 +27,7 @@ import { formatTimeShort } from '../../../shared/utils/date-utils';
 @Component({
   selector: 'app-patient-profile',
   standalone: true,
-  imports: [CommonModule, AvatarComponent, IconComponent, StatusBadgeComponent, CpfPipe],
+  imports: [CommonModule, FormsModule, AvatarComponent, IconComponent, StatusBadgeComponent, CpfPipe, AttachmentViewerModalComponent],
   template: `
     @if (patient(); as p) {
       <button type="button" class="back-link" (click)="back.emit()">
@@ -126,6 +134,18 @@ import { formatTimeShort } from '../../../shared/utils/date-utils';
             (keydown)="onTabKeydown($event, 'history')"
           >
             Agendamentos <span>{{ appointments().length }}</span>
+          </button>
+          <button
+            role="tab"
+            id="tab-attachments"
+            aria-controls="patient-tab-panel"
+            [attr.aria-selected]="activeTab() === 'attachments'"
+            [class.active]="activeTab() === 'attachments'"
+            [tabindex]="activeTab() === 'attachments' ? 0 : -1"
+            (click)="activeTab.set('attachments')"
+            (keydown)="onTabKeydown($event, 'attachments')"
+          >
+            Exames e Anexos <span>{{ attachments().length }}</span>
           </button>
         </div>
 
@@ -283,7 +303,7 @@ import { formatTimeShort } from '../../../shared/utils/date-utils';
               </button>
             </div>
           }
-        } @else {
+        } @else if (activeTab() === 'history') {
           <!-- Aba Histórico de Agendamentos -->
           <div style="margin-top: 20px;">
             @if (isLoadingAppointments()) {
@@ -356,14 +376,158 @@ import { formatTimeShort } from '../../../shared/utils/date-utils';
               </div>
             }
           </div>
+        } @else {
+          <!-- Aba Exames e Anexos -->
+          <div id="patient-attachments-panel" style="margin-top: 20px;">
+            <section class="clinical-section">
+              <div style="margin-bottom: 14px;">
+                <h3 style="margin: 0 0 4px;">Enviar exame ou documento externo</h3>
+                <small style="color: var(--muted); font-size: 12px;">
+                  Formatos aceitos: PDF, PNG, JPG ou WebP (máx. 10 MB). Exames enviados aqui ficam visíveis ao médico no prontuário.
+                </small>
+              </div>
+
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end; margin-bottom: 14px;">
+                <label class="field" for="patient-attachment-file" style="margin: 0;">
+                  Arquivo *
+                  <input
+                    #patientAttachmentInput
+                    id="patient-attachment-file"
+                    type="file"
+                    accept=".pdf,image/png,image/jpeg,image/webp"
+                    (change)="onAttachmentFileSelected($event)"
+                    [disabled]="isUploadingAttachment()"
+                  />
+                </label>
+
+                <label class="field" for="patient-attachment-category" style="margin: 0;">
+                  Categoria
+                  <select
+                    id="patient-attachment-category"
+                    [(ngModel)]="attachmentCategory"
+                    [disabled]="isUploadingAttachment()"
+                  >
+                    @for (cat of availableAttachmentCategories(); track cat.value) {
+                      <option [value]="cat.value">{{ cat.label }}</option>
+                    }
+                  </select>
+                </label>
+
+                <label class="field" for="patient-attachment-description" style="margin: 0;">
+                  Descrição (opcional)
+                  <input
+                    id="patient-attachment-description"
+                    type="text"
+                    maxlength="250"
+                    [(ngModel)]="attachmentDescription"
+                    placeholder="Ex: Hemograma trazido no check-in"
+                    [disabled]="isUploadingAttachment()"
+                  />
+                </label>
+
+                <button
+                  type="button"
+                  id="btn-patient-upload-attachment"
+                  class="button primary"
+                  [disabled]="!selectedAttachmentFile || isUploadingAttachment()"
+                  (click)="submitAttachment(p, patientAttachmentInput)"
+                >
+                  {{ isUploadingAttachment() ? 'Enviando...' : 'Anexar arquivo' }}
+                </button>
+              </div>
+
+              @if (selectedAttachmentFile) {
+                <p class="time-muted" style="margin: 0 0 12px; font-size: 12px;">
+                  Selecionado: <strong>{{ selectedAttachmentFile.name }}</strong>
+                  ({{ formatAttachmentSize(selectedAttachmentFile.size) }})
+                </p>
+              }
+
+              @if (isLoadingAttachments()) {
+                <div class="patient-state" role="status">
+                  <div class="spinner"></div>
+                  <p>Carregando anexos...</p>
+                </div>
+              } @else if (attachments().length > 0) {
+                <div class="encounter-documents-list">
+                  @for (att of attachments(); track att.id || att.name) {
+                    <div class="encounter-doc-card">
+                      <div class="doc-card-badge badge-ex">Ax</div>
+                      <div class="doc-card-info">
+                        <div class="doc-card-title-row">
+                          <strong>{{ att.name }}</strong>
+                          <span class="doc-status-pill">{{ getAttachmentCategoryLabel(att.category) }}</span>
+                          @if (att.uploadedByRole === 'RECEPTIONIST') {
+                            <span class="doc-status-pill">Recepção</span>
+                          }
+                        </div>
+                        @if (att.description) {
+                          <div class="doc-card-meta">{{ att.description }}</div>
+                        }
+                        <div class="doc-card-meta">
+                          @if (att.authorName) {
+                            <span>Por {{ att.authorName }}</span>
+                          }
+                          @if (att.sizeBytes) {
+                            <span>{{ att.authorName ? ' · ' : '' }}{{ formatAttachmentSize(att.sizeBytes) }}</span>
+                          }
+                          @if (att.uploadedAt || att.createdAt) {
+                            <span>{{ (att.authorName || att.sizeBytes) ? ' · ' : '' }}{{ (att.uploadedAt || att.createdAt) | date:'dd/MM/yyyy HH:mm' }}</span>
+                          }
+                        </div>
+                      </div>
+                      <div class="doc-card-actions">
+                        @if (isRestrictedForCurrentRole(att)) {
+                          <span class="doc-status-pill">Restrito ao prontuário médico</span>
+                        } @else if (att.id && att.hasBinaryContent !== false) {
+                          <button
+                            type="button"
+                            class="button compact"
+                            [id]="'btn-patient-view-attachment-' + att.id"
+                            (click)="openAttachmentViewer(att)"
+                          >
+                            Visualizar
+                          </button>
+                          <button
+                            type="button"
+                            class="button compact"
+                            (click)="downloadAttachment(att)"
+                          >
+                            Baixar
+                          </button>
+                          @if (canDeleteAttachment(att)) {
+                            <button
+                              type="button"
+                              class="button compact danger"
+                              (click)="removeAttachment(att)"
+                            >
+                              Remover
+                            </button>
+                          }
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <p class="time-muted" style="margin: 8px 0 0;">Nenhum exame ou documento anexado para este paciente.</p>
+              }
+            </section>
+          </div>
         }
       </div>
+
+      <app-attachment-viewer-modal
+        [attachment]="viewingAttachment()"
+        (closed)="viewingAttachment.set(null)"
+      />
     }
   `
 })
 export class PatientProfileComponent {
   private readonly patientsService = inject(PatientsService);
   private readonly agendaService = inject(AgendaService);
+  private readonly attachmentService = inject(AttachmentService);
   private readonly clinicContext = inject(ClinicContextService);
   private readonly documentsService = inject(DocumentsService);
   readonly auth = inject(AuthService);
@@ -379,9 +543,29 @@ export class PatientProfileComponent {
   readonly viewAppointment = output<AppointmentResponseDto>();
   readonly updated = output<PatientResponseDto>();
 
-  readonly activeTab = signal<'data' | 'history'>('data');
+  readonly activeTab = signal<'data' | 'history' | 'attachments'>('data');
   readonly appointments = signal<AppointmentResponseDto[]>([]);
   readonly isLoadingAppointments = signal<boolean>(false);
+  readonly attachments = signal<AttachmentDto[]>([]);
+  readonly isLoadingAttachments = signal<boolean>(false);
+  readonly isUploadingAttachment = signal<boolean>(false);
+  readonly viewingAttachment = signal<AttachmentDto | null>(null);
+  attachmentCategory: AttachmentCategory = 'EXAM_RESULT';
+  attachmentDescription = '';
+  selectedAttachmentFile: File | null = null;
+  readonly availableAttachmentCategories = computed<{ value: AttachmentCategory; label: string }[]>(() => {
+    const all: { value: AttachmentCategory; label: string }[] = [
+      { value: 'EXAM_RESULT', label: ATTACHMENT_CATEGORY_LABELS.EXAM_RESULT },
+      { value: 'MEDICAL_REPORT', label: ATTACHMENT_CATEGORY_LABELS.MEDICAL_REPORT },
+      { value: 'PRESCRIPTION_SCAN', label: ATTACHMENT_CATEGORY_LABELS.PRESCRIPTION_SCAN },
+      { value: 'EXTERNAL_DOCUMENT', label: ATTACHMENT_CATEGORY_LABELS.EXTERNAL_DOCUMENT },
+      { value: 'OTHER', label: ATTACHMENT_CATEGORY_LABELS.OTHER }
+    ];
+    if (this.auth.currentUser()?.role === 'RECEPTIONIST') {
+      return all.filter(item => item.value === 'EXAM_RESULT' || item.value === 'EXTERNAL_DOCUMENT' || item.value === 'OTHER');
+    }
+    return all;
+  });
   readonly formatTimeShort = formatTimeShort;
 
   readonly initials = computed(() => {
@@ -406,34 +590,152 @@ export class PatientProfileComponent {
       const p = this.patient();
       if (p) {
         this.loadPatientAppointments(p.id);
+        this.loadPatientAttachments(p.id);
       } else {
         this.appointments.set([]);
+        this.attachments.set([]);
       }
     });
   }
 
-  onTabKeydown(event: KeyboardEvent, tab: 'data' | 'history'): void {
+  onTabKeydown(event: KeyboardEvent, tab: 'data' | 'history' | 'attachments'): void {
+    const order: ('data' | 'history' | 'attachments')[] = ['data', 'history', 'attachments'];
+    const currentIndex = order.indexOf(tab);
     if (event.key === 'Home') {
       event.preventDefault();
       this.activeTab.set('data');
       document.getElementById('tab-data')?.focus();
     } else if (event.key === 'End') {
       event.preventDefault();
-      this.activeTab.set('history');
-      document.getElementById('tab-history')?.focus();
+      this.activeTab.set('attachments');
+      document.getElementById('tab-attachments')?.focus();
     } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      if (tab === 'data') {
-        event.preventDefault();
-        this.activeTab.set('history');
-        document.getElementById('tab-history')?.focus();
-      }
+      const next = order[(currentIndex + 1) % order.length];
+      event.preventDefault();
+      this.activeTab.set(next);
+      document.getElementById(`tab-${next}`)?.focus();
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      if (tab === 'history') {
-        event.preventDefault();
-        this.activeTab.set('data');
-        document.getElementById('tab-data')?.focus();
-      }
+      const prev = order[(currentIndex - 1 + order.length) % order.length];
+      event.preventDefault();
+      this.activeTab.set(prev);
+      document.getElementById(`tab-${prev}`)?.focus();
     }
+  }
+
+  loadPatientAttachments(patientId: string): void {
+    this.isLoadingAttachments.set(true);
+    this.attachmentService.listByPatient(patientId).subscribe({
+      next: (list) => {
+        this.attachments.set(list || []);
+        this.isLoadingAttachments.set(false);
+      },
+      error: () => {
+        this.attachments.set([]);
+        this.isLoadingAttachments.set(false);
+      }
+    });
+  }
+
+  onAttachmentFileSelected(event: Event): void {
+    const inputEl = event.target as HTMLInputElement;
+    const file = inputEl.files?.[0] ?? null;
+    if (file && file.size > 10 * 1024 * 1024) {
+      this.toast.error('O arquivo excede o tamanho máximo permitido de 10 MB.');
+      inputEl.value = '';
+      this.selectedAttachmentFile = null;
+      return;
+    }
+    this.selectedAttachmentFile = file;
+  }
+
+  submitAttachment(p: PatientResponseDto, fileInput?: HTMLInputElement): void {
+    const file = this.selectedAttachmentFile;
+    if (!file || this.isUploadingAttachment()) return;
+
+    this.isUploadingAttachment.set(true);
+    this.attachmentService.upload(p.id, file, {
+      description: this.attachmentDescription.trim().slice(0, 250) || undefined,
+      category: this.attachmentCategory
+    }).subscribe({
+      next: (created) => {
+        this.isUploadingAttachment.set(false);
+        this.attachments.update(prev => [created, ...prev]);
+        this.selectedAttachmentFile = null;
+        this.attachmentDescription = '';
+        this.attachmentCategory = 'EXAM_RESULT';
+        if (fileInput) fileInput.value = '';
+        this.toast.success('Exame/anexo enviado com sucesso.');
+      },
+      error: (err) => {
+        this.isUploadingAttachment.set(false);
+        this.toast.error(err.error?.detail || 'Erro ao enviar anexo.');
+      }
+    });
+  }
+
+  openAttachmentViewer(att: AttachmentDto): void {
+    this.viewingAttachment.set(att);
+  }
+
+  downloadAttachment(att: AttachmentDto): void {
+    if (!att.id) return;
+    this.attachmentService.fetchContentBlob(att.id, true).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = att.name || 'anexo-paciente';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: () => this.toast.error('Erro ao baixar anexo.')
+    });
+  }
+
+  async removeAttachment(att: AttachmentDto): Promise<void> {
+    if (!att.id) return;
+    const ok = await this.dialog.confirm({
+      title: 'Remover anexo?',
+      message: `O arquivo "${att.name}" será removido permanentemente.`,
+      confirmText: 'Remover',
+      danger: true
+    });
+    if (!ok) return;
+
+    this.attachmentService.delete(att.id).subscribe({
+      next: () => {
+        this.attachments.update(prev => prev.filter(item => item.id !== att.id));
+        this.toast.success('Anexo removido.');
+      },
+      error: (err) => this.toast.error(err.error?.detail || 'Não foi possível remover o anexo.')
+    });
+  }
+
+  isRestrictedForCurrentRole(att: AttachmentDto): boolean {
+    if (this.auth.currentUser()?.role !== 'RECEPTIONIST') {
+      return false;
+    }
+    if (att.encounterId) return true;
+    return att.category === 'MEDICAL_REPORT' && att.uploadedByRole === 'DOCTOR';
+  }
+
+  canDeleteAttachment(att: AttachmentDto): boolean {
+    if (att.encounterId) return false;
+    const role = this.auth.currentUser()?.role;
+    if (role === 'RECEPTIONIST') {
+      return att.uploadedByRole === 'RECEPTIONIST';
+    }
+    return role === 'DOCTOR' || role === 'ADMIN';
+  }
+
+  getAttachmentCategoryLabel(category?: AttachmentCategory): string {
+    return category ? (ATTACHMENT_CATEGORY_LABELS[category] || 'Anexo') : 'Anexo';
+  }
+
+  formatAttachmentSize(bytes?: number | null): string {
+    return this.attachmentService.formatFileSize(bytes);
   }
 
   loadPatientAppointments(patientId: string): void {

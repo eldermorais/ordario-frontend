@@ -119,6 +119,21 @@ export interface ChartAccessLogDto {
   occurredAt: string;
 }
 
+export type AttachmentCategory =
+  | 'EXAM_RESULT'
+  | 'MEDICAL_REPORT'
+  | 'PRESCRIPTION_SCAN'
+  | 'EXTERNAL_DOCUMENT'
+  | 'OTHER';
+
+export const ATTACHMENT_CATEGORY_LABELS: Record<AttachmentCategory, string> = {
+  EXAM_RESULT: 'Resultado de Exame',
+  MEDICAL_REPORT: 'Laudo / Relatório',
+  PRESCRIPTION_SCAN: 'Receita Digitalizada',
+  EXTERNAL_DOCUMENT: 'Documento Externo',
+  OTHER: 'Outro'
+};
+
 export interface AttachmentDto {
   id?: string;
   patientId?: string;
@@ -127,9 +142,13 @@ export interface AttachmentDto {
   mimeType?: string;
   mime?: string;
   storageKey?: string;
+  sizeBytes?: number;
+  category?: AttachmentCategory;
   url?: string;
   description?: string;
   authorName?: string;
+  uploadedByRole?: string;
+  hasBinaryContent?: boolean;
   uploadedAt?: string;
   createdAt?: string;
 }

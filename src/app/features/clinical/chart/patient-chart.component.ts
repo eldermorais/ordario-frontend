@@ -4,18 +4,27 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { ClinicalService } from '../services/clinical.service';
+import { AttachmentService } from '../../../core/services/attachment.service';
 import { PatientsService } from '../../patients/services/patients.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { DialogService } from '../../../core/services/dialog.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { AttachmentViewerModalComponent } from '../../../shared/components/attachment-viewer-modal/attachment-viewer-modal.component';
 import { CpfPipe } from '../../../shared/pipes/cpf.pipe';
-import { ChartAccessLogDto, ChartSummaryDto } from '../../../models/medical.models';
+import {
+  ATTACHMENT_CATEGORY_LABELS,
+  AttachmentCategory,
+  AttachmentDto,
+  ChartAccessLogDto,
+  ChartSummaryDto
+} from '../../../models/medical.models';
 import { PatientResponseDto } from '../../../models/patient.models';
 
 @Component({
   selector: 'app-patient-chart',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent, CpfPipe],
+  imports: [CommonModule, FormsModule, IconComponent, CpfPipe, AttachmentViewerModalComponent],
   styles: [`
     .allergy-alert-card {
       background: #fff8ec !important;
@@ -258,6 +267,104 @@ import { PatientResponseDto } from '../../../models/patient.models';
           }
         </section>
 
+        <!-- Anexos e Exames Externos -->
+        <section class="clinical-section" id="chart-attachments-section" style="margin-top: 24px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+            <div>
+              <h2 style="margin: 0;">Anexos e Exames Externos</h2>
+              <small style="color: var(--muted); font-size: 12px;">Exames trazidos pelo paciente e anexos enviados nas consultas (PDF, PNG, JPG, WebP).</small>
+            </div>
+            @if (isDoctor()) {
+              <button type="button" class="button compact" id="chart-add-attachment" (click)="toggleAttachmentForm()">
+                {{ showAttachmentForm() ? 'Cancelar' : 'Anexar arquivo' }}
+              </button>
+            }
+          </div>
+
+          @if (isDoctor() && showAttachmentForm()) {
+            <form (ngSubmit)="uploadAttachment(chartFileInput)" style="background: #f6f9f7; border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 14px;">
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end;">
+                <label class="field" for="chart-attachment-file" style="margin: 0;">
+                  Arquivo (PDF ou imagem, até 10 MB) *
+                  <input
+                    #chartFileInput
+                    id="chart-attachment-file"
+                    type="file"
+                    accept=".pdf,image/png,image/jpeg,image/webp"
+                    (change)="onAttachmentSelected($event)"
+                    [disabled]="isUploadingAttachment()"
+                  />
+                </label>
+                <label class="field" for="chart-attachment-category" style="margin: 0;">
+                  Categoria
+                  <select id="chart-attachment-category" name="attachmentCategory" [(ngModel)]="attachmentCategory" [disabled]="isUploadingAttachment()">
+                    @for (cat of attachmentCategories; track cat.value) {
+                      <option [value]="cat.value">{{ cat.label }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="field" for="chart-attachment-description" style="margin: 0;">
+                  Descrição (opcional)
+                  <input id="chart-attachment-description" type="text" name="attachmentDescription" maxlength="250" [(ngModel)]="attachmentDescription" placeholder="Ex: Tomografia · Lab Imagem" [disabled]="isUploadingAttachment()" />
+                </label>
+                <button type="submit" class="button primary" id="chart-save-attachment" [disabled]="!selectedAttachmentFile || isUploadingAttachment()">
+                  {{ isUploadingAttachment() ? 'Enviando...' : 'Enviar anexo' }}
+                </button>
+              </div>
+            </form>
+          }
+
+          @if (attachments().length > 0) {
+            <div class="encounter-documents-list">
+              @for (att of attachments(); track att.id || att.name) {
+                <div class="encounter-doc-card">
+                  <div class="doc-card-badge badge-ex">Ax</div>
+                  <div class="doc-card-info">
+                    <div class="doc-card-title-row">
+                      <strong>{{ att.name }}</strong>
+                      <span class="doc-status-pill">{{ getCategoryLabel(att.category) }}</span>
+                      @if (att.uploadedByRole === 'RECEPTIONIST') {
+                        <span class="doc-status-pill">Recepção</span>
+                      }
+                    </div>
+                    @if (att.description) {
+                      <div class="doc-card-meta">{{ att.description }}</div>
+                    }
+                    <div class="doc-card-meta">
+                      @if (att.authorName) {
+                        <span>Por {{ att.authorName }}</span>
+                      }
+                      @if (att.sizeBytes) {
+                        <span>{{ att.authorName ? ' · ' : '' }}{{ formatFileSize(att.sizeBytes) }}</span>
+                      }
+                      @if (att.uploadedAt || att.createdAt) {
+                        <span>{{ (att.authorName || att.sizeBytes) ? ' · ' : '' }}{{ (att.uploadedAt || att.createdAt) | date:'dd/MM/yyyy HH:mm' }}</span>
+                      }
+                    </div>
+                  </div>
+                  @if (att.id && att.hasBinaryContent !== false) {
+                    <div class="doc-card-actions">
+                      <button type="button" class="button compact" [id]="'chart-view-attachment-' + att.id" (click)="openAttachmentViewer(att)">
+                        Visualizar
+                      </button>
+                      <button type="button" class="button compact" (click)="downloadAttachment(att)">
+                        Baixar
+                      </button>
+                      @if (isDoctor() && !att.encounterId) {
+                        <button type="button" class="button compact danger" (click)="removeAttachment(att)">
+                          Remover
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="time-muted">Nenhum exame ou anexo registrado para este paciente.</p>
+          }
+        </section>
+
         <!-- Auditoria de Acessos ao Prontuário -->
         <details class="clinical-section" id="chart-access-audit" style="margin-top: 24px;">
           <summary style="cursor: pointer; font-weight: 600;">
@@ -278,20 +385,41 @@ import { PatientResponseDto } from '../../../models/patient.models';
         </details>
       }
     </div>
+
+    <app-attachment-viewer-modal
+      [attachment]="viewingAttachment()"
+      (closed)="onViewerClosed()"
+    />
   `
 })
 export class PatientChartComponent implements OnInit {
   readonly patientId = input.required<string>();
 
   private readonly clinicalService = inject(ClinicalService);
+  private readonly attachmentService = inject(AttachmentService);
   private readonly patientsService = inject(PatientsService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly dialog = inject(DialogService);
   private readonly router = inject(Router);
 
   readonly chart = signal<ChartSummaryDto | null>(null);
   readonly patient = signal<PatientResponseDto | null>(null);
   readonly accessLogs = signal<ChartAccessLogDto[]>([]);
+  readonly attachments = signal<AttachmentDto[]>([]);
+  readonly viewingAttachment = signal<AttachmentDto | null>(null);
+  readonly showAttachmentForm = signal<boolean>(false);
+  readonly isUploadingAttachment = signal<boolean>(false);
+  attachmentCategory: AttachmentCategory = 'EXAM_RESULT';
+  attachmentDescription = '';
+  selectedAttachmentFile: File | null = null;
+  readonly attachmentCategories: { value: AttachmentCategory; label: string }[] = [
+    { value: 'EXAM_RESULT', label: ATTACHMENT_CATEGORY_LABELS.EXAM_RESULT },
+    { value: 'MEDICAL_REPORT', label: ATTACHMENT_CATEGORY_LABELS.MEDICAL_REPORT },
+    { value: 'PRESCRIPTION_SCAN', label: ATTACHMENT_CATEGORY_LABELS.PRESCRIPTION_SCAN },
+    { value: 'EXTERNAL_DOCUMENT', label: ATTACHMENT_CATEGORY_LABELS.EXTERNAL_DOCUMENT },
+    { value: 'OTHER', label: ATTACHMENT_CATEGORY_LABELS.OTHER }
+  ];
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
 
@@ -342,6 +470,7 @@ export class PatientChartComponent implements OnInit {
         this.chart.set(chart);
         this.isLoading.set(false);
         this.loadAccessLogs(pid);
+        this.loadAttachments(pid);
       },
       error: (err) => {
         this.isLoading.set(false);
@@ -354,6 +483,112 @@ export class PatientChartComponent implements OnInit {
     this.clinicalService.listAccessLogs(patientId)
       .pipe(catchError(() => of([])))
       .subscribe((logs) => this.accessLogs.set(logs));
+  }
+
+  loadAttachments(patientId: string): void {
+    this.attachmentService.listByPatient(patientId)
+      .pipe(catchError(() => of([])))
+      .subscribe((items) => this.attachments.set(items));
+  }
+
+  toggleAttachmentForm(): void {
+    this.showAttachmentForm.update(v => !v);
+    if (!this.showAttachmentForm()) {
+      this.selectedAttachmentFile = null;
+      this.attachmentDescription = '';
+      this.attachmentCategory = 'EXAM_RESULT';
+    }
+  }
+
+  onAttachmentSelected(event: Event): void {
+    const inputEl = event.target as HTMLInputElement;
+    const file = inputEl.files?.[0] ?? null;
+    if (file && file.size > 10 * 1024 * 1024) {
+      this.toast.error('O arquivo excede o tamanho máximo permitido de 10 MB.');
+      inputEl.value = '';
+      this.selectedAttachmentFile = null;
+      return;
+    }
+    this.selectedAttachmentFile = file;
+  }
+
+  uploadAttachment(fileInput?: HTMLInputElement): void {
+    const file = this.selectedAttachmentFile;
+    if (!file || this.isUploadingAttachment()) return;
+    const pid = this.patientId();
+    this.isUploadingAttachment.set(true);
+    this.attachmentService.upload(pid, file, {
+      description: this.attachmentDescription.trim().slice(0, 250) || undefined,
+      category: this.attachmentCategory
+    }).subscribe({
+      next: (created) => {
+        this.isUploadingAttachment.set(false);
+        this.attachments.update(prev => [created, ...prev]);
+        this.showAttachmentForm.set(false);
+        this.selectedAttachmentFile = null;
+        this.attachmentDescription = '';
+        this.attachmentCategory = 'EXAM_RESULT';
+        if (fileInput) fileInput.value = '';
+        this.toast.success('Anexo enviado ao prontuário.');
+      },
+      error: (err) => {
+        this.isUploadingAttachment.set(false);
+        this.toast.error(err.error?.detail || 'Erro ao enviar anexo.');
+      }
+    });
+  }
+
+  openAttachmentViewer(att: AttachmentDto): void {
+    this.viewingAttachment.set(att);
+  }
+
+  onViewerClosed(): void {
+    this.viewingAttachment.set(null);
+    this.loadAccessLogs(this.patientId());
+  }
+
+  downloadAttachment(att: AttachmentDto): void {
+    if (!att.id) return;
+    this.attachmentService.fetchContentBlob(att.id, true).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = att.name || 'anexo-clinico';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this.loadAccessLogs(this.patientId());
+      },
+      error: () => this.toast.error('Erro ao baixar anexo.')
+    });
+  }
+
+  async removeAttachment(att: AttachmentDto): Promise<void> {
+    if (!att.id) return;
+    const ok = await this.dialog.confirm({
+      title: 'Remover anexo?',
+      message: `O arquivo "${att.name}" será removido permanentemente do prontuário.`,
+      confirmText: 'Remover',
+      danger: true
+    });
+    if (!ok) return;
+    this.attachmentService.delete(att.id).subscribe({
+      next: () => {
+        this.attachments.update(prev => prev.filter(item => item.id !== att.id));
+        this.toast.success('Anexo removido.');
+      },
+      error: (err) => this.toast.error(err.error?.detail || 'Não foi possível remover o anexo.')
+    });
+  }
+
+  getCategoryLabel(category?: AttachmentCategory): string {
+    return category ? (ATTACHMENT_CATEGORY_LABELS[category] || 'Anexo') : 'Anexo';
+  }
+
+  formatFileSize(bytes?: number | null): string {
+    return this.attachmentService.formatFileSize(bytes);
   }
 
   toggleAllergyForm(): void {

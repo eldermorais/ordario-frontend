@@ -40,5 +40,4 @@ export interface UserUpdateDto {
   role: UserRole;
   professionalId?: string | null;
   assignedUnitIds: string[];
-  version: number;
 }

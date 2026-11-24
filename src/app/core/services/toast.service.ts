@@ -6,7 +6,7 @@ import { Injectable, signal } from '@angular/core';
 export class ToastService {
   readonly message = signal<string | null>(null);
   readonly isVisible = signal<boolean>(false);
-  readonly type = signal<'success' | 'error' | 'info'>('info');
+  readonly type = signal<'success' | 'error' | 'warning' | 'info'>('info');
 
   private timer: any = null;
 
@@ -22,11 +22,15 @@ export class ToastService {
     this.showWithType(text, 'error', durationMs);
   }
 
+  warning(text: string, durationMs = 4000): void {
+    this.showWithType(text, 'warning', durationMs);
+  }
+
   info(text: string, durationMs = 4000): void {
     this.showWithType(text, 'info', durationMs);
   }
 
-  private showWithType(text: string, type: 'success' | 'error' | 'info', durationMs = 4000): void {
+  private showWithType(text: string, type: 'success' | 'error' | 'warning' | 'info', durationMs = 4000): void {
     if (this.timer) {
       clearTimeout(this.timer);
     }

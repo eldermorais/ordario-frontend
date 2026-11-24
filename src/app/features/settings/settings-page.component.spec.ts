@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { provideRouter, ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { SettingsPageComponent } from './settings-page.component';
@@ -89,6 +90,7 @@ describe('SettingsPageComponent', () => {
   const mockUsers: UserResponseDto[] = [
     {
       id: 'usr-1',
+      clinicId: 'c-1', version: 1,
       name: 'Carlos Administrador',
       email: 'admin@vidativa.com.br',
       role: 'ADMIN',
@@ -97,6 +99,7 @@ describe('SettingsPageComponent', () => {
     },
     {
       id: 'usr-2',
+      clinicId: 'c-1', version: 1,
       name: 'Maria Recepcionista',
       email: 'maria@vidativa.com.br',
       role: 'RECEPTIONIST',
@@ -114,9 +117,14 @@ describe('SettingsPageComponent', () => {
       updateUnit: vi.fn().mockReturnValue(of(mockUnits[0])),
       toggleUnitActive: vi.fn().mockReturnValue(of({ ...mockUnits[0], active: false })),
       listProfessionals: vi.fn().mockReturnValue(of(mockProfessionals)),
+      createProfessional: vi.fn().mockReturnValue(of(mockProfessionals[0])),
+      updateProfessional: vi.fn().mockReturnValue(of(mockProfessionals[0])),
       toggleProfessionalActive: vi.fn().mockReturnValue(of({ ...mockProfessionals[0], active: false })),
       listProcedures: vi.fn().mockReturnValue(of(mockProcedures)),
+      createProcedure: vi.fn().mockReturnValue(of(mockProcedures[0])),
+      updateProcedure: vi.fn().mockReturnValue(of(mockProcedures[0])),
       listSpecialties: vi.fn().mockReturnValue(of(mockSpecialties)),
+      createSpecialty: vi.fn().mockReturnValue(of(mockSpecialties[0])),
       listUsers: vi.fn().mockReturnValue(of(mockUsers)),
       createUser: vi.fn().mockReturnValue(of(mockUsers[1])),
       updateUser: vi.fn().mockReturnValue(of(mockUsers[1])),
@@ -131,12 +139,11 @@ describe('SettingsPageComponent', () => {
     };
 
     mockDialog = {
-      confirm: vi.fn().mockResolvedValue(true),
-      prompt: vi.fn().mockResolvedValue('novaSenha123')
+      confirm: vi.fn().mockResolvedValue(true)
     };
 
     mockClinicContext = {
-      currentClinic: vi.fn().mockReturnValue({ id: 'c-1', name: 'Clínica Vida Ativa' })
+      currentClinic: signal(mockClinic)
     };
 
     await TestBed.configureTestingModule({
@@ -324,5 +331,86 @@ describe('SettingsPageComponent', () => {
       expect.stringContaining('redefinida com sucesso')
     );
     expect(component.userToResetPassword()).toBeNull();
+  });
+
+  it('should create and update a professional via C03 drawer', () => {
+    const fixture = TestBed.createComponent(SettingsPageComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    component.openCreateDoctorDrawer();
+    expect(component.isDoctorDrawerOpen()).toBe(true);
+    expect(component.editingDoctorId()).toBeNull();
+
+    component.doctorForm.fullName = 'Dr. Lucas Mendes';
+    component.doctorForm.council = 'CRM';
+    component.doctorForm.licenseNumber = '998877';
+    component.doctorForm.licenseState = 'sp';
+    component.doctorForm.specialtyIds = ['spec-1'];
+    component.doctorForm.unitIds = ['u-1'];
+    component.saveDoctor();
+
+    expect(mockSettingsService.createProfessional).toHaveBeenCalledWith(expect.objectContaining({
+      fullName: 'Dr. Lucas Mendes',
+      licenseState: 'SP',
+      specialtyIds: ['spec-1'],
+      unitIds: ['u-1']
+    }));
+    expect(component.isDoctorDrawerOpen()).toBe(false);
+
+    component.openEditDoctorDrawer(mockProfessionals[0]);
+    expect(component.editingDoctorId()).toBe('doc-1');
+    component.doctorForm.fullName = 'Dra. Ana Silva Atualizada';
+    component.saveDoctor();
+
+    expect(mockSettingsService.updateProfessional).toHaveBeenCalledWith('doc-1', expect.objectContaining({
+      fullName: 'Dra. Ana Silva Atualizada'
+    }));
+  });
+
+  it('should create, edit and toggle procedures and prevent duplicate specialties (C04)', async () => {
+    const fixture = TestBed.createComponent(SettingsPageComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    component.openCreateProcedureDrawer();
+    expect(component.isProcedureDrawerOpen()).toBe(true);
+
+    component.procedureForm.code = 'cons-derm';
+    component.procedureForm.name = 'Consulta Dermatológica';
+    component.procedureForm.durationMinutes = 40;
+    component.procedureForm.priceReals = 320.5;
+    component.saveProcedure();
+
+    expect(mockSettingsService.createProcedure).toHaveBeenCalledWith(expect.objectContaining({
+      code: 'CONS-DERM',
+      name: 'Consulta Dermatológica',
+      durationMinutes: 40,
+      priceCents: 32050
+    }));
+
+    component.openEditProcedureDrawer(mockProcedures[0]);
+    expect(component.editingProcedureId()).toBe('p-1');
+    component.procedureForm.name = 'Consulta Cardiológica Especial';
+    component.saveProcedure();
+    expect(mockSettingsService.updateProcedure).toHaveBeenCalledWith('p-1', expect.objectContaining({
+      name: 'Consulta Cardiológica Especial'
+    }));
+
+    component.toggleProcedureStatus(mockProcedures[0]);
+    await Promise.resolve();
+    expect(mockSettingsService.updateProcedure).toHaveBeenCalledWith('p-1', expect.objectContaining({
+      active: false
+    }));
+
+    component.openCreateSpecialtyDrawer();
+    component.specialtyNameInput = 'Cardiologia';
+    component.saveSpecialty();
+    expect(mockToast.error).toHaveBeenCalledWith('Já existe uma especialidade cadastrada com este nome.');
+    expect(mockSettingsService.createSpecialty).not.toHaveBeenCalled();
+
+    component.specialtyNameInput = 'Dermatologia';
+    component.saveSpecialty();
+    expect(mockSettingsService.createSpecialty).toHaveBeenCalledWith({ name: 'Dermatologia', active: true });
   });
 });

@@ -11,7 +11,7 @@ import { DialogService } from '../../../core/services/dialog.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { AppointmentResponseDto, AppointmentStatus } from '../../../models/scheduling.models';
-import { formatLocalDate } from '../../../shared/utils/date-utils';
+import { formatLocalDate, formatTimeShort } from '../../../shared/utils/date-utils';
 
 @Component({
   selector: 'app-encounter-list',
@@ -55,7 +55,9 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
           Buscar paciente
           <input
             type="search"
-            [(ngModel)]="searchQuery"
+            id="encounter-search"
+            [ngModel]="searchQuery()"
+            (ngModelChange)="searchQuery.set($event)"
             placeholder="Nome do paciente"
             autocomplete="off"
           />
@@ -63,13 +65,21 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
 
         <label class="field">
           Status
-          <select [(ngModel)]="statusFilter">
+          <select id="encounter-status" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event)">
             <option value="all">Todos os status</option>
             <option value="WAITING">Aguardando atendimento</option>
             <option value="IN_PROGRESS">Em atendimento</option>
             <option value="FINISHED">Finalizados</option>
           </select>
         </label>
+
+        @if (searchQuery() || statusFilter() !== 'all') {
+          <div style="display: flex; align-items: flex-end;">
+            <button type="button" class="button" id="encounter-clear-filters" (click)="clearFilters()">
+              Limpar filtros
+            </button>
+          </div>
+        }
       </div>
 
       <!-- Contadores Clínicos -->
@@ -123,10 +133,14 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
                   <tr>
                     <td>
                       <strong>{{ appt.patientName }}</strong>
-                      <small>Nasc: {{ appt.patientDob | date:'dd/MM/yyyy' }}</small>
+                      @if (appt.patientDob) {
+                        <small>Nasc: {{ appt.patientDob | date:'dd/MM/yyyy' }}</small>
+                      } @else if (appt.unitName) {
+                        <small class="time-muted">{{ appt.unitName }}</small>
+                      }
                     </td>
                     <td>
-                      <strong>{{ appt.time }}</strong>
+                      <strong>{{ formatTimeShort(appt.time) }}</strong>
                       @if (appt.arrivalAt) {
                         <small>Chegada: {{ appt.arrivalAt | date:'HH:mm' }}</small>
                       } @else {
@@ -140,7 +154,7 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
                       <app-status-badge [status]="appt.status" />
                     </td>
                     <td>
-                      <div class="row-actions">
+                      <div class="row-actions" style="display: flex; gap: 6px; flex-wrap: wrap;">
                         <button
                           type="button"
                           class="table-action"
@@ -200,8 +214,9 @@ export class EncounterListComponent implements OnInit {
   readonly appointments = signal<AppointmentResponseDto[]>([]);
   readonly isLoading = signal<boolean>(false);
 
-  searchQuery = '';
-  statusFilter = 'all';
+  readonly searchQuery = signal<string>('');
+  readonly statusFilter = signal<string>('all');
+  readonly formatTimeShort = formatTimeShort;
 
   readonly activeEncounterAppointment = computed(() => {
     return this.appointments().find(a => a.status === AppointmentStatus.IN_PROGRESS) ?? null;
@@ -221,8 +236,8 @@ export class EncounterListComponent implements OnInit {
 
   readonly filteredAppointments = computed(() => {
     let list = this.appointments();
-    const query = this.searchQuery.trim().toLowerCase();
-    const status = this.statusFilter;
+    const query = this.searchQuery().trim().toLowerCase();
+    const status = this.statusFilter();
 
     if (query) {
       list = list.filter(a => a.patientName.toLowerCase().includes(query));
@@ -232,8 +247,13 @@ export class EncounterListComponent implements OnInit {
       list = list.filter(a => a.status === status);
     }
 
-    return list;
+    return [...list].sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   });
+
+  clearFilters(): void {
+    this.searchQuery.set('');
+    this.statusFilter.set('all');
+  }
 
   constructor() {
     effect(() => {

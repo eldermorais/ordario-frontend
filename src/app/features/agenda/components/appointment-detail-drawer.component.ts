@@ -16,7 +16,7 @@ import {
 } from '../../../models/scheduling.models';
 import { ToastService } from '../../../core/services/toast.service';
 import { DialogService } from '../../../core/services/dialog.service';
-import { formatLocalDate } from '../../../shared/utils/date-utils';
+import { formatLocalDate, formatTimeShort } from '../../../shared/utils/date-utils';
 
 @Component({
   selector: 'app-appointment-detail-drawer',
@@ -30,16 +30,26 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
       width="520px"
       (closed)="close()"
     >
-      @if (appointment(); as a) {
+      @if (currentAppointment(); as a) {
         <div class="panel-body">
+          @if (errorMessage()) {
+            <div class="form-error" role="alert" style="margin-bottom: 16px;">
+              {{ errorMessage() }}
+            </div>
+          }
+
           <!-- Resumo do Paciente -->
           <div class="patient-summary">
             <app-avatar [initials]="getInitials(a.patientName)" color="teal" size="large" />
             <h3>{{ a.patientName }}</h3>
             <app-status-badge [status]="a.status" />
-            <p class="detail-birth">
-              Nascimento: {{ a.patientDob | date:'dd/MM/yyyy' }} · Tel: {{ a.patientPhone || 'Não informado' }}
-            </p>
+            @if (a.patientDob || a.patientPhone) {
+              <p class="detail-birth">
+                @if (a.patientDob) { Nascimento: {{ a.patientDob | date:'dd/MM/yyyy' }} }
+                @if (a.patientDob && a.patientPhone) { · }
+                @if (a.patientPhone) { Tel: {{ a.patientPhone }} }
+              </p>
+            }
             <button
               type="button"
               class="table-action"
@@ -56,24 +66,24 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
             <dd><strong>{{ a.doctorName }}</strong> · {{ a.procedureName }}</dd>
 
             <dt>Data e Horário</dt>
-            <dd>{{ a.date | date:'EEEE, dd/MM/yyyy' }} às <strong>{{ a.time }}</strong> ({{ a.durationMinutes }} min)</dd>
+            <dd>{{ formatWeekdayDate(a.date) }} às <strong>{{ formatTimeShort(a.time) }}</strong> ({{ a.durationMinutes }} min)</dd>
 
             <dt>Unidade de Atendimento</dt>
             <dd>{{ a.unitName }}</dd>
 
             @if (a.arrivalAt) {
               <dt>Horário de Chegada</dt>
-              <dd><strong>{{ a.arrivalAt | date:'HH:mm:ss' }}</strong> (registrado na recepção)</dd>
+              <dd><strong>{{ a.arrivalAt | date:'HH:mm' }}</strong> (registrado na recepção)</dd>
             }
 
             @if (a.startedAt) {
               <dt>Início do Atendimento</dt>
-              <dd>{{ a.startedAt | date:'HH:mm:ss' }}</dd>
+              <dd>{{ a.startedAt | date:'HH:mm' }}</dd>
             }
 
             @if (a.finishedAt) {
               <dt>Finalização</dt>
-              <dd>{{ a.finishedAt | date:'HH:mm:ss' }}</dd>
+              <dd>{{ a.finishedAt | date:'HH:mm' }}</dd>
             }
 
             @if (a.departureReason) {
@@ -237,8 +247,8 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
                 @for (log of historyLogs(); track log.id) {
                   <li>
                     <strong>{{ log.action }}</strong>
-                    <time>{{ log.timestamp | date:'dd/MM/yyyy HH:mm:ss' }}</time>
-                    <span>Operador: {{ log.performedBy }}</span>
+                    <time>{{ (log.occurredAt || log.timestamp) | date:'dd/MM/yyyy HH:mm' }}</time>
+                    <span>Operador: {{ log.author || log.performedBy || 'Sistema' }}</span>
                     @if (log.details) {
                       <p>{{ log.details }}</p>
                     }
@@ -286,7 +296,9 @@ export class AppointmentDetailDrawerComponent {
   readonly updated = output<AppointmentResponseDto>();
   readonly closed = output<void>();
 
+  readonly currentAppointment = signal<AppointmentResponseDto | null>(null);
   readonly historyLogs = signal<AppointmentHistoryLogDto[]>([]);
+  readonly errorMessage = signal<string | null>(null);
   readonly isCancelling = signal<boolean>(false);
   readonly isSubmittingCancel = signal<boolean>(false);
   readonly isActionBusy = signal<boolean>(false);
@@ -294,10 +306,13 @@ export class AppointmentDetailDrawerComponent {
 
   cancelReason = '';
   promptReason = '';
+  readonly formatTimeShort = formatTimeShort;
 
   constructor() {
     effect(() => {
       const a = this.appointment();
+      this.currentAppointment.set(a);
+      this.errorMessage.set(null);
       this.isCancelling.set(false);
       this.activePromptAction.set(null);
       this.cancelReason = '';
@@ -311,6 +326,18 @@ export class AppointmentDetailDrawerComponent {
         this.historyLogs.set([]);
       }
     });
+  }
+
+  formatWeekdayDate(dateStr: string): string {
+    if (!dateStr) return '';
+    try {
+      const d = new Date(dateStr + 'T12:00:00');
+      const weekday = d.toLocaleDateString('pt-BR', { weekday: 'long' });
+      const formatted = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      return `${weekday}, ${formatted}`;
+    } catch {
+      return dateStr;
+    }
   }
 
   isToday(dateStr: string): boolean {
@@ -355,50 +382,69 @@ export class AppointmentDetailDrawerComponent {
 
   confirmAppointment(a: AppointmentResponseDto): void {
     this.isActionBusy.set(true);
+    this.errorMessage.set(null);
     this.receptionService.confirmAppointment(a.id).subscribe({
       next: (updated) => {
         this.isActionBusy.set(false);
+        this.currentAppointment.set(updated);
         this.toast.success('Consulta confirmada com sucesso.');
         this.updated.emit(updated);
         this.reloadHistory(a.id);
       },
       error: (err) => {
         this.isActionBusy.set(false);
-        this.toast.error(err.error?.detail || err.error?.message || 'Erro ao confirmar consulta.');
+        const msg = err.error?.detail || err.error?.message || 'Erro ao confirmar consulta.';
+        this.errorMessage.set(msg);
+        this.toast.error(msg);
       }
     });
   }
 
   checkinAppointment(a: AppointmentResponseDto): void {
     this.isActionBusy.set(true);
+    this.errorMessage.set(null);
     this.receptionService.checkin(a.id).subscribe({
       next: (updated) => {
         this.isActionBusy.set(false);
+        this.currentAppointment.set(updated);
         this.toast.success('Chegada registrada! Paciente aguardando atendimento.');
         this.updated.emit(updated);
         this.reloadHistory(a.id);
       },
       error: (err) => {
         this.isActionBusy.set(false);
-        this.toast.error(err.error?.detail || err.error?.message || 'Erro ao registrar chegada.');
+        const msg = err.error?.detail || err.error?.message || 'Erro ao registrar chegada.';
+        this.errorMessage.set(msg);
+        this.toast.error(msg);
       }
     });
   }
 
-  markAbsent(a: AppointmentResponseDto): void {
-    if (!confirm(`Confirmar registro de não comparecimento (falta) para ${a.patientName}?`)) return;
+  async markAbsent(a: AppointmentResponseDto): Promise<void> {
+    const ok = await this.dialog.confirm({
+      title: 'Registrar falta?',
+      message: `Confirmar registro de não comparecimento (falta) para ${a.patientName}?`,
+      confirmText: 'Registrar falta',
+      cancelText: 'Voltar',
+      danger: true
+    });
+    if (!ok) return;
 
     this.isActionBusy.set(true);
+    this.errorMessage.set(null);
     this.receptionService.markAbsent(a.id).subscribe({
       next: (updated) => {
         this.isActionBusy.set(false);
+        this.currentAppointment.set(updated);
         this.toast.success('Falta registrada.');
         this.updated.emit(updated);
         this.reloadHistory(a.id);
       },
       error: (err) => {
         this.isActionBusy.set(false);
-        this.toast.error(err.error?.detail || err.error?.message || 'Erro ao registrar falta.');
+        const msg = err.error?.detail || err.error?.message || 'Erro ao registrar falta.';
+        this.errorMessage.set(msg);
+        this.toast.error(msg);
       }
     });
   }
@@ -417,6 +463,7 @@ export class AppointmentDetailDrawerComponent {
     if (!this.promptReason.trim()) return;
 
     this.isActionBusy.set(true);
+    this.errorMessage.set(null);
     const reason = this.promptReason.trim();
 
     if (this.activePromptAction() === 'undo') {
@@ -424,13 +471,16 @@ export class AppointmentDetailDrawerComponent {
         next: (updated) => {
           this.isActionBusy.set(false);
           this.activePromptAction.set(null);
+          this.currentAppointment.set(updated);
           this.toast.success('Check-in desfeito com sucesso.');
           this.updated.emit(updated);
           this.reloadHistory(a.id);
         },
         error: (err) => {
           this.isActionBusy.set(false);
-          this.toast.error(err.error?.detail || err.error?.message || 'Erro ao desfazer check-in.');
+          const msg = err.error?.detail || err.error?.message || 'Erro ao desfazer check-in.';
+          this.errorMessage.set(msg);
+          this.toast.error(msg);
         }
       });
     } else if (this.activePromptAction() === 'departure') {
@@ -438,13 +488,16 @@ export class AppointmentDetailDrawerComponent {
         next: (updated) => {
           this.isActionBusy.set(false);
           this.activePromptAction.set(null);
+          this.currentAppointment.set(updated);
           this.toast.success('Desistência registrada.');
           this.updated.emit(updated);
           this.reloadHistory(a.id);
         },
         error: (err) => {
           this.isActionBusy.set(false);
-          this.toast.error(err.error?.detail || err.error?.message || 'Erro ao registrar desistência.');
+          const msg = err.error?.detail || err.error?.message || 'Erro ao registrar desistência.';
+          this.errorMessage.set(msg);
+          this.toast.error(msg);
         }
       });
     }
@@ -454,27 +507,32 @@ export class AppointmentDetailDrawerComponent {
     if (!this.cancelReason.trim()) return;
 
     this.isSubmittingCancel.set(true);
+    this.errorMessage.set(null);
     this.agendaService.cancel(a.id, {
-      reason: this.cancelReason.trim(),
-      version: a.version
+      reason: this.cancelReason.trim()
     }).subscribe({
       next: (res) => {
         this.isSubmittingCancel.set(false);
         this.isCancelling.set(false);
+        this.currentAppointment.set(res);
         this.toast.success('Consulta cancelada.');
         this.cancelled.emit(res);
+        this.reloadHistory(a.id);
         this.close();
       },
       error: (err) => {
         this.isSubmittingCancel.set(false);
-        this.toast.error(err.error?.detail || err.error?.message || 'Não foi possível cancelar a consulta.');
+        const msg = err.error?.detail || err.error?.message || 'Não foi possível cancelar a consulta.';
+        this.errorMessage.set(msg);
+        this.toast.error(msg);
       }
     });
   }
 
   private reloadHistory(id: string): void {
     this.agendaService.getHistory(id).subscribe({
-      next: (logs) => this.historyLogs.set(logs)
+      next: (logs) => this.historyLogs.set(logs),
+      error: () => {}
     });
   }
 

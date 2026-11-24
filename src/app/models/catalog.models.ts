@@ -1,8 +1,9 @@
 export interface SpecialtyDto {
   id?: string;
   name: string;
-  code: string;
+  code?: string;
   description?: string;
+  active?: boolean;
 }
 
 export interface ProcedureDto {
@@ -10,6 +11,7 @@ export interface ProcedureDto {
   clinicId?: string;
   name: string;
   code: string;
+  description?: string;
   defaultDurationMinutes?: number;
   durationMinutes?: number;
   priceCents?: number;
@@ -26,7 +28,11 @@ export interface ProfessionalResponseDto {
   council?: string;
   professionalCouncil: string;
   licenseNumber?: string;
+  licenseState?: string;
   registrationNumber: string;
+  phone?: string;
+  email?: string;
+  note?: string;
   color: string;
   initials: string;
   specialtyId?: string;
@@ -35,6 +41,20 @@ export interface ProfessionalResponseDto {
   unitIds?: string[];
   active: boolean;
   version?: number;
+}
+
+export interface ProfessionalUpsertDto {
+  fullName: string;
+  displayName?: string;
+  council?: string;
+  licenseNumber?: string;
+  licenseState?: string;
+  phone?: string;
+  email?: string;
+  color?: string;
+  note?: string;
+  specialtyIds?: string[];
+  unitIds?: string[];
 }
 
 export interface ProfessionalRequestDto {
@@ -70,16 +90,17 @@ export interface AvailabilityRuleDto {
 
 export interface ScheduleBlockDto {
   id?: string;
-  clinicId: string;
+  clinicId?: string;
   unitId?: string | null;
   professionalId?: string | null;
-  scope: 'CLINIC' | 'UNIT' | 'PROFESSIONAL';
+  scope: 'ALL_UNITS' | 'UNIT' | 'CLINIC' | 'PROFESSIONAL';
   startDate: string;
   endDate: string;
   startTime?: string | null;
   endTime?: string | null;
+  allDay?: boolean;
   reason: string;
-  active: boolean;
+  active?: boolean;
 }
 
 export interface EligibleSlotDto {

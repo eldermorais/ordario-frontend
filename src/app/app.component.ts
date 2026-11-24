@@ -9,6 +9,7 @@ import { SidebarComponent } from './shared/components/app-shell/sidebar.componen
 import { TopbarComponent } from './shared/components/app-shell/topbar.component';
 import { ToastComponent } from './shared/components/toast/toast.component';
 import { ConfirmModalComponent } from './shared/components/confirm-modal/confirm-modal.component';
+import { QuickCommandPaletteComponent } from './shared/components/quick-command-palette/quick-command-palette.component';
 
 @Component({
   selector: 'app-root',
@@ -19,7 +20,8 @@ import { ConfirmModalComponent } from './shared/components/confirm-modal/confirm
     SidebarComponent,
     TopbarComponent,
     ToastComponent,
-    ConfirmModalComponent
+    ConfirmModalComponent,
+    QuickCommandPaletteComponent
   ],
   template: `
     @if (isLoginPage()) {
@@ -37,6 +39,7 @@ import { ConfirmModalComponent } from './shared/components/confirm-modal/confirm
     <!-- Feedback e diálogos globais -->
     <app-toast />
     <app-confirm-modal />
+    <app-quick-command-palette />
   `
 })
 export class AppComponent {

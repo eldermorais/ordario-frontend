@@ -1,4 +1,4 @@
-export type ChargeStatus = 'PENDING' | 'PAID' | 'PARTIALLY_PAID' | 'REFUNDED' | 'CANCELLED';
+export type ChargeStatus = 'PENDING' | 'PAID' | 'PARTIAL' | 'PARTIALLY_PAID' | 'REFUNDED' | 'CANCELLED';
 export type PaymentMethod = 'PIX' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'CASH' | 'BANK_TRANSFER';
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
@@ -13,6 +13,7 @@ export const CHARGE_STATUS_LABELS: Record<ChargeStatus, string> = {
   PENDING: 'Pendente',
   PAID: 'Pago',
   PARTIALLY_PAID: 'Parcialmente pago',
+  PARTIAL: 'Parcialmente pago',
   REFUNDED: 'Estornado',
   CANCELLED: 'Cancelado'
 };

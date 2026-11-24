@@ -29,6 +29,12 @@ export const routes: Routes = [
       import('./features/patients/patients-page.component').then((m) => m.PatientsPageComponent)
   },
   {
+    path: 'pacientes/:id',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/patients/patients-page.component').then((m) => m.PatientsPageComponent)
+  },
+  {
     path: 'recepcao',
     canActivate: [authGuard, roleGuard(['ADMIN', 'RECEPTIONIST'])],
     loadComponent: () =>

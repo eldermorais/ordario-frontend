@@ -6,12 +6,15 @@ import { of } from 'rxjs';
 import { DocumentPrintPreviewComponent } from './document-print-preview.component';
 import { DocumentsService } from '../services/documents.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { DialogService } from '../../../core/services/dialog.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { DocumentResponseDto } from '../../../models/document.models';
 
 describe('DocumentPrintPreviewComponent', () => {
   let documentsService: DocumentsService;
   let toastService: ToastService;
+  let dialogService: DialogService;
+  let authService: AuthService;
 
   const mockCompletedDoc: DocumentResponseDto = {
     id: 'doc-1',
@@ -50,6 +53,8 @@ describe('DocumentPrintPreviewComponent', () => {
 
     documentsService = TestBed.inject(DocumentsService);
     toastService = TestBed.inject(ToastService);
+    dialogService = TestBed.inject(DialogService);
+    authService = TestBed.inject(AuthService);
   });
 
   it('should create the component', () => {
@@ -88,12 +93,12 @@ describe('DocumentPrintPreviewComponent', () => {
     vi.useRealTimers();
   });
 
-  it('should cancel document with reason', () => {
+  it('should cancel document with reason', async () => {
     const fixture = TestBed.createComponent(DocumentPrintPreviewComponent);
     fixture.componentRef.setInput('document', mockCompletedDoc);
     const component = fixture.componentInstance;
 
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(dialogService, 'confirm').mockResolvedValue(true);
     const cancelSpy = vi.spyOn(documentsService, 'cancel').mockReturnValue(of({
       ...mockCompletedDoc,
       status: 'CANCELLED',
@@ -101,11 +106,24 @@ describe('DocumentPrintPreviewComponent', () => {
     }));
 
     component.cancelReason = 'Erro de dosagem';
-    component.confirmCancelDocument(mockCompletedDoc);
+    await component.confirmCancelDocument(mockCompletedDoc);
 
     expect(cancelSpy).toHaveBeenCalledWith('doc-1', {
       reason: 'Erro de dosagem',
       version: 1
     });
+  });
+
+  it('should require recipientChecked to send WhatsApp and restrict author actions to DOCTOR', () => {
+    const fixture = TestBed.createComponent(DocumentPrintPreviewComponent);
+    fixture.componentRef.setInput('document', mockCompletedDoc);
+    const component = fixture.componentInstance;
+
+    expect(component.recipientChecked()).toBe(false);
+    component.confirmSendWhatsapp();
+    expect(component.isSendingWhatsapp()).toBe(false);
+
+    vi.spyOn(authService, 'isDoctor').mockReturnValue(false);
+    expect(component.canPerformAuthorActions()).toBe(false);
   });
 });

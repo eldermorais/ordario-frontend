@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import {
   ConfirmationEligibilityDto,
   ConfirmationReminderDto,
@@ -9,6 +9,10 @@ import {
   SendReminderRequestDto,
   SimulateResponseRequestDto
 } from '../../../models/confirmations.models';
+
+function normalizeReminder(reminder: ConfirmationReminderDto): ConfirmationReminderDto {
+  return { ...reminder, state: reminder.state.toLowerCase() as ConfirmationReminderDto['state'] };
+}
 
 @Injectable({
   providedIn: 'root'
@@ -26,20 +30,22 @@ export class ConfirmationsService {
 
   checkEligibility(appointmentId: string, requireWindow = true): Observable<ConfirmationEligibilityDto> {
     const params = new HttpParams().set('requireWindow', requireWindow.toString());
-    return this.http.get<ConfirmationEligibilityDto>(`/api/confirmations/eligibility/${appointmentId}`, { params });
+    return this.http.get<ConfirmationEligibilityDto>(`/api/confirmations/eligibility/${appointmentId}`, { params }).pipe(
+      map(result => ({ ...result, currentReminder: result.currentReminder ? normalizeReminder(result.currentReminder) : undefined }))
+    );
   }
 
   prepareReminder(appointmentId: string, manual = false): Observable<ConfirmationReminderDto> {
     const params = new HttpParams().set('manual', manual.toString());
-    return this.http.post<ConfirmationReminderDto>(`/api/confirmations/prepare/${appointmentId}`, null, { params });
+    return this.http.post<ConfirmationReminderDto>(`/api/confirmations/prepare/${appointmentId}`, null, { params }).pipe(map(normalizeReminder));
   }
 
   sendReminder(reminderId: string, dto: SendReminderRequestDto): Observable<ConfirmationReminderDto> {
-    return this.http.post<ConfirmationReminderDto>(`/api/confirmations/send/${reminderId}`, dto);
+    return this.http.post<ConfirmationReminderDto>(`/api/confirmations/send/${reminderId}`, dto).pipe(map(normalizeReminder));
   }
 
   recordResponse(reminderId: string, dto: SimulateResponseRequestDto): Observable<ConfirmationReminderDto> {
-    return this.http.post<ConfirmationReminderDto>(`/api/confirmations/response/${reminderId}`, dto);
+    return this.http.post<ConfirmationReminderDto>(`/api/confirmations/response/${reminderId}`, dto).pipe(map(normalizeReminder));
   }
 
   closeRescheduleRequest(requestId: string, reason: string): Observable<RescheduleRequestDto> {

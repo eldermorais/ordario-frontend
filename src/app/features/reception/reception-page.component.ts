@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit, computed, effect, inject, signal } from '
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Subscription, interval } from 'rxjs';
+import { Subscription, forkJoin, interval } from 'rxjs';
 import { ReceptionService } from './services/reception.service';
 import { ClinicContextService } from '../../core/context/clinic-context.service';
 import { AgendaService } from '../agenda/services/agenda.service';
@@ -16,7 +16,7 @@ import { AppointmentDetailDrawerComponent } from '../agenda/components/appointme
 import { QueueItemDto, ReceptionMetricsDto } from '../../models/reception.models';
 import { ProfessionalResponseDto } from '../../models/catalog.models';
 import { AppointmentResponseDto, AppointmentStatus } from '../../models/scheduling.models';
-import { formatLocalDate } from '../../shared/utils/date-utils';
+import { formatLocalDate, formatTimeShort } from '../../shared/utils/date-utils';
 
 @Component({
   selector: 'app-reception-page',
@@ -151,7 +151,7 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
         aria-label="Filtrar previstos para chegar"
       >
         <span>Previstos para chegar <app-icon name="calendar" [size]="17" /></span>
-        <strong>{{ metrics()?.expectedCount ?? 0 }}</strong>
+        <strong>{{ metrics()?.expected ?? metrics()?.expectedCount ?? 0 }}</strong>
       </button>
 
       <button
@@ -162,7 +162,7 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
         aria-label="Filtrar aguardando atendimento"
       >
         <span>Aguardando <app-icon name="clock" [size]="17" /></span>
-        <strong>{{ metrics()?.waitingCount ?? 0 }}</strong>
+        <strong>{{ metrics()?.waiting ?? metrics()?.waitingCount ?? 0 }}</strong>
       </button>
 
       <button
@@ -173,7 +173,7 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
         aria-label="Filtrar em atendimento"
       >
         <span>Em atendimento <app-icon name="reception" [size]="17" /></span>
-        <strong>{{ metrics()?.inProgressCount ?? 0 }}</strong>
+        <strong>{{ metrics()?.inProgress ?? metrics()?.inProgressCount ?? 0 }}</strong>
       </button>
 
       <button
@@ -184,7 +184,7 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
         aria-label="Filtrar finalizados"
       >
         <span>Finalizados <app-icon name="check" [size]="17" /></span>
-        <strong>{{ metrics()?.finishedCount ?? 0 }}</strong>
+        <strong>{{ metrics()?.finished ?? metrics()?.finishedCount ?? 0 }}</strong>
       </button>
 
       <button
@@ -195,7 +195,7 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
         aria-label="Filtrar faltas"
       >
         <span>Faltas <app-icon name="info" [size]="17" /></span>
-        <strong>{{ metrics()?.absentCount ?? 0 }}</strong>
+        <strong>{{ metrics()?.absent ?? metrics()?.absentCount ?? 0 }}</strong>
       </button>
     </div>
     <p class="counter-caption">
@@ -293,7 +293,7 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
                     <small>{{ item.procedureName }}</small>
                   </td>
                   <td>
-                    <strong>{{ item.scheduledTime }}</strong>
+                    <strong>{{ formatTimeShort(item.scheduledTime) }}</strong>
                     @if (canCheckin(item)) {
                       @if (isLate(item.scheduledTime)) {
                         <div class="arrival-late">
@@ -307,7 +307,7 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
                   </td>
                   <td>
                     @if (item.arrivalAt) {
-                      <strong>{{ item.arrivalAt | date:'HH:mm:ss' }}</strong>
+                      <strong>{{ item.arrivalAt | date:'HH:mm' }}</strong>
                     } @else if (isArrivedOrAfter(item.status)) {
                       <span class="missing-time">Não registrado</span>
                     } @else {
@@ -416,6 +416,7 @@ export class ReceptionPageComponent implements OnInit, OnDestroy {
   readonly activeItem = signal<QueueItemDto | null>(null);
   readonly selectedAppointment = signal<AppointmentResponseDto | null>(null);
   readonly reasonAction = signal<'undo' | 'departure'>('undo');
+  readonly formatTimeShort = formatTimeShort;
 
   searchQuery = '';
   selectedDoctorId = 'all';
@@ -423,6 +424,7 @@ export class ReceptionPageComponent implements OnInit, OnDestroy {
   sortOrder: 'scheduled' | 'arrival' = 'scheduled';
 
   private refreshSub: Subscription | null = null;
+  private loadSeq = 0;
   currentTime = Date.now();
   readonly currentClock = signal<string>('');
 
@@ -477,7 +479,8 @@ export class ReceptionPageComponent implements OnInit, OnDestroy {
     this.updateClock();
 
     this.agendaService.getProfessionals(true).subscribe({
-      next: (docs) => this.doctors.set(docs)
+      next: (docs) => this.doctors.set(docs),
+      error: () => {}
     });
 
     // Timer a cada 15 segundos para atualizar os tempos de espera em tempo real
@@ -512,22 +515,32 @@ export class ReceptionPageComponent implements OnInit, OnDestroy {
 
   loadQueueData(showSpinner = true): void {
     const unitId = this.context.selectedUnitId();
-    if (!unitId) return;
+    if (!unitId) {
+      this.queue.set([]);
+      this.metrics.set(null);
+      this.isLoading.set(false);
+      return;
+    }
 
+    const seq = ++this.loadSeq;
     if (showSpinner) this.isLoading.set(true);
 
-    this.receptionService.getQueue(unitId, this.selectedDate()).subscribe({
-      next: (q) => {
-        this.queue.set(q);
+    const date = this.selectedDate();
+    forkJoin({
+      queue: this.receptionService.getQueue(unitId, date),
+      metrics: this.receptionService.getMetrics(unitId, date)
+    }).subscribe({
+      next: ({ queue, metrics }) => {
+        if (seq !== this.loadSeq) return;
+        this.queue.set(queue);
+        this.metrics.set(metrics);
         if (showSpinner) this.isLoading.set(false);
       },
       error: () => {
-        if (showSpinner) this.isLoading.set(false);
+        if (seq === this.loadSeq && showSpinner) {
+          this.isLoading.set(false);
+        }
       }
-    });
-
-    this.receptionService.getMetrics(unitId, this.selectedDate()).subscribe({
-      next: (m) => this.metrics.set(m)
     });
   }
 

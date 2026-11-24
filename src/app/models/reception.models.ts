@@ -24,14 +24,19 @@ export interface QueueItemDto {
 }
 
 export interface ReceptionMetricsDto {
-  unitId: string;
-  date: string;
-  expectedCount: number;
-  waitingCount: number;
-  inProgressCount: number;
-  finishedCount: number;
-  absentCount: number;
-  averageWaitMinutes: number;
+  unitId?: string;
+  date?: string;
+  expected?: number;
+  waiting?: number;
+  inProgress?: number;
+  finished?: number;
+  absent?: number;
+  expectedCount?: number;
+  waitingCount?: number;
+  inProgressCount?: number;
+  finishedCount?: number;
+  absentCount?: number;
+  averageWaitMinutes?: number;
 }
 
 export interface CheckinRequestDto {

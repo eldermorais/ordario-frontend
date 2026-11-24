@@ -75,8 +75,9 @@ describe('DocumentsPageComponent', () => {
       content: [{ id: 'pat-1', name: 'Maria Silva', cpf: '12345678900' } as any],
       totalElements: 1,
       totalPages: 1,
-      size: 10,
-      number: 0
+      pageSize: 10,
+      pageNumber: 0,
+      last: true
     }));
 
     vi.spyOn(documentsService, 'listDocuments').mockReturnValue(of(mockDocs));
@@ -135,5 +136,20 @@ describe('DocumentsPageComponent', () => {
 
     expect(component.previewDocument()?.id).toBe('doc-1');
     expect(component.isEditing()).toBe(false);
+  });
+
+  it('should clear selected patientId along with all other filters', () => {
+    const fixture = TestBed.createComponent(DocumentsPageComponent);
+    const component = fixture.componentInstance;
+    component.ngOnInit();
+    component.selectedPatientId.set('pat-1');
+    component.filterType.set('CERTIFICATE');
+    component.filterStatus.set('COMPLETED');
+
+    component.clearFilters();
+
+    expect(component.selectedPatientId()).toBe('');
+    expect(component.filterType()).toBe('all');
+    expect(component.filterStatus()).toBe('all');
   });
 });

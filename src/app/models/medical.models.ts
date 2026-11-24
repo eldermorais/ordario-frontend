@@ -94,31 +94,43 @@ export interface FinalizeEncounterDto {
 
 export interface AllergyDto {
   id?: string;
-  patientId: string;
+  patientId?: string;
   status: 'UNKNOWN' | 'DENIED' | 'REGISTERED';
   text?: string;
   authorName?: string;
+  occurredAt?: string;
   registeredAt?: string;
 }
 
 export interface MedicationDto {
   id?: string;
-  patientId: string;
+  patientId?: string;
   status: 'UNKNOWN' | 'DENIED' | 'REGISTERED';
   text?: string;
   authorName?: string;
+  occurredAt?: string;
   registeredAt?: string;
+}
+
+export interface ChartAccessLogDto {
+  id: string;
+  doctorName?: string;
+  origin: string;
+  occurredAt: string;
 }
 
 export interface AttachmentDto {
   id?: string;
-  patientId: string;
+  patientId?: string;
   encounterId?: string | null;
   name: string;
-  mime: string;
+  mimeType?: string;
+  mime?: string;
+  storageKey?: string;
   url?: string;
   description?: string;
   authorName?: string;
+  uploadedAt?: string;
   createdAt?: string;
 }
 

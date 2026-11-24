@@ -7,7 +7,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const token = authService.token();
 
   // Se houver token e a rota for da API (exceto o próprio login público)
-  if (token && !req.url.includes('/api/auth/login')) {
+  if (token && req.url.startsWith('/api') && !req.url.includes('/api/auth/login')) {
     req = req.clone({
       setHeaders: {
         Authorization: `Bearer ${token}`

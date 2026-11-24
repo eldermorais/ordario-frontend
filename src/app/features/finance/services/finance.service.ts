@@ -17,11 +17,12 @@ import {
 export class FinanceService {
   private readonly http = inject(HttpClient);
 
-  listCharges(patientId?: string, appointmentId?: string, status?: ChargeStatus): Observable<ChargeResponseDto[]> {
+  listCharges(patientId?: string, appointmentId?: string, status?: ChargeStatus, unitId?: string): Observable<ChargeResponseDto[]> {
     let params = new HttpParams();
     if (patientId) params = params.set('patientId', patientId);
     if (appointmentId) params = params.set('appointmentId', appointmentId);
     if (status) params = params.set('status', status);
+    if (unitId) params = params.set('unitId', unitId);
 
     return this.http.get<ChargeResponseDto[]>('/api/finance/charges', { params });
   }

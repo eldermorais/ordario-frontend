@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -45,11 +45,6 @@ interface FinanceTableRow {
     ChargeCreateDrawerComponent
   ],
   styles: [`
-    .finance-metrics {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
-    }
     .finance-metrics > div {
       padding: 16px 20px;
       border: 1px solid var(--line);
@@ -249,18 +244,16 @@ interface FinanceTableRow {
       </div>
 
       <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 24px; flex-wrap: wrap;">
-        <button type="button" class="button primary" (click)="loadData()">
-          Aplicar filtros
-        </button>
         <button type="button" class="button" (click)="clearFilters()">
           Limpar filtros
         </button>
         <span style="font-size: 12px; color: var(--muted); margin-left: 6px;">
-          Período da consulta. Recebidos inclui pagamentos parciais e desconta estornos.
+          Filtros aplicados automaticamente · Datas consideram a data da consulta.
         </span>
       </div>
 
       <!-- Métricas Consolidadas -->
+      <p style="font-size: 12px; color: var(--muted);">Totais gerais da clínica ou unidade selecionada, sem aplicar os filtros da lista. Recebidos inclui pagamentos parciais.</p>
       <div class="finance-metrics" style="margin-bottom: 24px;">
         <div>
           <span>Pendentes</span>
@@ -294,6 +287,10 @@ interface FinanceTableRow {
             <p>Crie uma cobrança administrativa ou ajuste os filtros.</p>
           </div>
         } @else {
+          <div class="finance-filtered-summary" style="padding: 12px 20px; border-bottom: 1px solid var(--line); background: #fafcfa; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <strong style="color: var(--ink);">{{ filteredSummaryText() }}</strong>
+            <span>Os cartões acima mostram o total da unidade selecionada.</span>
+          </div>
           <div class="table-scroll">
             <table class="patient-table finance-table">
               <thead>
@@ -383,7 +380,7 @@ interface FinanceTableRow {
       [isOpen]="selectedCharge() !== null"
       [charge]="selectedCharge()"
       (closed)="closeChargeDetails()"
-      (updated)="onChargeUpdated()"
+      (updated)="onChargeUpdated($event)"
     />
 
     <app-charge-create-drawer
@@ -427,6 +424,17 @@ export class FinancePageComponent implements OnInit {
   filterStatus = 'all';
   filterMethod = 'all';
 
+  private hasInitialized = false;
+
+  constructor() {
+    effect(() => {
+      const unitId = this.context.selectedUnitId();
+      if (this.hasInitialized && unitId !== undefined) {
+        this.loadData();
+      }
+    });
+  }
+
   ngOnInit(): void {
     this.loadCatalogFilters();
 
@@ -435,16 +443,19 @@ export class FinancePageComponent implements OnInit {
       if (params['patient']) {
         this.searchPatient = params['patient'];
       }
+      this.hasInitialized = true;
       this.loadData();
     });
   }
 
   loadCatalogFilters(): void {
     this.agendaService.getProfessionals(true).subscribe({
-      next: (docs) => this.doctors.set(docs)
+      next: (docs) => this.doctors.set(docs),
+      error: () => {}
     });
     this.agendaService.getProcedures(true).subscribe({
-      next: (procs) => this.procedures.set(procs)
+      next: (procs) => this.procedures.set(procs),
+      error: () => {}
     });
   }
 
@@ -467,7 +478,7 @@ export class FinancePageComponent implements OnInit {
 
     forkJoin({
       metrics: this.financeService.getMetrics(unitId || undefined),
-      charges: this.financeService.listCharges(),
+      charges: this.financeService.listCharges(undefined, undefined, undefined, unitId || undefined),
       appointments: this.agendaService.listAppointments(unitId || undefined, undefined, undefined, this.startDate, this.endDate)
     }).subscribe({
       next: ({ metrics, charges, appointments }) => {
@@ -491,15 +502,21 @@ export class FinancePageComponent implements OnInit {
           });
         }
 
-        // 2. Cobranças avulsas (sem consulta atrelada)
+        // 2. Cobranças avulsas (sem consulta atrelada) no período e unidade
         for (const charge of charges) {
           if (!charge.appointmentId) {
+            if (unitId && charge.unitId && charge.unitId !== unitId) continue;
+            const localDate = charge.createdAt
+              ? new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(charge.createdAt))
+              : '';
+            if (this.startDate && localDate && localDate < this.startDate) continue;
+            if (this.endDate && localDate && localDate > this.endDate) continue;
             rows.push({
               id: 'charge-' + charge.id,
               patientId: charge.patientId,
               patientName: charge.patientName,
               patientPhone: '',
-              dateStr: charge.createdAt ? charge.createdAt.substring(0, 10) : '',
+              dateStr: localDate || (charge.createdAt ? charge.createdAt.substring(0, 10) : ''),
               doctorName: charge.doctorName || '—',
               procedureName: charge.procedureName || charge.description || 'Cobrança Avulsa',
               charge: charge
@@ -576,6 +593,14 @@ export class FinancePageComponent implements OnInit {
     return c.remainingCents ?? c.remainingAmountCents ?? 0;
   }
 
+  filteredSummaryText(): string {
+    const rows = this.filteredRows();
+    const count = rows.length;
+    const netCents = rows.reduce((sum, r) => sum + (r.charge ? this.getNetCents(r.charge) : 0), 0);
+    const formatted = (netCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    return `${count} ${count === 1 ? 'registro no filtro atual' : 'registros no filtro atual'} · Líquido filtrado: ${formatted}`;
+  }
+
   getStatusLabel(status: any): string {
     return CHARGE_STATUS_LABELS[status as keyof typeof CHARGE_STATUS_LABELS] || status;
   }
@@ -610,7 +635,10 @@ export class FinancePageComponent implements OnInit {
     this.loadData();
   }
 
-  onChargeUpdated(): void {
+  onChargeUpdated(updatedCharge?: ChargeResponseDto): void {
+    if (updatedCharge) {
+      this.selectedCharge.set(updatedCharge);
+    }
     this.loadData();
   }
 }

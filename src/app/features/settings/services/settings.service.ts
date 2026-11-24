@@ -16,6 +16,7 @@ import {
 import {
   ProcedureDto,
   ProfessionalResponseDto,
+  ProfessionalUpsertDto,
   SpecialtyDto
 } from '../../../models/catalog.models';
 
@@ -85,31 +86,42 @@ export class SettingsService {
   }
 
   // --- Catálogo ---
+  private mapProfessional(p: ProfessionalResponseDto): ProfessionalResponseDto {
+    const regNum = p.registrationNumber || (p.licenseNumber ? `${p.licenseNumber}${p.licenseState ? '-' + p.licenseState : ''}` : '');
+    return {
+      ...p,
+      name: p.name || p.displayName || p.fullName || '',
+      specialtyId: p.specialtyId || (p.specialties && p.specialties[0]?.id) || '',
+      specialtyName: p.specialtyName || (p.specialties && p.specialties.map(s => s.name).join(', ')) || 'Não informada',
+      professionalCouncil: p.professionalCouncil || p.council || 'CRM',
+      registrationNumber: regNum,
+      color: p.color || 'teal'
+    };
+  }
+
   listProfessionals(activeOnly?: boolean): Observable<ProfessionalResponseDto[]> {
     let params = new HttpParams();
     if (activeOnly !== undefined) params = params.set('activeOnly', activeOnly.toString());
     return this.http.get<ProfessionalResponseDto[]>('/api/catalog/professionals', { params }).pipe(
-      map(list => list.map(p => ({
-        ...p,
-        name: p.name || p.displayName || p.fullName || '',
-        specialtyName: p.specialtyName || (p.specialties && p.specialties[0]?.name) || '',
-        professionalCouncil: p.professionalCouncil || p.council || 'CRM',
-        registrationNumber: p.registrationNumber || (p.licenseNumber ? `${p.licenseNumber}` : ''),
-        color: p.color || 'teal'
-      })))
+      map(list => list.map(p => this.mapProfessional(p)))
+    );
+  }
+
+  createProfessional(dto: ProfessionalUpsertDto): Observable<ProfessionalResponseDto> {
+    return this.http.post<ProfessionalResponseDto>('/api/catalog/professionals', dto).pipe(
+      map(p => this.mapProfessional(p))
+    );
+  }
+
+  updateProfessional(id: string, dto: ProfessionalUpsertDto): Observable<ProfessionalResponseDto> {
+    return this.http.put<ProfessionalResponseDto>(`/api/catalog/professionals/${id}`, dto).pipe(
+      map(p => this.mapProfessional(p))
     );
   }
 
   toggleProfessionalActive(id: string): Observable<ProfessionalResponseDto> {
     return this.http.patch<ProfessionalResponseDto>(`/api/catalog/professionals/${id}/toggle-active`, {}).pipe(
-      map(p => ({
-        ...p,
-        name: p.name || p.displayName || p.fullName || '',
-        specialtyName: p.specialtyName || (p.specialties && p.specialties[0]?.name) || '',
-        professionalCouncil: p.professionalCouncil || p.council || 'CRM',
-        registrationNumber: p.registrationNumber || (p.licenseNumber ? `${p.licenseNumber}` : ''),
-        color: p.color || 'teal'
-      }))
+      map(p => this.mapProfessional(p))
     );
   }
 
@@ -119,7 +131,19 @@ export class SettingsService {
     return this.http.get<ProcedureDto[]>('/api/catalog/procedures', { params });
   }
 
+  createProcedure(dto: ProcedureDto): Observable<ProcedureDto> {
+    return this.http.post<ProcedureDto>('/api/catalog/procedures', dto);
+  }
+
+  updateProcedure(id: string, dto: ProcedureDto): Observable<ProcedureDto> {
+    return this.http.put<ProcedureDto>(`/api/catalog/procedures/${id}`, dto);
+  }
+
   listSpecialties(): Observable<SpecialtyDto[]> {
     return this.http.get<SpecialtyDto[]>('/api/catalog/specialties');
+  }
+
+  createSpecialty(dto: SpecialtyDto): Observable<SpecialtyDto> {
+    return this.http.post<SpecialtyDto>('/api/catalog/specialties', dto);
   }
 }

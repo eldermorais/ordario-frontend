@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import {
   CloseReturnTaskDto,
   LinkReturnAppointmentDto,
@@ -8,6 +8,10 @@ import {
   ReturnTaskDetailDto,
   ReturnTaskResponseDto
 } from '../../../models/returns.models';
+
+function normalizeTask(task: ReturnTaskResponseDto): ReturnTaskResponseDto {
+  return { ...task, status: task.status.toLowerCase() as ReturnTaskResponseDto['status'] };
+}
 
 @Injectable({
   providedIn: 'root'
@@ -26,27 +30,27 @@ export class ReturnsService {
     let params = new HttpParams();
     if (filters?.unitId && filters.unitId !== 'all') params = params.set('unitId', filters.unitId);
     if (filters?.doctorId && filters.doctorId !== 'all') params = params.set('doctorId', filters.doctorId);
-    if (filters?.status && filters.status !== 'all') params = params.set('status', filters.status);
+    if (filters?.status && filters.status !== 'all') params = params.set('status', filters.status.toUpperCase());
     if (filters?.from) params = params.set('from', filters.from);
     if (filters?.to) params = params.set('to', filters.to);
     if (filters?.query) params = params.set('query', filters.query.trim());
 
-    return this.http.get<ReturnTaskResponseDto[]>('/api/returns', { params });
+    return this.http.get<ReturnTaskResponseDto[]>('/api/returns', { params }).pipe(map(tasks => tasks.map(normalizeTask)));
   }
 
   getTaskDetail(id: string): Observable<ReturnTaskDetailDto> {
-    return this.http.get<ReturnTaskDetailDto>(`/api/returns/${id}`);
+    return this.http.get<ReturnTaskDetailDto>(`/api/returns/${id}`).pipe(map(detail => ({ ...detail, task: normalizeTask(detail.task) })));
   }
 
   linkAppointment(id: string, dto: LinkReturnAppointmentDto): Observable<ReturnTaskResponseDto> {
-    return this.http.post<ReturnTaskResponseDto>(`/api/returns/${id}/link`, dto);
+    return this.http.post<ReturnTaskResponseDto>(`/api/returns/${id}/link`, dto).pipe(map(normalizeTask));
   }
 
   closeTask(id: string, dto: CloseReturnTaskDto): Observable<ReturnTaskResponseDto> {
-    return this.http.post<ReturnTaskResponseDto>(`/api/returns/${id}/close`, dto);
+    return this.http.post<ReturnTaskResponseDto>(`/api/returns/${id}/close`, dto).pipe(map(normalizeTask));
   }
 
   reopenTask(id: string, dto: ReopenReturnTaskDto): Observable<ReturnTaskResponseDto> {
-    return this.http.post<ReturnTaskResponseDto>(`/api/returns/${id}/reopen`, dto);
+    return this.http.post<ReturnTaskResponseDto>(`/api/returns/${id}/reopen`, dto).pipe(map(normalizeTask));
   }
 }

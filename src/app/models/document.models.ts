@@ -146,3 +146,40 @@ export interface Cid10Dto {
   isFrequent?: boolean;
 }
 
+export interface PrescriptionTemplateCreateDto {
+  name: string;
+  category?: string;
+  generalNotes?: string;
+  items: DocumentItemDto[];
+}
+
+export interface PrescriptionTemplateDto {
+  id: string;
+  name: string;
+  category?: string;
+  generalNotes?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  items: DocumentItemDto[];
+}
+
+export interface PrescriptionFavoriteItemCreateDto {
+  label?: string;
+  name: string;
+  presentation?: string;
+  dose?: string;
+  route?: string;
+  frequency?: string;
+  duration?: string;
+  quantity?: string;
+  notes?: string;
+}
+
+export interface PrescriptionFavoriteItemDto extends PrescriptionFavoriteItemCreateDto {
+  id: string;
+  usageCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+

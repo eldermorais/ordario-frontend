@@ -4,15 +4,17 @@ import {
   EventEmitter,
   HostListener,
   Input,
+  OnChanges,
   OnDestroy,
   OnInit,
   Output,
+  SimpleChanges,
   inject,
   signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Subject, Subscription } from 'rxjs';
-import { debounceTime, distinctUntilChanged, switchMap } from 'rxjs/operators';
+import { Subject, Subscription, of } from 'rxjs';
+import { catchError, debounceTime, switchMap } from 'rxjs/operators';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { MedicineCatalogDto } from '../../../models/document.models';
 import { MedicineCatalogService } from '../services/medicine-catalog.service';
@@ -27,6 +29,7 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
         <input
           type="text"
           class="med-input"
+          [class.has-value]="!!query.trim()"
           [placeholder]="placeholder"
           [disabled]="disabled"
           [value]="query"
@@ -34,14 +37,31 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
           (focus)="onFocus()"
           (keydown)="onKeydown($event)"
           autocomplete="off"
+          role="combobox"
+          [attr.aria-expanded]="isOpen()"
+          aria-autocomplete="list"
         />
-        <span class="med-input-icon">
-          @if (isLoading()) {
-            <span class="med-spinner"></span>
-          } @else {
-            <app-icon [name]="'search'" [size]="16" />
+        <div class="med-input-actions">
+          @if (!disabled && query) {
+            <button
+              type="button"
+              class="med-input-clear"
+              aria-label="Limpar busca de medicamento"
+              title="Limpar busca"
+              (mousedown)="$event.preventDefault()"
+              (click)="clearQuery()"
+            >
+              <app-icon [name]="'close'" [size]="14" />
+            </button>
           }
-        </span>
+          <span class="med-input-icon" aria-hidden="true">
+            @if (isLoading()) {
+              <span class="med-spinner"></span>
+            } @else {
+              <app-icon [name]="'search'" [size]="16" />
+            }
+          </span>
+        </div>
       </div>
 
       @if (isOpen() && (items().length > 0 || hasSearched())) {
@@ -53,7 +73,8 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
 
           <div class="med-dropdown-list">
             @for (item of items(); track item.id; let idx = $index) {
-              <div
+              <button
+                type="button"
                 class="med-dropdown-item"
                 [class.is-selected]="selectedIndex() === idx"
                 (mouseenter)="selectedIndex.set(idx)"
@@ -84,7 +105,7 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
                     <span class="med-mfr">· {{ item.manufacturer }}</span>
                   }
                 </div>
-              </div>
+              </button>
             }
 
             @if (items().length === 0 && hasSearched()) {
@@ -95,20 +116,28 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
           </div>
 
           @if (query.trim().length > 0) {
-            <div class="med-dropdown-footer" (click)="useCustomTerm()">
+            <button type="button" class="med-dropdown-footer" (click)="useCustomTerm()">
               <app-icon [name]="'plus'" [size]="14" />
               <span>Usar <strong>"{{ query }}"</strong> como fórmula manipulada ou medicamento avulso</span>
               <kbd>Enter</kbd>
-            </div>
+            </button>
           }
         </div>
       }
     </div>
   `,
   styles: [`
+    :host {
+      display: block;
+      width: 100%;
+    }
+    :host-context(.field) .med-autocomplete-container {
+      margin-top: 9px;
+    }
     .med-autocomplete-container {
       position: relative;
       width: 100%;
+      min-width: 0;
     }
     .med-input-wrapper {
       position: relative;
@@ -117,22 +146,69 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
       width: 100%;
     }
     .med-input {
+      display: block;
       width: 100%;
-      padding-right: 36px !important;
+      max-width: 100%;
+      box-sizing: border-box;
+      margin-top: 0 !important;
+      min-height: 44px;
+      padding: 11px 64px 11px 12px;
+      background: #fff;
+      border: 1px solid #d3ddd6;
+      border-radius: 7px;
+      color: var(--ink, #233735);
+      font: inherit;
+      font-size: 14px;
+      line-height: 1.4;
+      text-overflow: ellipsis;
     }
-    .med-input-icon {
+    .med-input::placeholder {
+      color: var(--muted, #677874);
+      opacity: 0.85;
+    }
+    .med-input:focus {
+      border-color: var(--primary, #17665b);
+    }
+    .med-input.has-value {
+      border-color: var(--primary, #17665b);
+      background: #f8fbfa;
+    }
+    .med-input-actions {
       position: absolute;
-      right: 12px;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
       display: flex;
       align-items: center;
-      color: var(--muted, #64748b);
+      gap: 6px;
+    }
+    .med-input-clear {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border: 0;
+      border-radius: 50%;
+      background: #eaf0ed;
+      color: var(--ink, #233735);
+      padding: 0;
+      cursor: pointer;
+    }
+    .med-input-clear:hover {
+      background: #dce6e1;
+    }
+    .med-input-icon {
+      display: flex;
+      align-items: center;
+      color: var(--muted, #677874);
       pointer-events: none;
     }
     .med-spinner {
       width: 14px;
       height: 14px;
-      border: 2px solid var(--line, #e2e8f0);
-      border-top-color: var(--primary, #0d9488);
+      border: 2px solid var(--line, #e2e9e6);
+      border-top-color: var(--primary, #17665b);
       border-radius: 50%;
       animation: spin 0.6s linear infinite;
     }
@@ -144,11 +220,11 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
       top: calc(100% + 4px);
       left: 0;
       right: 0;
-      background: #ffffff;
-      border: 1px solid var(--line, #cbd5e1);
-      border-radius: 8px;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
-      z-index: 100;
+      background: #fff;
+      border: 1px solid var(--line, #e2e9e6);
+      border-radius: 10px;
+      box-shadow: 0 10px 26px rgba(18, 52, 42, 0.12);
+      z-index: 60;
       max-height: 340px;
       display: flex;
       flex-direction: column;
@@ -156,14 +232,14 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
     }
     .med-dropdown-header {
       padding: 8px 12px;
-      background: #f8fafc;
-      border-bottom: 1px solid var(--line, #e2e8f0);
+      background: #f8faf8;
+      border-bottom: 1px solid var(--line, #e2e9e6);
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 11px;
       font-weight: 700;
-      color: var(--muted, #64748b);
+      color: var(--muted, #677874);
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
@@ -172,17 +248,21 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
       max-height: 260px;
     }
     .med-dropdown-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      border-bottom: 1px solid #f0f4f1;
+      background: #fff;
       padding: 10px 14px;
       cursor: pointer;
-      border-bottom: 1px solid #f1f5f9;
-      transition: background-color 0.12s ease;
     }
     .med-dropdown-item:last-child {
       border-bottom: none;
     }
     .med-dropdown-item:hover,
     .med-dropdown-item.is-selected {
-      background-color: #f0fdfa;
+      background: #eaf3ee;
     }
     .med-item-top {
       display: flex;
@@ -192,32 +272,34 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
     }
     .med-item-name {
       font-size: 14px;
-      color: var(--ink, #0f172a);
+      font-weight: 600;
+      color: var(--ink, #233735);
     }
     .med-badge {
       font-size: 11px;
       font-weight: 600;
       padding: 2px 7px;
       border-radius: 4px;
-      background: #f1f5f9;
-      color: #475569;
+      background: #eef2f0;
+      color: var(--ink, #233735);
+      white-space: nowrap;
     }
     .badge-generic {
-      background: #e0f2fe;
-      color: #0369a1;
+      background: var(--blue, #edf3fd);
+      color: #3b5c89;
     }
     .badge-reference {
-      background: #dcfce7;
-      color: #15803d;
+      background: var(--teal, #eaf6f1);
+      color: var(--primary-dark, #105247);
     }
     .badge-similar {
-      background: #f3f4f6;
-      color: #4b5563;
+      background: #eef0ef;
+      color: #52635f;
     }
     .med-item-details {
-      margin-top: 4px;
+      margin-top: 3px;
       font-size: 12px;
-      color: var(--muted, #64748b);
+      color: var(--muted, #677874);
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
@@ -225,49 +307,54 @@ import { MedicineCatalogService } from '../services/medicine-catalog.service';
     }
     .med-presentation {
       font-weight: 500;
-      color: #334155;
+      color: var(--ink, #233735);
     }
     .med-empty {
-      padding: 18px 14px;
+      padding: 16px 14px;
       font-size: 13px;
-      color: var(--muted, #64748b);
+      color: var(--muted, #677874);
       text-align: center;
     }
     .med-dropdown-footer {
-      padding: 9px 12px;
-      background: #f8fafc;
-      border-top: 1px solid var(--line, #e2e8f0);
+      width: 100%;
+      border: 0;
+      border-top: 1px solid var(--line, #e2e9e6);
+      padding: 10px 14px;
+      background: #f8faf8;
       display: flex;
       align-items: center;
       gap: 8px;
       font-size: 12px;
-      color: var(--primary, #0d9488);
+      font-weight: 500;
+      color: var(--primary, #17665b);
+      text-align: left;
       cursor: pointer;
-      transition: background 0.15s;
     }
     .med-dropdown-footer:hover {
-      background: #edfafa;
+      background: #eaf6f1;
     }
     .med-dropdown-footer kbd {
       margin-left: auto;
-      font-size: 10px;
-      background: #e2e8f0;
-      padding: 2px 5px;
-      border-radius: 3px;
-      color: #475569;
+      font-size: 11px;
+      background: #e2e9e6;
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--ink, #233735);
     }
   `]
 })
-export class MedicineSearchAutocompleteComponent implements OnInit, OnDestroy {
+export class MedicineSearchAutocompleteComponent implements OnInit, OnChanges, OnDestroy {
   private medicineCatalogService = inject(MedicineCatalogService);
   private elementRef = inject(ElementRef);
 
   @Input() value = '';
   @Input() placeholder = 'Buscar por nome comercial ou princípio ativo (Anvisa)...';
   @Input() disabled = false;
+  @Input() clearOnSelect = false;
 
   @Output() valueChange = new EventEmitter<string>();
   @Output() medicineSelected = new EventEmitter<MedicineCatalogDto>();
+  @Output() customTermSubmitted = new EventEmitter<string>();
 
   query = '';
   items = signal<MedicineCatalogDto[]>([]);
@@ -278,30 +365,40 @@ export class MedicineSearchAutocompleteComponent implements OnInit, OnDestroy {
 
   private searchSubject = new Subject<string>();
   private searchSub?: Subscription;
+  private searchFailed = false;
 
   ngOnInit(): void {
     this.query = this.value || '';
 
     this.searchSub = this.searchSubject.pipe(
       debounceTime(250),
-      distinctUntilChanged(),
       switchMap(term => {
         this.isLoading.set(true);
-        return this.medicineCatalogService.search(term, 10);
+        this.searchFailed = false;
+        return this.medicineCatalogService.search(term, 10).pipe(
+          catchError(() => {
+            this.searchFailed = true;
+            return of([]);
+          })
+        );
       })
     ).subscribe({
       next: (results) => {
         this.items.set(results);
         this.isLoading.set(false);
-        this.hasSearched.set(true);
+        this.hasSearched.set(!this.searchFailed);
         this.selectedIndex.set(results.length > 0 ? 0 : -1);
-      },
-      error: () => {
-        this.items.set([]);
-        this.isLoading.set(false);
-        this.hasSearched.set(true);
       }
     });
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['value']) {
+      const nextValue = changes['value'].currentValue || '';
+      if (nextValue !== this.query) {
+        this.query = nextValue;
+      }
+    }
   }
 
   ngOnDestroy(): void {
@@ -368,15 +465,39 @@ export class MedicineSearchAutocompleteComponent implements OnInit, OnDestroy {
   }
 
   selectMedicine(item: MedicineCatalogDto): void {
-    this.query = item.name;
-    this.valueChange.emit(this.query);
     this.medicineSelected.emit(item);
+    if (this.clearOnSelect) {
+      this.query = '';
+      this.valueChange.emit('');
+    } else {
+      this.query = item.name;
+      this.valueChange.emit(this.query);
+    }
     this.isOpen.set(false);
   }
 
   useCustomTerm(): void {
-    this.valueChange.emit(this.query);
+    const term = this.query.trim();
+    if (!term) {
+      this.isOpen.set(false);
+      return;
+    }
+    this.customTermSubmitted.emit(term);
+    if (this.clearOnSelect) {
+      this.query = '';
+      this.valueChange.emit('');
+    } else {
+      this.valueChange.emit(this.query);
+    }
     this.isOpen.set(false);
+  }
+
+  clearQuery(): void {
+    this.query = '';
+    this.items.set([]);
+    this.hasSearched.set(false);
+    this.isOpen.set(false);
+    this.valueChange.emit('');
   }
 
   @HostListener('document:click', ['$event'])

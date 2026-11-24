@@ -15,16 +15,12 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
         <h2>{{ title }}</h2>
         <p>{{ detail }}</p>
 
-        @if (code) {
-          <small class="history-example">Código do erro: {{ code }}</small>
-        }
-
         <div class="forbidden-info">
-          <span>Perfil logado atualmente: <strong>{{ auth.currentUser()?.role || 'Não identificado' }}</strong></span>
+          <span>Perfil logado atualmente: <strong>{{ roleLabel() }}</strong></span>
           <p>Caso precise de acesso a este módulo ou ação, solicite a alteração de permissão ao Administrador da Clínica.</p>
         </div>
 
-        <div class="heading-actions" style="margin-top: 24px;">
+        <div class="forbidden-actions">
           <button type="button" class="button primary" (click)="goHome()">
             Voltar para a página inicial
           </button>
@@ -48,6 +44,13 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
     .forbidden-icon {
       color: #ad3d3d;
       margin-bottom: 12px;
+    }
+    .forbidden-actions {
+      margin-top: 24px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
     }
     .forbidden-info {
       margin-top: 20px;
@@ -77,6 +80,14 @@ export class ForbiddenComponent {
       if (state['detail']) this.detail = state['detail'];
       if (state['code']) this.code = state['code'];
     }
+  }
+
+  roleLabel(): string {
+    const role = this.auth.currentUser()?.role;
+    if (role === 'ADMIN') return 'Administrador';
+    if (role === 'RECEPTIONIST') return 'Recepção';
+    if (role === 'DOCTOR') return 'Médico';
+    return 'Não identificado';
   }
 
   goHome(): void {

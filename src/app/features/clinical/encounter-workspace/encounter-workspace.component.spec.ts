@@ -26,9 +26,8 @@ describe('EncounterWorkspaceComponent', () => {
     patientDob: '1985-05-15',
     doctorId: 'doc-1',
     doctorName: 'Dr. Roberto',
-    clinicId: 'clinic-1',
     unitId: 'unit-1',
-    status: 'IN_PROGRESS',
+    status: 'DRAFT',
     startedAt: '2026-03-20T10:00:00Z',
     version: 1,
     chiefComplaint: 'Dor de cabeça e febre',
@@ -76,6 +75,7 @@ describe('EncounterWorkspaceComponent', () => {
 
     vi.spyOn(clinicalService, 'getEncounterById').mockReturnValue(of(mockEncounter));
     vi.spyOn(clinicalService, 'getPatientChart').mockReturnValue(of({ encounters: [], allergies: [], medications: [] } as any));
+    vi.spyOn(clinicalService, 'listAttachments').mockReturnValue(of([]));
     vi.spyOn(agendaService, 'getProfessionals').mockReturnValue(of([]));
     vi.spyOn(agendaService, 'getProcedures').mockReturnValue(of([]));
     vi.spyOn(documentsService, 'listByEncounter').mockReturnValue(of(mockDocs));
@@ -124,5 +124,84 @@ describe('EncounterWorkspaceComponent', () => {
 
     component.closeDocumentPreview();
     expect(component.previewingDocument()).toBeNull();
+  });
+
+  it('should open quick allergy modal without window.prompt and submit via clinicalService', () => {
+    const promptSpy = vi.spyOn(window, 'prompt');
+    const addAllergySpy = vi.spyOn(clinicalService, 'addAllergy').mockReturnValue(of({ id: 'a1' } as any));
+
+    const fixture = TestBed.createComponent(EncounterWorkspaceComponent);
+    const component = fixture.componentInstance;
+    (component as any).id = () => 'enc-123';
+    component.loadEncounter();
+    fixture.detectChanges();
+
+    component.openQuickAllergy('pat-1');
+
+    expect(promptSpy).not.toHaveBeenCalled();
+    expect(component.quickModalMode()).toBe('allergy');
+
+    component.quickModalText = 'Dipirona';
+    component.submitQuickModal();
+
+    expect(addAllergySpy).toHaveBeenCalledWith('pat-1', {
+      status: 'REGISTERED',
+      text: 'Dipirona'
+    });
+    expect(component.quickModalMode()).toBeNull();
+  });
+
+  it('should append CID-10 code and description to diagnosis without duplicating', () => {
+    const fixture = TestBed.createComponent(EncounterWorkspaceComponent);
+    const component = fixture.componentInstance;
+    (component as any).id = () => 'enc-123';
+    component.loadEncounter();
+    fixture.detectChanges();
+
+    component.onDiagnosisCidSelected({ code: 'M54.5', description: 'Dor lombar baixa' });
+    expect(component.clinicalForm.controls.diagnosis.value).toBe('M54.5 - Dor lombar baixa');
+    expect(component.clinicalForm.dirty).toBe(true);
+
+    component.onDiagnosisCidSelected({ code: 'M54.5', description: 'Dor lombar baixa' });
+    expect(component.clinicalForm.controls.diagnosis.value).toBe('M54.5 - Dor lombar baixa');
+
+    component.onDiagnosisCidSelected({ code: 'R51', description: 'Cefaleia' });
+    expect(component.clinicalForm.controls.diagnosis.value).toBe('M54.5 - Dor lombar baixa\nR51 - Cefaleia');
+  });
+
+  it('should submit clinical attachment with truncated fields and update attachments list', () => {
+    const addAttachmentSpy = vi.spyOn(clinicalService, 'addAttachment').mockReturnValue(
+      of({
+        id: 'att-1',
+        name: 'hemograma-paciente.pdf',
+        mimeType: 'application/pdf',
+        description: 'Hemograma completo'
+      })
+    );
+
+    const fixture = TestBed.createComponent(EncounterWorkspaceComponent);
+    const component = fixture.componentInstance;
+    (component as any).id = () => 'enc-123';
+    component.loadEncounter();
+    fixture.detectChanges();
+
+    const longName = `${'a'.repeat(170)}.pdf`;
+    component.selectedAttachmentFile = new File(['pdf-content'], longName, { type: 'application/pdf' });
+    component.attachmentDescription = '   Hemograma completo   ';
+    const enc = component.encounter()!;
+
+    component.submitAttachment(enc);
+
+    expect(addAttachmentSpy).toHaveBeenCalledTimes(1);
+    const [patId, encId, sentDto] = addAttachmentSpy.mock.calls[0];
+    expect(patId).toBe('pat-1');
+    expect(encId).toBe('enc-123');
+    expect(sentDto.name.length).toBeLessThanOrEqual(150);
+    expect(sentDto.mimeType).toBe('application/pdf');
+    expect((sentDto.storageKey || '').length).toBeLessThanOrEqual(250);
+    expect(sentDto.description).toBe('Hemograma completo');
+    expect(component.attachments().length).toBe(1);
+    expect(component.selectedAttachmentFile).toBeNull();
+    expect(component.attachmentDescription).toBe('');
   });
 });

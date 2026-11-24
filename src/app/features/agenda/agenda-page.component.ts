@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { AgendaService } from './services/agenda.service';
 import { ClinicContextService } from '../../core/context/clinic-context.service';
 import { AuthService } from '../../core/auth/auth.service';
+import { DialogService } from '../../core/services/dialog.service';
+import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
@@ -65,6 +67,7 @@ interface VisualEvent {
         <button
           type="button"
           class="button"
+          aria-label="Bloquear horário"
           (click)="openBlockDrawer()"
         >
           <app-icon name="lock" [size]="18" />
@@ -73,6 +76,7 @@ interface VisualEvent {
         <button
           type="button"
           class="button primary"
+          aria-label="Nova consulta"
           (click)="openNewBooking()"
         >
           <app-icon name="plus" [size]="18" />
@@ -377,6 +381,8 @@ export class AgendaPageComponent implements OnInit {
   private readonly agendaService = inject(AgendaService);
   readonly context = inject(ClinicContextService);
   readonly auth = inject(AuthService);
+  private readonly dialog = inject(DialogService);
+  private readonly toast = inject(ToastService);
 
   readonly selectedDate = signal<string>(formatLocalDate());
   readonly viewMode = signal<'day' | 'week'>('day');
@@ -492,6 +498,8 @@ export class AgendaPageComponent implements OnInit {
     this.loadDoctors();
   }
 
+  private loadSeq = 0;
+
   loadDoctors(): void {
     this.agendaService.getProfessionals(true).subscribe({
       next: (docs) => {
@@ -499,14 +507,21 @@ export class AgendaPageComponent implements OnInit {
         const set = new Set(docs.map(d => d.id));
         this.selectedDoctorIds.set(set);
         this.loadAppointments();
-      }
+      },
+      error: () => {}
     });
   }
 
   loadAppointments(): void {
     const unitId = this.context.selectedUnitId();
-    if (!unitId) return;
+    if (!unitId) {
+      this.appointments.set([]);
+      this.scheduleBlocks.set([]);
+      this.isLoading.set(false);
+      return;
+    }
 
+    const seq = ++this.loadSeq;
     this.isLoading.set(true);
     let startDate: string;
     let endDate: string;
@@ -522,14 +537,24 @@ export class AgendaPageComponent implements OnInit {
 
     this.agendaService.listAppointments(unitId, undefined, undefined, startDate, endDate).subscribe({
       next: (res) => {
+        if (seq !== this.loadSeq) return;
         this.appointments.set(res);
         this.isLoading.set(false);
       },
-      error: () => this.isLoading.set(false)
+      error: () => {
+        if (seq === this.loadSeq) {
+          this.isLoading.set(false);
+        }
+      }
     });
 
     this.agendaService.getScheduleBlocks(unitId, undefined, startDate, endDate).subscribe({
-      next: (blocks) => this.scheduleBlocks.set(blocks)
+      next: (blocks) => {
+        if (seq === this.loadSeq) {
+          this.scheduleBlocks.set(blocks);
+        }
+      },
+      error: () => {}
     });
   }
 
@@ -600,9 +625,28 @@ export class AgendaPageComponent implements OnInit {
     this.isFormDrawerOpen.set(true);
   }
 
-  onEventClick(ev: VisualEvent): void {
+  async onEventClick(ev: VisualEvent): Promise<void> {
     if (ev.isBlock) {
-      return; // Bloqueio administrativo
+      const blockId = ev.rawBlock?.id;
+      if (!blockId) return;
+      const ok = await this.dialog.confirm({
+        title: 'Remover bloqueio de agenda?',
+        message: `${ev.title} (${ev.date} · ${ev.time} – ${ev.endTime}). Os horários voltarão a ficar disponíveis para agendamento.`,
+        confirmText: 'Remover bloqueio',
+        cancelText: 'Voltar',
+        danger: true
+      });
+      if (!ok) return;
+      this.agendaService.deleteScheduleBlock(blockId).subscribe({
+        next: () => {
+          this.toast.success('Bloqueio de agenda removido.');
+          this.loadAgendaData();
+        },
+        error: (err) => {
+          this.toast.error(err?.error?.detail || 'Erro ao remover bloqueio de agenda.');
+        }
+      });
+      return;
     }
     if (ev.rawAppointment) {
       this.selectedAppointment.set(ev.rawAppointment);

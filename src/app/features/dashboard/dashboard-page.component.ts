@@ -146,11 +146,14 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
         <section class="patient-state">
           <h2>Nenhum registro corresponde aos filtros</h2>
           <p>Nenhum número foi inventado para preencher o painel. Ajuste o período ou os filtros.</p>
+          <button type="button" class="button primary" id="dashboard-reset-filters" (click)="resetFilters()">
+            Limpar filtros
+          </button>
         </section>
       } @else if (data(); as d) {
         <section class="dashboard-page">
           <!-- Grade Operacional -->
-          <div class="dashboard-grid" aria-label="Indicadores operacionais">
+          <div class="dashboard-grid operational" aria-label="Indicadores operacionais">
             <button type="button" class="dashboard-card" data-dashboard-detail="total" (click)="openDetail('total', 'Consultas previstas')">
               <span>Consultas previstas</span>
               <strong>{{ d.current.total }}</strong>
@@ -281,49 +284,52 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
             @if (d.daily && d.daily.length > 0) {
               <article class="dashboard-chart wide">
                 <h3>Consultas por dia</h3>
-                <div class="table-scroll">
-                  <table class="patient-table dashboard-table">
-                    <thead>
-                      <tr>
-                        <th>Data</th>
-                        <th>Total</th>
-                        <th>Recebimento Líquido</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (day of d.daily; track day.date) {
-                        <tr>
-                          <td>{{ day.date | date:'dd/MM/yyyy' }}</td>
-                          <td><strong>{{ day.total }}</strong></td>
-                          <td>{{ formatMoney(day.netMovementCents) }}</td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
+                <div>
+                  @for (day of d.daily; track day.date) {
+                    <div class="dashboard-bar-row">
+                      <span>{{ day.date | date:'dd/MM' }} ({{ day.total }})</span>
+                      <div><i [style.width.%]="barWidthPercent(day.total, maxDailyTotal())"></i></div>
+                      <strong style="white-space: nowrap; min-width: 96px;">{{ formatMoney(day.netMovementCents) }}</strong>
+                    </div>
+                  }
                 </div>
+                <details>
+                  <summary>Ver tabela detalhada</summary>
+                  <div class="table-scroll" style="margin-top: 12px;">
+                    <table class="patient-table dashboard-table">
+                      <thead>
+                        <tr>
+                          <th>Data</th>
+                          <th>Total</th>
+                          <th>Recebimento Líquido</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (day of d.daily; track day.date) {
+                          <tr>
+                            <td>{{ day.date | date:'dd/MM/yyyy' }}</td>
+                            <td><strong>{{ day.total }}</strong></td>
+                            <td>{{ formatMoney(day.netMovementCents) }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
               </article>
             }
 
             @if (d.professionals && d.professionals.length > 0) {
               <article class="dashboard-chart">
                 <h3>Finalizados por profissional</h3>
-                <div class="table-scroll">
-                  <table class="patient-table dashboard-table">
-                    <thead>
-                      <tr>
-                        <th>Profissional</th>
-                        <th>Finalizados</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      @for (p of d.professionals; track p.doctorId) {
-                        <tr>
-                          <td>{{ p.name }}</td>
-                          <td><strong>{{ p.totalFinished }}</strong></td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
+                <div>
+                  @for (p of d.professionals; track p.doctorId) {
+                    <div class="dashboard-bar-row">
+                      <span>{{ p.name }}</span>
+                      <div><i [style.width.%]="barWidthPercent(p.totalFinished, maxProfessionalFinished())"></i></div>
+                      <strong>{{ p.totalFinished }}</strong>
+                    </div>
+                  }
                 </div>
               </article>
             }
@@ -431,6 +437,7 @@ export class DashboardPageComponent implements OnInit {
   filterFrom = '';
   filterTo = '';
   scenario: 'normal' | 'loading' | 'empty' | 'error' = 'normal';
+  private readonly filterRevision = signal(0);
 
   // Detail Drawer
   readonly isDetailOpen = signal<boolean>(false);
@@ -447,28 +454,42 @@ export class DashboardPageComponent implements OnInit {
   });
 
   readonly selectedUnitLabel = computed(() => {
+    this.filterRevision();
     if (this.filterUnit === 'all') return 'Todas as unidades autorizadas';
     const u = this.authorizedUnits().find(x => x.id === this.filterUnit);
     return u ? u.name : 'Unidade selecionada';
   });
 
   readonly selectedDoctorLabel = computed(() => {
+    this.filterRevision();
     if (this.filterDoctor === 'all') return 'Todos os profissionais';
     const d = this.professionals().find(x => x.id === this.filterDoctor);
     return d ? d.name : 'Profissional selecionado';
   });
 
   readonly selectedProcedureLabel = computed(() => {
+    this.filterRevision();
     if (this.filterProcedure === 'all') return 'Todos os procedimentos';
     const p = this.procedures().find(x => x.id === this.filterProcedure);
     return p ? p.name : 'Procedimento selecionado';
   });
 
   readonly isEmpty = computed(() => {
+    this.filterRevision();
     if (this.scenario === 'empty') return true;
     const d = this.data();
     if (!d) return true;
     return d.current.total === 0 && d.current.netMovementCents === 0 && d.current.netChargedCents === 0;
+  });
+
+  readonly maxDailyTotal = computed(() => {
+    const daily = this.data()?.daily || [];
+    return Math.max(1, ...daily.map(d => d.total || 0));
+  });
+
+  readonly maxProfessionalFinished = computed(() => {
+    const profs = this.data()?.professionals || [];
+    return Math.max(1, ...profs.map(p => p.totalFinished || 0));
   });
 
   ngOnInit(): void {
@@ -479,10 +500,12 @@ export class DashboardPageComponent implements OnInit {
 
   loadCatalog(): void {
     this.agendaService.getProfessionals(false).subscribe({
-      next: (docs) => this.professionals.set(docs)
+      next: (docs) => this.professionals.set(docs),
+      error: () => {}
     });
     this.agendaService.getProcedures(false).subscribe({
-      next: (procs) => this.procedures.set(procs)
+      next: (procs) => this.procedures.set(procs),
+      error: () => {}
     });
   }
 
@@ -508,10 +531,12 @@ export class DashboardPageComponent implements OnInit {
   }
 
   onFilterChange(): void {
+    this.filterRevision.update(v => v + 1);
     this.loadDashboard();
   }
 
   setPreset(preset: string): void {
+    this.filterRevision.update(v => v + 1);
     this.filterPreset = preset;
     if (preset === 'custom' && (!this.filterFrom || !this.filterTo)) {
       const today = new Date().toISOString().slice(0, 10);
@@ -524,6 +549,23 @@ export class DashboardPageComponent implements OnInit {
   refresh(): void {
     this.loadDashboard();
     this.toast.show('Painel atualizado.');
+  }
+
+  resetFilters(): void {
+    this.filterUnit = 'all';
+    this.filterDoctor = 'all';
+    this.filterProcedure = 'all';
+    this.filterPreset = 'last7';
+    this.filterFrom = '';
+    this.filterTo = '';
+    this.scenario = 'normal';
+    this.filterRevision.update(v => v + 1);
+    this.loadDashboard();
+  }
+
+  barWidthPercent(value: number, max: number): number {
+    if (!value || value <= 0) return 0;
+    return Math.max(4, Math.min(100, Math.round((value / Math.max(1, max)) * 100)));
   }
 
   exportCsv(): void {
@@ -611,6 +653,6 @@ export class DashboardPageComponent implements OnInit {
 
   formatPercent(val?: number | null): string {
     if (val === undefined || val === null) return '0%';
-    return `${val.toFixed(1)}%`;
+    return `${val.toFixed(1).replace('.', ',')}%`;
   }
 }

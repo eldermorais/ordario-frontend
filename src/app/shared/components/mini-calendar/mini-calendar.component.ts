@@ -64,7 +64,6 @@ export interface CalendarDay {
     .mini-cal-title {
       font-size: 0.85rem;
       font-weight: 600;
-      text-transform: capitalize;
       color: var(--text-color);
     }
     .mini-cal-nav {
@@ -119,7 +118,7 @@ export interface CalendarDay {
       background: var(--bg-hover);
     }
     .mini-cal-day.other-month {
-      color: var(--border-color);
+      color: #9ba8a3;
     }
     .mini-cal-day.today {
       font-weight: 700;
@@ -141,7 +140,8 @@ export class MiniCalendarComponent {
 
   readonly monthYearLabel = computed(() => {
     const d = this.currentViewDate();
-    return d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const raw = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
   });
 
   readonly calendarDays = computed(() => {

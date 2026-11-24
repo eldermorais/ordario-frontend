@@ -229,7 +229,9 @@ export class LoginComponent {
       error: (err) => {
         this.isLoading.set(false);
         const problem = err.error;
-        if (problem?.detail) {
+        if (err.status === 0 || err.status >= 500) {
+          this.errorMessage.set('Não foi possível conectar ao serviço. Tente novamente em instantes.');
+        } else if (problem?.detail) {
           this.errorMessage.set(problem.detail);
         } else {
           this.errorMessage.set('Falha na autenticação. Verifique e-mail e senha.');

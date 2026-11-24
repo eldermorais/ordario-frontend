@@ -7,12 +7,14 @@ import { of } from 'rxjs';
 import { ChargeDetailModalComponent } from './charge-detail-modal.component';
 import { FinanceService } from '../services/finance.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { DialogService } from '../../../core/services/dialog.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ChargeResponseDto } from '../../../models/finance.models';
 
 describe('ChargeDetailModalComponent', () => {
   let financeService: FinanceService;
   let toastService: ToastService;
+  let dialogService: DialogService;
 
   const mockCharge: ChargeResponseDto = {
     id: 'ch-1',
@@ -49,6 +51,7 @@ describe('ChargeDetailModalComponent', () => {
 
     financeService = TestBed.inject(FinanceService);
     toastService = TestBed.inject(ToastService);
+    dialogService = TestBed.inject(DialogService);
   });
 
   it('should create the component', () => {
@@ -139,7 +142,7 @@ describe('ChargeDetailModalComponent', () => {
     expect(cancelSpy).not.toHaveBeenCalled();
   });
 
-  it('should submit cancel with reason when charge has no payments', () => {
+  it('should submit cancel with reason when charge has no payments', async () => {
     const unpaidCharge = { ...mockCharge, paidCents: 0 };
     const fixture = TestBed.createComponent(ChargeDetailModalComponent);
     fixture.componentRef.setInput('isOpen', true);
@@ -147,7 +150,7 @@ describe('ChargeDetailModalComponent', () => {
     fixture.detectChanges();
 
     const component = fixture.componentInstance;
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(dialogService, 'confirm').mockResolvedValue(true);
     const cancelSpy = vi.spyOn(financeService, 'cancelCharge').mockReturnValue(of({
       ...unpaidCharge,
       status: 'CANCELLED',
@@ -155,8 +158,36 @@ describe('ChargeDetailModalComponent', () => {
     }));
 
     component.cancelReason = 'Paciente desistiu';
-    component.submitCancel(unpaidCharge);
+    await component.submitCancel(unpaidCharge);
 
     expect(cancelSpy).toHaveBeenCalledWith('ch-1', 'Paciente desistiu');
+    expect(component.getRemainingCents({ ...unpaidCharge, status: 'CANCELLED' })).toBe(0);
+  });
+
+  it('should show Imprimir Comprovante only when paid amount > 0 and open receipt preview', () => {
+    const fixture = TestBed.createComponent(ChargeDetailModalComponent);
+    const component = fixture.componentInstance;
+
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('charge', { ...mockCharge, paidCents: 0 });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#btn-print-receipt')).toBeNull();
+
+    fixture.componentRef.setInput('charge', mockCharge);
+    fixture.detectChanges();
+    const btn = fixture.nativeElement.querySelector('#btn-print-receipt') as HTMLButtonElement;
+    expect(btn).toBeTruthy();
+
+    btn.click();
+    fixture.detectChanges();
+    expect(component.showReceiptPreview()).toBe(true);
+    expect(fixture.nativeElement.querySelector('#finance-receipt-print-root')).toBeTruthy();
+
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+    component.printReceipt();
+    expect(printSpy).toHaveBeenCalled();
+
+    component.closeReceiptPreview();
+    expect(component.showReceiptPreview()).toBe(false);
   });
 });

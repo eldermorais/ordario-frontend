@@ -63,7 +63,7 @@ export interface PatientSummaryDto {
 }
 
 export interface PatientDuplicateCheckDto {
+  currentPatientId?: string;
   name: string;
   dob: string;
-  cpf?: string;
 }

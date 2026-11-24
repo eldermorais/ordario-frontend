@@ -18,7 +18,8 @@ import {
   ReturnTaskStatus
 } from '../../models/returns.models';
 import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.models';
-import { AppointmentResponseDto, AppointmentStatus } from '../../models/scheduling.models';
+import { AppointmentResponseDto, AppointmentStatus, APPOINTMENT_STATUS_LABELS } from '../../models/scheduling.models';
+import { formatTimeShort } from '../../shared/utils/date-utils';
 
 export const RETURN_STATUS_LABELS: Record<ReturnTaskStatus, string> = {
   pending: 'Pendente de agendamento',
@@ -129,6 +130,18 @@ export const CLOSE_REASONS = {
               (ngModelChange)="onFilterChange()"
             />
           </label>
+
+          <div style="display: flex; align-items: flex-end;">
+            <button
+              type="button"
+              class="button"
+              id="return-clear-toolbar"
+              [disabled]="!hasFiltersApplied()"
+              (click)="clearFilters()"
+            >
+              Limpar filtros
+            </button>
+          </div>
         </div>
 
         <!-- Tabela de Retornos -->
@@ -140,6 +153,13 @@ export const CLOSE_REASONS = {
             </div>
             <strong>{{ tasks().length }} {{ tasks().length === 1 ? 'resultado' : 'resultados' }}</strong>
           </div>
+
+          @if (errorMessage(); as errMsg) {
+            <div class="form-error" role="alert" style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+              <span>{{ errMsg }}</span>
+              <button type="button" class="icon-btn" aria-label="Fechar aviso" (click)="errorMessage.set(null)">✕</button>
+            </div>
+          }
 
           <div id="return-results">
             @if (isLoading()) {
@@ -193,8 +213,8 @@ export const CLOSE_REASONS = {
                         </td>
                         <td>
                           @if (task.linkedAppointmentId) {
-                            {{ task.linkedAppointmentDate | date:'dd/MM/yyyy' }} · {{ task.linkedAppointmentTime }}
-                            <small style="display: block; color: var(--muted); font-size: 11px;">{{ task.linkedAppointmentStatus }}</small>
+                            {{ task.linkedAppointmentDate | date:'dd/MM/yyyy' }} · {{ formatTimeShort(task.linkedAppointmentTime) }}
+                            <small style="display: block; color: var(--muted); font-size: 11px;">{{ appointmentStatusLabel(task.linkedAppointmentStatus) }}</small>
                           } @else {
                             —
                           }
@@ -269,7 +289,7 @@ export const CLOSE_REASONS = {
               </dd>
 
               <dt style="color: var(--muted);">Origem</dt>
-              <dd>{{ task.originDate | date:'fullDate' }} · {{ task.originUnitName }}</dd>
+              <dd>{{ formatFullDatePtBr(task.originDate) }} · {{ task.originUnitName }}</dd>
 
               <dt style="color: var(--muted);">Profissional sugerido</dt>
               <dd>{{ task.suggestedDoctorName || 'Profissional indisponível' }}</dd>
@@ -285,8 +305,8 @@ export const CLOSE_REASONS = {
               <section class="clinical-section" style="margin-bottom: 20px;">
                 <h3>Consulta vinculada</h3>
                 <p>
-                  {{ task.linkedAppointmentDate | date:'fullDate' }} · {{ task.linkedAppointmentTime }}
-                  <small style="margin-left: 8px;">({{ task.linkedAppointmentStatus }})</small>
+                  {{ formatFullDatePtBr(task.linkedAppointmentDate) }} · {{ formatTimeShort(task.linkedAppointmentTime) }}
+                  <small style="margin-left: 8px;">({{ appointmentStatusLabel(task.linkedAppointmentStatus) }})</small>
                 </p>
                 <button
                   type="button"
@@ -305,7 +325,7 @@ export const CLOSE_REASONS = {
                 @if (nearbyAppointments().length > 0) {
                   @for (a of nearbyAppointments(); track a.id) {
                     <div class="return-existing" style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 6px;">
-                      <span>{{ a.date | date:'dd/MM/yyyy' }} · {{ a.time }} · {{ a.doctorName }} · {{ a.unitName }}</span>
+                      <span>{{ a.date | date:'dd/MM/yyyy' }} · {{ formatTimeShort(a.time) }} · {{ a.doctorName }} · {{ a.unitName }}</span>
                       <button
                         type="button"
                         class="button compact"
@@ -568,6 +588,9 @@ export class ReturnsPageComponent implements OnInit {
   readonly professionals = signal<ProfessionalResponseDto[]>([]);
   readonly procedures = signal<ProcedureDto[]>([]);
   readonly isLoading = signal<boolean>(true);
+  readonly errorMessage = signal<string | null>(null);
+  readonly appointmentStatusLabels = APPOINTMENT_STATUS_LABELS;
+  readonly formatTimeShort = formatTimeShort;
 
   // Filters
   filterQuery = '';
@@ -624,15 +647,18 @@ export class ReturnsPageComponent implements OnInit {
 
   loadCatalog(): void {
     this.agendaService.getProfessionals(true).subscribe({
-      next: (docs) => this.professionals.set(docs)
+      next: (docs) => this.professionals.set(docs),
+      error: () => {}
     });
     this.agendaService.getProcedures(true).subscribe({
-      next: (procs) => this.procedures.set(procs)
+      next: (procs) => this.procedures.set(procs),
+      error: () => {}
     });
   }
 
   loadTasks(): void {
     this.isLoading.set(true);
+    this.errorMessage.set(null);
     this.returnsService.listTasks({
       unitId: this.filterUnit,
       doctorId: this.filterDoctor,
@@ -647,7 +673,11 @@ export class ReturnsPageComponent implements OnInit {
       },
       error: (err) => {
         this.isLoading.set(false);
-        this.toast.show(err.error?.detail || 'Erro ao carregar retornos.');
+        const msg = err.error?.detail || 'Erro ao carregar retornos.';
+        this.errorMessage.set(msg);
+        if (err?.status !== 422 && err?.status !== 500) {
+          this.toast.show(msg);
+        }
       }
     });
   }
@@ -685,6 +715,23 @@ export class ReturnsPageComponent implements OnInit {
     return `${task.periodStart.split('-').reverse().join('/')} a ${task.periodEnd.split('-').reverse().join('/')}`;
   }
 
+  formatFullDatePtBr(dateStr?: string | null): string {
+    if (!dateStr) return '—';
+    const d = new Date(`${dateStr}T12:00:00`);
+    if (Number.isNaN(d.getTime())) return dateStr;
+    return new Intl.DateTimeFormat('pt-BR', {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric'
+    }).format(d);
+  }
+
+  appointmentStatusLabel(status?: string | null): string {
+    if (!status) return '—';
+    return (this.appointmentStatusLabels as Record<string, string>)[status] || status;
+  }
+
   isOverdue(task: ReturnTaskResponseDto): boolean {
     if (task.status !== 'pending' || !task.periodEnd) return false;
     const today = new Date().toISOString().slice(0, 10);
@@ -702,7 +749,8 @@ export class ReturnsPageComponent implements OnInit {
     this.returnsService.getTaskDetail(task.id).subscribe({
       next: (detail) => {
         this.taskDetail.set(detail);
-      }
+      },
+      error: () => {}
     });
 
     if (task.status === 'pending') {
@@ -715,7 +763,8 @@ export class ReturnsPageComponent implements OnInit {
             a.status === AppointmentStatus.IN_PROGRESS
           );
           this.nearbyAppointments.set(active);
-        }
+        },
+        error: () => {}
       });
     } else {
       this.nearbyAppointments.set([]);
@@ -735,7 +784,7 @@ export class ReturnsPageComponent implements OnInit {
   async confirmLinkAppointment(task: ReturnTaskResponseDto, appt: AppointmentResponseDto): Promise<void> {
     const ok = await this.dialog.confirm({
       title: 'Vincular consulta existente?',
-      message: `A consulta de ${appt.date} às ${appt.time} será relacionada a esta indicação. Nenhum dado clínico será copiado.`,
+      message: `A consulta de ${appt.date} às ${formatTimeShort(appt.time)} será relacionada a esta indicação. Nenhum dado clínico será copiado.`,
       confirmText: 'Confirmar vínculo'
     });
 
@@ -755,6 +804,9 @@ export class ReturnsPageComponent implements OnInit {
 
   // Close task modal
   openCloseModal(task: ReturnTaskResponseDto): void {
+    this.isDetailOpen.set(false);
+    this.selectedTask.set(null);
+    this.taskDetail.set(null);
     this.taskToClose.set(task);
     this.closeReason = '';
     this.closeDetails = '';
@@ -770,9 +822,10 @@ export class ReturnsPageComponent implements OnInit {
     const task = this.taskToClose();
     if (!task || !this.closeReason) return;
 
+    this.errorMessage.set(null);
     this.isSubmittingClose.set(true);
     const dto: CloseReturnTaskDto = {
-      reason: this.closeReason,
+      reasonCode: this.closeReason,
       details: this.closeDetails.trim() || undefined
     };
 
@@ -786,13 +839,20 @@ export class ReturnsPageComponent implements OnInit {
       },
       error: (err) => {
         this.isSubmittingClose.set(false);
-        this.toast.show(err.error?.detail || 'Erro ao encerrar pendência.');
+        const msg = err.error?.detail || 'Erro ao encerrar pendência.';
+        this.errorMessage.set(msg);
+        if (err?.status !== 422) {
+          this.toast.show(msg);
+        }
       }
     });
   }
 
   // Reopen task modal
   openReopenModal(task: ReturnTaskResponseDto): void {
+    this.isDetailOpen.set(false);
+    this.selectedTask.set(null);
+    this.taskDetail.set(null);
     this.taskToReopen.set(task);
     this.reopenReason = '';
     this.isReopenModalOpen.set(true);
@@ -807,6 +867,7 @@ export class ReturnsPageComponent implements OnInit {
     const task = this.taskToReopen();
     if (!task || !this.reopenReason.trim()) return;
 
+    this.errorMessage.set(null);
     this.isSubmittingReopen.set(true);
     const dto: ReopenReturnTaskDto = {
       reason: this.reopenReason.trim()
@@ -822,13 +883,20 @@ export class ReturnsPageComponent implements OnInit {
       },
       error: (err) => {
         this.isSubmittingReopen.set(false);
-        this.toast.show(err.error?.detail || 'Erro ao reabrir pendência.');
+        const msg = err.error?.detail || 'Erro ao reabrir pendência.';
+        this.errorMessage.set(msg);
+        if (err?.status !== 422) {
+          this.toast.show(msg);
+        }
       }
     });
   }
 
   // Book return modal
   openBookingModal(task: ReturnTaskResponseDto): void {
+    this.isDetailOpen.set(false);
+    this.selectedTask.set(null);
+    this.taskDetail.set(null);
     this.taskToBook.set(task);
     this.bookingUnitId = task.originUnitId || this.authorizedUnits()[0]?.id || '';
     this.bookingDoctorId = task.suggestedDoctorId || this.professionals()[0]?.id || '';

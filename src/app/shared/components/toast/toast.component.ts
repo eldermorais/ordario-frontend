@@ -7,11 +7,23 @@ import { ToastService } from '../../../core/services/toast.service';
   template: `
     <div
       id="toast"
-      role="status"
+      [attr.role]="toastService.type() === 'error' ? 'alert' : 'status'"
       aria-live="polite"
+      [class.toast-success]="toastService.type() === 'success'"
+      [class.toast-error]="toastService.type() === 'error'"
+      [class.toast-warning]="toastService.type() === 'warning'"
+      [class.toast-info]="toastService.type() === 'info'"
       [class.visible]="toastService.isVisible()"
     >
-      {{ toastService.message() }}
+      <span>{{ toastService.message() }}</span>
+      <button
+        type="button"
+        class="toast-close"
+        aria-label="Fechar notificação"
+        (click)="toastService.clear()"
+      >
+        ×
+      </button>
     </div>
   `
 })

@@ -1,7 +1,7 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, throwError } from 'rxjs';
+import { EMPTY, catchError, throwError } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { ToastService } from '../services/toast.service';
 import { ProblemDetail } from '../../models/common.models';
@@ -19,8 +19,12 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
       if (error.status === 401) {
         // Não autenticado
         if (!req.url.includes('/api/auth/login')) {
-          toastService.show('Sessão expirada ou não autenticada. Faça login novamente.');
+          if (!authService.isAuthenticated() || router.url.includes('/login')) {
+            return EMPTY;
+          }
+          toastService.error('Sessão expirada ou não autenticada. Faça login novamente.');
           authService.logout();
+          return EMPTY;
         }
       } else if (error.status === 403) {
         // Acesso Proibido (RBAC)
@@ -37,15 +41,15 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         }
       } else if (error.status === 404) {
         if (problem?.detail) {
-          toastService.show(problem.detail);
+          toastService.error(problem.detail);
         }
       } else if (error.status === 422) {
         // Violação de regra de negócio
         if (problem?.detail) {
-          toastService.show(`Regra de negócio: ${problem.detail}`);
+          toastService.error(`Regra de negócio: ${problem.detail}`);
         }
       } else if (error.status === 500) {
-        toastService.show(problem?.detail || 'Erro interno no servidor. Tente novamente mais tarde.');
+        toastService.error(problem?.detail || 'Erro interno no servidor. Tente novamente mais tarde.');
       }
 
       return throwError(() => error);

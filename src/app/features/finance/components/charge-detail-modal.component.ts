@@ -3,10 +3,13 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { DrawerComponent } from '../../../shared/components/drawer/drawer.component';
+import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
 import { FinanceService } from '../services/finance.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { DialogService } from '../../../core/services/dialog.service';
 import { AuthService } from '../../../core/auth/auth.service';
+import { ClinicContextService } from '../../../core/context/clinic-context.service';
 import {
   CHARGE_STATUS_LABELS,
   ChargeResponseDto,
@@ -17,7 +20,7 @@ import {
 @Component({
   selector: 'app-charge-detail-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, DrawerComponent, CentsCurrencyPipe],
+  imports: [CommonModule, FormsModule, DrawerComponent, IconComponent, CentsCurrencyPipe],
   template: `
     <app-drawer
       [isOpen]="isOpen()"
@@ -40,7 +43,7 @@ import {
                   {{ c.patientName }}
                 </button>
               </h2>
-              <span class="badge" [class.status-1]="c.status === 'PAID'" [class.status-2]="c.status === 'PENDING' || c.status === 'PARTIALLY_PAID'" [class.status-4]="c.status === 'CANCELLED'">
+              <span class="badge" [class.status-1]="c.status === 'PAID'" [class.status-2]="c.status === 'PENDING' || c.status === 'PARTIAL' || c.status === 'PARTIALLY_PAID'" [class.status-4]="c.status === 'CANCELLED'">
                 {{ getStatusLabel(c.status) }}
               </span>
             </div>
@@ -53,26 +56,26 @@ import {
           </div>
 
           <!-- Valores em Centavos convertidos para R$ -->
-          <div class="finance-values" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 20px 0;">
-            <div style="background: #f6f9f7; border-radius: 8px; padding: 12px; font-size: 12px; color: var(--muted);">
+          <div class="finance-values" style="margin: 20px 0;">
+            <div>
               <span>Bruto</span>
-              <strong style="display: block; color: var(--ink); font-size: 16px; margin-top: 6px;">{{ getGrossCents(c) | centsCurrency }}</strong>
+              <strong>{{ getGrossCents(c) | centsCurrency }}</strong>
             </div>
-            <div style="background: #f6f9f7; border-radius: 8px; padding: 12px; font-size: 12px; color: var(--muted);">
+            <div>
               <span>Desconto</span>
-              <strong style="display: block; color: var(--ink); font-size: 16px; margin-top: 6px;">{{ getDiscountCents(c) | centsCurrency }}</strong>
+              <strong>{{ getDiscountCents(c) | centsCurrency }}</strong>
             </div>
-            <div style="background: #f6f9f7; border-radius: 8px; padding: 12px; font-size: 12px; color: var(--muted);">
+            <div>
               <span>Líquido</span>
-              <strong style="display: block; color: var(--ink); font-size: 16px; margin-top: 6px;">{{ getNetCents(c) | centsCurrency }}</strong>
+              <strong>{{ getNetCents(c) | centsCurrency }}</strong>
             </div>
-            <div style="background: #f6f9f7; border-radius: 8px; padding: 12px; font-size: 12px; color: var(--muted);">
+            <div>
               <span>Pago</span>
-              <strong style="display: block; color: var(--primary); font-size: 16px; margin-top: 6px;">{{ getPaidCents(c) | centsCurrency }}</strong>
+              <strong style="color: var(--primary);">{{ getPaidCents(c) | centsCurrency }}</strong>
             </div>
-            <div style="background: #f6f9f7; border-radius: 8px; padding: 12px; font-size: 12px; color: var(--muted);">
+            <div>
               <span>Saldo</span>
-              <strong style="display: block; color: #ad3d3d; font-size: 16px; margin-top: 6px;">{{ getRemainingCents(c) | centsCurrency }}</strong>
+              <strong [style.color]="getRemainingCents(c) > 0 ? '#ad3d3d' : 'var(--primary)'">{{ getRemainingCents(c) | centsCurrency }}</strong>
             </div>
           </div>
 
@@ -314,18 +317,138 @@ import {
           }
         </div>
 
-        <div class="panel-footer">
-          <button type="button" class="button full" (click)="close()">
+        <div class="panel-footer" style="flex-wrap: wrap;">
+          @if (getPaidCents(c) > 0) {
+            <button
+              type="button"
+              id="btn-print-receipt"
+              class="button"
+              (click)="openReceiptPreview()"
+            >
+              <app-icon [name]="'printer'" [size]="16" />
+              Imprimir Comprovante
+            </button>
+          }
+          <button type="button" class="button" [class.full]="getPaidCents(c) === 0" (click)="close()">
             Fechar
           </button>
         </div>
       }
     </app-drawer>
+
+    <!-- Prévia e Impressão de Comprovante de Pagamento -->
+    @if (showReceiptPreview() && charge(); as rc) {
+      <div id="finance-receipt-backdrop" class="modal-backdrop" style="z-index: 75;" (click)="closeReceiptPreview()">
+        <div
+          id="finance-receipt-print-root"
+          class="modal-container"
+          style="width: min(680px, 100%); background: #fff; overflow: hidden;"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="receipt-sheet-body" style="padding: 24px 26px; color: var(--ink); font-size: 13px; line-height: 1.55; flex: 1; min-height: 0; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid var(--primary); padding-bottom: 14px; margin-bottom: 18px; gap: 16px;">
+              <div>
+                <div style="font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--muted);">
+                  {{ clinicName() }}
+                </div>
+                <h3 style="margin: 4px 0 0; font-size: 20px; color: var(--primary-dark);">Comprovante de Pagamento</h3>
+              </div>
+              <div style="text-align: right;">
+                <div style="font-size: 12px; color: var(--muted);">Cobrança #{{ rc.id.slice(0, 8) }}</div>
+                <div style="font-size: 12px; color: var(--muted);">Emitido em: {{ receiptGeneratedAt | date:'dd/MM/yyyy HH:mm' }}</div>
+              </div>
+            </div>
+
+            <div style="background: #f8faf8; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px;">
+              <div>
+                <span style="display: block; font-size: 11px; color: var(--muted); text-transform: uppercase;">Paciente</span>
+                <strong>{{ rc.patientName }}</strong>
+              </div>
+              <div>
+                <span style="display: block; font-size: 11px; color: var(--muted); text-transform: uppercase;">Atendimento / Serviço</span>
+                <strong>{{ rc.procedureName || rc.description || 'Consulta clínica' }}</strong>
+              </div>
+              @if (rc.doctorName) {
+                <div>
+                  <span style="display: block; font-size: 11px; color: var(--muted); text-transform: uppercase;">Profissional</span>
+                  <strong>{{ rc.doctorName }}</strong>
+                </div>
+              }
+            </div>
+
+            <div class="finance-values" style="margin: 0 0 18px;">
+              <div>
+                <span>Bruto</span>
+                <strong>{{ getGrossCents(rc) | centsCurrency }}</strong>
+              </div>
+              <div>
+                <span>Desconto</span>
+                <strong>{{ getDiscountCents(rc) | centsCurrency }}</strong>
+              </div>
+              <div>
+                <span>Líquido</span>
+                <strong>{{ getNetCents(rc) | centsCurrency }}</strong>
+              </div>
+              <div>
+                <span>Total Pago</span>
+                <strong style="color: var(--primary);">{{ getPaidCents(rc) | centsCurrency }}</strong>
+              </div>
+              <div>
+                <span>Saldo Restante</span>
+                <strong>{{ getRemainingCents(rc) | centsCurrency }}</strong>
+              </div>
+            </div>
+
+            @if (rc.payments && rc.payments.length > 0) {
+              <div style="margin-bottom: 16px;">
+                <strong style="display: block; font-size: 13px; margin-bottom: 8px;">Detalhamento dos Pagamentos</strong>
+                <table class="patient-table receipt-payments-table" style="border: 1px solid var(--line);">
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Forma</th>
+                      <th>Valor</th>
+                      <th>Observação</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (p of rc.payments; track p.id) {
+                      <tr>
+                        <td>{{ (p.receivedAt || p.occurredAt) | date:'dd/MM/yyyy HH:mm' }}</td>
+                        <td>{{ getMethodLabel(p.method) }}</td>
+                        <td><strong>{{ p.amountCents | centsCurrency }}</strong></td>
+                        <td>{{ p.notes || p.note || '—' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            <div style="border-top: 1px solid var(--line); padding-top: 12px; font-size: 12px; color: var(--muted);">
+              Recebimento registrado no módulo financeiro da clínica · {{ getStatusLabel(rc.status) }}.
+            </div>
+          </div>
+
+          <div class="panel-footer no-print" style="flex-shrink: 0;">
+            <button type="button" class="button" (click)="closeReceiptPreview()">
+              Fechar
+            </button>
+            <button type="button" class="button primary" (click)="printReceipt()">
+              <app-icon [name]="'printer'" [size]="16" />
+              Imprimir / Salvar PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    }
   `
 })
 export class ChargeDetailModalComponent {
   private readonly financeService = inject(FinanceService);
+  private readonly clinicContext = inject(ClinicContextService, { optional: true });
   private readonly toast = inject(ToastService);
+  private readonly dialog = inject(DialogService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
@@ -336,6 +459,8 @@ export class ChargeDetailModalComponent {
   readonly closed = output<void>();
 
   readonly isProcessing = signal<boolean>(false);
+  readonly showReceiptPreview = signal<boolean>(false);
+  receiptGeneratedAt = new Date().toISOString();
 
   paymentAmountReals: number = 0;
   paymentMethod: PaymentMethod = 'PIX';
@@ -363,8 +488,30 @@ export class ChargeDetailModalComponent {
         this.cancelReason = '';
         this.refundAmountReals = 0;
         this.refundReason = '';
+        this.showReceiptPreview.set(false);
       }
     });
+  }
+
+  clinicName(): string {
+    return (
+      this.clinicContext?.clinic()?.name ||
+      this.clinicContext?.clinic()?.tradeName ||
+      'AppClin Clínica Médica'
+    );
+  }
+
+  openReceiptPreview(): void {
+    this.receiptGeneratedAt = new Date().toISOString();
+    this.showReceiptPreview.set(true);
+  }
+
+  closeReceiptPreview(): void {
+    this.showReceiptPreview.set(false);
+  }
+
+  printReceipt(): void {
+    window.print();
   }
 
   canPerformFinanceActions(): boolean {
@@ -388,6 +535,7 @@ export class ChargeDetailModalComponent {
   }
 
   getRemainingCents(c: ChargeResponseDto): number {
+    if (c.status === 'CANCELLED') return 0;
     return c.remainingCents ?? c.remainingAmountCents ?? 0;
   }
 
@@ -405,6 +553,7 @@ export class ChargeDetailModalComponent {
   }
 
   close(): void {
+    this.showReceiptPreview.set(false);
     this.closed.emit();
   }
 
@@ -430,7 +579,9 @@ export class ChargeDetailModalComponent {
       },
       error: (err) => {
         this.isProcessing.set(false);
-        this.toast.show(err.error?.detail || 'Erro ao registrar pagamento.');
+        if (err?.status !== 422) {
+          this.toast.show(err.error?.detail || 'Erro ao registrar pagamento.');
+        }
       }
     });
   }
@@ -456,12 +607,14 @@ export class ChargeDetailModalComponent {
       },
       error: (err) => {
         this.isProcessing.set(false);
-        this.toast.show(err.error?.detail || 'Erro ao aplicar desconto.');
+        if (err?.status !== 422) {
+          this.toast.show(err.error?.detail || 'Erro ao aplicar desconto.');
+        }
       }
     });
   }
 
-  submitCancel(c: ChargeResponseDto): void {
+  async submitCancel(c: ChargeResponseDto): Promise<void> {
     if (this.getPaidCents(c) > 0) {
       this.toast.show('Há recebimentos líquidos. Registre o estorno explicitamente antes de cancelar a cobrança.');
       return;
@@ -470,7 +623,13 @@ export class ChargeDetailModalComponent {
       this.toast.show('Informe a justificativa do cancelamento.');
       return;
     }
-    if (!confirm('Confirmar o cancelamento desta cobrança? A operação será registrada na auditoria.')) {
+    const confirmed = await this.dialog.confirm({
+      title: 'Cancelar cobrança?',
+      message: 'Confirmar o cancelamento desta cobrança? A operação será registrada na auditoria.',
+      confirmText: 'Cancelar cobrança',
+      danger: true
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -483,19 +642,27 @@ export class ChargeDetailModalComponent {
       },
       error: (err) => {
         this.isProcessing.set(false);
-        this.toast.show(err.error?.detail || 'Erro ao cancelar cobrança.');
+        if (err?.status !== 422) {
+          this.toast.show(err.error?.detail || 'Erro ao cancelar cobrança.');
+        }
       }
     });
   }
 
-  submitRefund(c: ChargeResponseDto): void {
+  async submitRefund(c: ChargeResponseDto): Promise<void> {
     const amountCents = Math.round(this.refundAmountReals * 100);
     const paid = this.getPaidCents(c);
     if (amountCents <= 0 || amountCents > paid || !this.refundReason.trim()) {
       this.toast.show('Informe um valor válido e a justificativa do estorno.');
       return;
     }
-    if (!confirm(`Confirmar estorno no valor de R$ ${(amountCents / 100).toFixed(2)}?`)) {
+    const confirmed = await this.dialog.confirm({
+      title: 'Confirmar estorno?',
+      message: `Confirmar estorno no valor de R$ ${(amountCents / 100).toFixed(2)}?`,
+      confirmText: 'Confirmar estorno',
+      danger: true
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -512,7 +679,9 @@ export class ChargeDetailModalComponent {
       },
       error: (err) => {
         this.isProcessing.set(false);
-        this.toast.show(err.error?.detail || 'Erro ao registrar estorno.');
+        if (err?.status !== 422) {
+          this.toast.show(err.error?.detail || 'Erro ao registrar estorno.');
+        }
       }
     });
   }

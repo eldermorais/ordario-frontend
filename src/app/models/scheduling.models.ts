@@ -27,12 +27,12 @@ export interface AppointmentResponseDto {
   unitName: string;
   patientId: string;
   patientName: string;
-  patientDob: string;
-  patientPhone: string;
+  patientDob?: string;
+  patientPhone?: string;
   doctorId: string;
   doctorName: string;
-  doctorColor: string;
-  doctorInitials: string;
+  doctorColor?: string;
+  doctorInitials?: string;
   procedureId: string;
   procedureName: string;
   date: string;                  // YYYY-MM-DD
@@ -62,20 +62,22 @@ export interface AppointmentRescheduleDto {
   newDate: string;
   newTime: string;
   newDurationMinutes?: number;
-  reason: string;
-  version: number;
+  newDoctorId?: string;
+  newProcedureId?: string;
+  reason?: string;
 }
 
 export interface AppointmentCancelDto {
   reason: string;
-  version: number;
 }
 
 export interface AppointmentHistoryLogDto {
   id: string;
   appointmentId: string;
   action: string;
-  performedBy: string;
-  timestamp: string;
+  author?: string;
+  performedBy?: string;
+  occurredAt?: string;
+  timestamp?: string;
   details?: string;
 }

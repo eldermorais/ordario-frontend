@@ -37,6 +37,7 @@ describe('ChargeCreateDrawerComponent', () => {
 
     component.grossAmountInput = 250;
     component.discountAmountInput = 50;
+    component.bumpTick();
 
     expect(component.netAmountCents()).toBe(20000); // R$ 200,00 em centavos
   });
@@ -49,9 +50,16 @@ describe('ChargeCreateDrawerComponent', () => {
     expect(component.isValid()).toBe(false);
 
     component.selectedPatient.set({ id: 'pat-1', name: 'Paciente Teste' });
+    component.selectedDoctorId = 'doc-1';
     component.grossAmountInput = 100;
 
     expect(component.isValid()).toBe(true);
+
+    component.discountAmountInput = -10;
+    expect(component.isValid()).toBe(false);
+
+    component.discountAmountInput = 150;
+    expect(component.isValid()).toBe(false);
   });
 
   it('should identify dirty state', () => {

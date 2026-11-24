@@ -1,0 +1,128 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { of } from 'rxjs';
+import { DashboardPageComponent } from './dashboard-page.component';
+import { DashboardService } from './services/dashboard.service';
+import { AgendaService } from '../agenda/services/agenda.service';
+import { AuthService } from '../../core/auth/auth.service';
+import { ClinicContextService } from '../../core/context/clinic-context.service';
+import { ToastService } from '../../core/services/toast.service';
+import { DashboardResponseDto } from '../../models/dashboard.models';
+
+describe('DashboardPageComponent', () => {
+  let dashboardService: DashboardService;
+  let agendaService: AgendaService;
+
+  const mockResponse: DashboardResponseDto = {
+    clinicId: 'c1',
+    preset: 'last7',
+    from: '2026-11-18',
+    to: '2026-11-24',
+    current: {
+      total: 10,
+      finished: 6,
+      clinicalFinal: 6,
+      operationalOnly: 0,
+      absent: 1,
+      cancelled: 1,
+      absenceRate: 14.3,
+      cancellationRate: 9.1,
+      pastOpenCount: 0,
+      waitMeanSeconds: 420,
+      waitValidCount: 6,
+      waitMissingCount: 0,
+      waitExcludedCount: 0,
+      waitCurrentCount: 6,
+      paymentsCents: 120000,
+      refundsCents: 0,
+      netMovementCents: 120000,
+      netChargedCents: 150000,
+      currentPaidCents: 120000,
+      pendingCents: 30000,
+      partialChargesCount: 1,
+      cancelledChargesCount: 0,
+      unchargedAppointmentsCount: 0,
+      returnPendingCount: 2,
+      returnOverdueCount: 1
+    },
+    daily: [
+      { date: '2026-11-24', total: 4, statuses: { FINISHED: 3 }, paymentsCents: 50000, refundsCents: 0, netMovementCents: 50000 }
+    ],
+    unitsSummary: [],
+    professionals: [
+      { doctorId: 'd1', name: 'Helena Ramos', totalFinished: 6 }
+    ]
+  };
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [DashboardPageComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        DashboardService,
+        AgendaService,
+        ToastService,
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ role: 'ADMIN', name: 'Admin' })
+          }
+        },
+        {
+          provide: ClinicContextService,
+          useValue: {
+            units: signal([{ id: 'u1', name: 'Unidade Centro', active: true }])
+          }
+        }
+      ]
+    }).compileComponents();
+
+    dashboardService = TestBed.inject(DashboardService);
+    agendaService = TestBed.inject(AgendaService);
+    vi.spyOn(agendaService, 'getProfessionals').mockReturnValue(of([]));
+    vi.spyOn(agendaService, 'getProcedures').mockReturnValue(of([]));
+  });
+
+  it('should format PT-BR decimal comma percentages and calculate bar chart widths', () => {
+    vi.spyOn(dashboardService, 'getDashboardData').mockReturnValue(of(mockResponse));
+    const fixture = TestBed.createComponent(DashboardPageComponent);
+    const component = fixture.componentInstance;
+    component.ngOnInit();
+
+    expect(component.formatPercent(14.3)).toBe('14,3%');
+    expect(component.formatPercent(null)).toBe('0%');
+    expect(component.barWidthPercent(3, 6)).toBe(50);
+    expect(component.barWidthPercent(0, 6)).toBe(0);
+    expect(component.maxDailyTotal()).toBe(4);
+    expect(component.maxProfessionalFinished()).toBe(6);
+  });
+
+  it('should reset filters and detect empty state properly', () => {
+    const emptyRes: DashboardResponseDto = {
+      ...mockResponse,
+      current: { ...mockResponse.current, total: 0, netMovementCents: 0, netChargedCents: 0 }
+    };
+    const spy = vi.spyOn(dashboardService, 'getDashboardData')
+      .mockReturnValueOnce(of(emptyRes))
+      .mockReturnValueOnce(of(mockResponse));
+
+    const fixture = TestBed.createComponent(DashboardPageComponent);
+    const component = fixture.componentInstance;
+    component.ngOnInit();
+
+    expect(component.isEmpty()).toBe(true);
+
+    component.filterUnit = 'u1';
+    component.filterPreset = 'month';
+    component.resetFilters();
+
+    expect(component.filterUnit).toBe('all');
+    expect(component.filterPreset).toBe('last7');
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(component.isEmpty()).toBe(false);
+  });
+});

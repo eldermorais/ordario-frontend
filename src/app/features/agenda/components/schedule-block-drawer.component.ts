@@ -38,16 +38,22 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
             </select>
           </label>
 
-          <!-- Profissional ou Bloqueio Geral -->
+          <div style="margin-bottom: 16px;">
+            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 14px;">
+              <input type="checkbox" formControlName="allUnits" />
+              <span>Aplicar bloqueio a todas as unidades</span>
+            </label>
+          </div>
+
+          <!-- Profissional -->
           <label class="field" for="block-professional">
-            Profissional
+            Profissional *
             <select id="block-professional" formControlName="professionalId">
-              <option value="">Toda a unidade (bloqueio geral)</option>
+              <option value="">Selecione o profissional</option>
               @for (doc of professionals(); track doc.id) {
                 <option [value]="doc.id">{{ doc.name }} ({{ doc.specialtyName }})</option>
               }
             </select>
-            <span class="field-hint">Deixe em branco para bloquear a unidade inteira (ex: feriado, manutenção).</span>
           </label>
 
           <!-- Período: Datas -->
@@ -141,18 +147,20 @@ export class ScheduleBlockDrawerComponent {
 
   readonly blockForm = new FormGroup({
     unitId: new FormControl('', [Validators.required]),
-    professionalId: new FormControl(''),
+    allUnits: new FormControl(false),
+    professionalId: new FormControl('', [Validators.required]),
     startDate: new FormControl('', [Validators.required]),
     endDate: new FormControl('', [Validators.required]),
     allDay: new FormControl(false),
-    startTime: new FormControl('08:00'),
-    endTime: new FormControl('18:00'),
+    startTime: new FormControl('08:00', [Validators.required]),
+    endTime: new FormControl('18:00', [Validators.required]),
     reason: new FormControl('', [Validators.required])
   });
 
   constructor() {
     this.agendaService.getProfessionals(true).subscribe({
-      next: (docs) => this.professionals.set(docs)
+      next: (docs) => this.professionals.set(docs),
+      error: () => {}
     });
 
     effect(() => {
@@ -162,6 +170,7 @@ export class ScheduleBlockDrawerComponent {
 
         this.blockForm.reset({
           unitId: selectedUnit || (this.units().length > 0 ? this.units()[0].id : ''),
+          allUnits: false,
           professionalId: this.initialDoctorId() || '',
           startDate: today,
           endDate: today,
@@ -170,6 +179,7 @@ export class ScheduleBlockDrawerComponent {
           endTime: '12:00',
           reason: ''
         });
+        this.onAllDayChange();
         this.errorMessage.set(null);
       }
     });
@@ -191,22 +201,32 @@ export class ScheduleBlockDrawerComponent {
   onSubmit(): void {
     if (this.blockForm.invalid) return;
 
+    const f = this.blockForm.value;
+    const isAllDay = !!f.allDay;
+    const allUnits = !!f.allUnits;
+
+    if (f.endDate! < f.startDate!) {
+      this.errorMessage.set('A data de término do bloqueio não pode ser anterior à data de início.');
+      return;
+    }
+
+    if (!isAllDay && f.startDate === f.endDate && (f.endTime || '') <= (f.startTime || '')) {
+      this.errorMessage.set('O horário de término deve ser posterior ao horário de início.');
+      return;
+    }
+
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
 
-    const f = this.blockForm.value;
-    const isProf = !!f.professionalId;
-    const isAllDay = !!f.allDay;
-
     const dto: ScheduleBlockDto = {
-      clinicId: this.context.clinic()?.id || '',
-      unitId: f.unitId || null,
-      professionalId: f.professionalId || null,
-      scope: isProf ? 'PROFESSIONAL' : 'UNIT',
+      unitId: allUnits ? null : (f.unitId || null),
+      professionalId: f.professionalId!,
+      scope: allUnits ? 'ALL_UNITS' : 'UNIT',
       startDate: f.startDate!,
       endDate: f.endDate!,
       startTime: isAllDay ? null : (f.startTime || '00:00'),
       endTime: isAllDay ? null : (f.endTime || '23:59'),
+      allDay: isAllDay,
       reason: f.reason!.trim(),
       active: true
     };

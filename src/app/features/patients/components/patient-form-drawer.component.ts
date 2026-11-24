@@ -1,12 +1,14 @@
 import { Component, effect, inject, input, output, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { DrawerComponent } from '../../../shared/components/drawer/drawer.component';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { PatientsService } from '../services/patients.service';
+import { CepLookupService } from '../../../core/services/cep-lookup.service';
 import { PatientRequestDto, PatientResponseDto, PatientSummaryDto } from '../../../models/patient.models';
 import { cpfValidator } from '../../../shared/validators/cpf.validator';
 import { ToastService } from '../../../core/services/toast.service';
+import { DialogService } from '../../../core/services/dialog.service';
 import { formatLocalDate } from '../../../shared/utils/date-utils';
 
 @Component({
@@ -100,7 +102,9 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
                   [attr.aria-invalid]="isInvalid('dob')"
                 />
                 @if (isInvalid('dob')) {
-                  <span class="field-error">Data de nascimento é obrigatória.</span>
+                  <span class="field-error">
+                    {{ patientForm.get('dob')?.hasError('futureDate') ? 'Data de nascimento não pode ser futura.' : 'Data de nascimento é obrigatória.' }}
+                  </span>
                 }
               </label>
 
@@ -250,7 +254,27 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
               <div class="form-row">
                 <label class="field" for="addr-cep">
                   CEP
-                  <input id="addr-cep" type="text" formControlName="postalCode" placeholder="00000-000" maxlength="9" />
+                  <div style="display: flex; gap: 8px; align-items: stretch; margin-top: 9px;">
+                    <input
+                      id="addr-cep"
+                      type="text"
+                      formControlName="postalCode"
+                      placeholder="00000-000"
+                      maxlength="9"
+                      style="margin-top: 0; flex: 1; min-width: 0;"
+                      (blur)="onCepBlur()"
+                    />
+                    <button
+                      type="button"
+                      id="btn-lookup-cep"
+                      class="button compact"
+                      [disabled]="isLookingUpCep()"
+                      (click)="lookupCep()"
+                      style="white-space: nowrap;"
+                    >
+                      {{ isLookingUpCep() ? 'Buscando...' : 'Buscar CEP' }}
+                    </button>
+                  </div>
                 </label>
 
                 <label class="field" for="addr-neighborhood">
@@ -341,10 +365,22 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
           </fieldset>
         </div>
 
-        <div class="panel-footer">
+        <div class="panel-footer" style="flex-wrap: wrap;">
           <button type="button" class="button" (click)="attemptClose()">
             Cancelar
           </button>
+          @if (!patient()) {
+            <button
+              type="button"
+              id="btn-save-and-schedule"
+              class="button"
+              [disabled]="patientForm.invalid || isSubmitting()"
+              (click)="onSubmit(true)"
+            >
+              <app-icon name="calendar" [size]="16" />
+              Salvar e Agendar
+            </button>
+          }
           <button
             type="submit"
             class="button primary"
@@ -364,26 +400,39 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
 })
 export class PatientFormDrawerComponent {
   private readonly patientsService = inject(PatientsService);
+  private readonly cepLookup = inject(CepLookupService, { optional: true });
   private readonly toast = inject(ToastService);
+  private readonly dialog = inject(DialogService);
 
   readonly isOpen = input<boolean>(false);
   readonly patient = input<PatientResponseDto | null>(null);
 
   readonly saved = output<PatientResponseDto>();
+  readonly savedAndSchedule = output<PatientResponseDto>();
   readonly closed = output<void>();
 
   readonly isSubmitting = signal<boolean>(false);
+  readonly isLookingUpCep = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly duplicates = signal<PatientSummaryDto[]>([]);
   readonly ignoreDuplicate = signal<boolean>(false);
+  private pendingScheduleAfterSave = false;
 
   readonly todayIso = formatLocalDate();
+
+  private static pastOrPresentValidator(): ValidatorFn {
+    return (control: AbstractControl): ValidationErrors | null => {
+      const value = control.value;
+      if (!value || typeof value !== 'string') return null;
+      return value > formatLocalDate() ? { futureDate: true } : null;
+    };
+  }
 
   readonly patientForm = new FormGroup({
     name: new FormControl('', [Validators.required, Validators.maxLength(120)]),
     socialName: new FormControl('', [Validators.maxLength(120)]),
     cpf: new FormControl('', [cpfValidator()]),
-    dob: new FormControl('', [Validators.required]),
+    dob: new FormControl('', [Validators.required, PatientFormDrawerComponent.pastOrPresentValidator()]),
     phone: new FormControl(''),
     alternatePhone: new FormControl(''),
     phoneOwner: new FormControl<'PATIENT' | 'GUARDIAN'>('PATIENT'),
@@ -465,6 +514,7 @@ export class PatientFormDrawerComponent {
         this.duplicates.set([]);
         this.ignoreDuplicate.set(false);
         this.errorMessage.set(null);
+        this.pendingScheduleAfterSave = false;
       }
     });
   }
@@ -500,6 +550,57 @@ export class PatientFormDrawerComponent {
     }
   }
 
+  onCepBlur(): void {
+    const raw = this.patientForm.get('address.postalCode')?.value || '';
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length === 8) {
+      const formatted = digits.replace(/(\d{5})(\d{3})/, '$1-$2');
+      this.patientForm.patchValue({ address: { postalCode: formatted } });
+      if (!this.patientForm.get('address.street')?.value?.trim()) {
+        this.lookupCep(true);
+      }
+    }
+  }
+
+  lookupCep(silentIfMissing = false): void {
+    const raw = this.patientForm.get('address.postalCode')?.value || '';
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length !== 8) {
+      if (!silentIfMissing) {
+        this.toast.warning('Informe um CEP válido com 8 dígitos.');
+      }
+      return;
+    }
+    if (!this.cepLookup) return;
+
+    const formatted = digits.replace(/(\d{5})(\d{3})/, '$1-$2');
+    this.isLookingUpCep.set(true);
+    this.cepLookup.lookup(digits).subscribe({
+      next: (addr) => {
+        this.isLookingUpCep.set(false);
+        if (!addr) {
+          if (!silentIfMissing) {
+            this.toast.warning('CEP não encontrado. Preencha o endereço manualmente.');
+          }
+          return;
+        }
+        const addrGroup = this.patientForm.get('address') as FormGroup;
+        addrGroup.patchValue({
+          postalCode: formatted,
+          street: addr.street || addrGroup.get('street')?.value || '',
+          neighborhood: addr.neighborhood || addrGroup.get('neighborhood')?.value || '',
+          city: addr.city || addrGroup.get('city')?.value || '',
+          state: addr.state || addrGroup.get('state')?.value || ''
+        });
+        addrGroup.markAsDirty();
+        this.toast.success('Endereço preenchido via CEP.');
+      },
+      error: () => {
+        this.isLookingUpCep.set(false);
+      }
+    });
+  }
+
   onPhoneBlur(fieldName: 'phone' | 'alternatePhone'): void {
     const raw = this.patientForm.get(fieldName)?.value || '';
     const digits = raw.replace(/\D/g, '');
@@ -512,14 +613,22 @@ export class PatientFormDrawerComponent {
     }
   }
 
-  attemptClose(): void {
-    if (this.patientForm.dirty && !confirm('Descartar alterações? As informações não salvas serão perdidas.')) {
-      return;
+  async attemptClose(): Promise<void> {
+    if (this.patientForm.dirty) {
+      const ok = await this.dialog.confirm({
+        title: 'Descartar alterações?',
+        message: 'As informações não salvas serão perdidas.',
+        confirmText: 'Descartar',
+        cancelText: 'Continuar editando',
+        danger: true
+      });
+      if (!ok) return;
     }
     this.close();
   }
 
-  onSubmit(): void {
+  onSubmit(scheduleAfter = false): void {
+    this.pendingScheduleAfterSave = scheduleAfter;
     if (this.patientForm.invalid) {
       this.patientForm.markAllAsTouched();
       return;
@@ -531,8 +640,7 @@ export class PatientFormDrawerComponent {
     if (!this.patient() && !this.ignoreDuplicate() && this.duplicates().length === 0) {
       this.patientsService.checkDuplicates({
         name: f.name!,
-        dob: f.dob!,
-        cpf: f.cpf ? f.cpf.replace(/\D/g, '') : undefined
+        dob: f.dob!
       }).subscribe({
         next: (dups) => {
           if (dups.length > 0) {
@@ -609,9 +717,15 @@ export class PatientFormDrawerComponent {
     } else {
       this.patientsService.create(dto).subscribe({
         next: (res) => {
+          const shouldSchedule = this.pendingScheduleAfterSave;
+          this.pendingScheduleAfterSave = false;
           this.isSubmitting.set(false);
           this.toast.success('Paciente cadastrado com sucesso.');
-          this.saved.emit(res);
+          if (shouldSchedule) {
+            this.savedAndSchedule.emit(res);
+          } else {
+            this.saved.emit(res);
+          }
           this.close();
         },
         error: (err) => {

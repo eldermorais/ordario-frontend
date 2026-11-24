@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatLocalDate, todayLocalDate } from './date-utils';
+import { formatLocalDate, formatTimeShort, todayLocalDate } from './date-utils';
 
 describe('Date Utils', () => {
   it('should format a specific local date properly to YYYY-MM-DD', () => {
@@ -21,5 +21,13 @@ describe('Date Utils', () => {
     const now = new Date();
     const expected = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     expect(todayLocalDate()).toBe(expected);
+  });
+
+  it('should format HH:mm:ss times into HH:mm without seconds', () => {
+    expect(formatTimeShort('10:30:00')).toBe('10:30');
+    expect(formatTimeShort('08:00')).toBe('08:00');
+    expect(formatTimeShort('')).toBe('—');
+    expect(formatTimeShort(null)).toBe('—');
+    expect(formatTimeShort(undefined)).toBe('—');
   });
 });

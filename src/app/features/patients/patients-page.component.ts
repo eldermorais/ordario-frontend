@@ -13,6 +13,7 @@ import { AppointmentFormDrawerComponent } from '../agenda/components/appointment
 import { AppointmentDetailDrawerComponent } from '../agenda/components/appointment-detail-drawer.component';
 import { AuthService } from '../../core/auth/auth.service';
 import { ToastService } from '../../core/services/toast.service';
+import { DialogService } from '../../core/services/dialog.service';
 
 @Component({
   selector: 'app-patients-page',
@@ -54,7 +55,7 @@ import { ToastService } from '../../core/services/toast.service';
         </div>
         @if (!auth.isDoctor()) {
           <div class="heading-actions">
-            <button type="button" class="button primary" (click)="openCreateDrawer()">
+            <button type="button" class="button primary" aria-label="Novo paciente" (click)="openCreateDrawer()">
               <app-icon name="plus" [size]="18" />
               Novo paciente
             </button>
@@ -134,14 +135,14 @@ import { ToastService } from '../../core/services/toast.service';
                   <tr>
                     <td>
                       <div class="table-patient">
-                        <app-avatar [initials]="getInitials(patient.name)" color="teal" size="small" />
+                        <app-avatar [initials]="getInitials(patient.socialName || patient.name)" color="teal" size="small" />
                         <div>
                           <button
                             type="button"
                             class="patient-name"
                             (click)="viewProfile(patient.id)"
                           >
-                            {{ patient.name }}
+                            {{ patient.socialName || patient.name }}
                           </button>
                           <small>
                             {{ patient.socialName ? 'Nome civil: ' + patient.name : 'Cadastro ' + patient.id.slice(0, 8).toUpperCase() }}
@@ -253,12 +254,14 @@ import { ToastService } from '../../core/services/toast.service';
       [isOpen]="isDrawerOpen()"
       [patient]="patientToEdit()"
       (saved)="onPatientSaved($event)"
+      (savedAndSchedule)="onPatientSavedAndSchedule($event)"
       (closed)="closeDrawer()"
     />
 
     <!-- Drawer de Agendamento Rápido -->
     <app-appointment-form-drawer
       [isOpen]="isBookingOpen()"
+      [initialPatient]="bookingPatient()"
       (saved)="onBookingSaved($event)"
       (closed)="isBookingOpen.set(false)"
     />
@@ -276,6 +279,7 @@ export class PatientsPageComponent implements OnInit {
   private readonly patientsService = inject(PatientsService);
   readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly dialog = inject(DialogService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
@@ -298,14 +302,28 @@ export class PatientsPageComponent implements OnInit {
   // Drawers
   readonly isDrawerOpen = signal<boolean>(false);
   readonly patientToEdit = signal<PatientResponseDto | null>(null);
+  readonly bookingPatient = signal<{ id: string; name: string } | null>(null);
 
   readonly isBookingOpen = signal<boolean>(false);
   readonly isAppointmentDetailOpen = signal<boolean>(false);
   readonly selectedAppointment = signal<AppointmentResponseDto | null>(null);
 
   ngOnInit(): void {
-    // Ler query param ?id=... se houver
-    this.route.queryParams.subscribe((params) => {
+    // Ler parâmetro de rota /pacientes/:id
+    this.route.paramMap?.subscribe((paramMap) => {
+      const routeId = paramMap.get('id');
+      if (routeId) {
+        if (this.selectedPatientId() !== routeId) {
+          this.viewProfile(routeId);
+        }
+      } else if (!this.route.snapshot?.queryParams?.['id'] && this.selectedPatientId()) {
+        this.selectedPatientId.set(null);
+        this.selectedPatient.set(null);
+      }
+    });
+
+    // Compatibilidade com ?id=... legado
+    this.route.queryParams?.subscribe((params) => {
       if (params['id']) {
         this.viewProfile(params['id']);
       }
@@ -405,6 +423,11 @@ export class PatientsPageComponent implements OnInit {
     this.selectedPatientId.set(id);
     this.selectedPatient.set(null);
 
+    const currentRouteId = this.route.snapshot?.paramMap?.get('id');
+    if (currentRouteId !== id) {
+      this.router.navigate(['/pacientes', id]);
+    }
+
     this.patientsService.getById(id).subscribe({
       next: (dto) => this.selectedPatient.set(dto),
       error: () => {
@@ -417,7 +440,7 @@ export class PatientsPageComponent implements OnInit {
   onBackToList(): void {
     this.selectedPatientId.set(null);
     this.selectedPatient.set(null);
-    this.router.navigate([], { relativeTo: this.route, queryParams: {} });
+    this.router.navigate(['/pacientes']);
     this.loadPatients();
   }
 
@@ -443,9 +466,16 @@ export class PatientsPageComponent implements OnInit {
     this.patientToEdit.set(null);
   }
 
-  onRowBooking(patient: PatientSummaryDto): void {
+  async onRowBooking(patient: PatientSummaryDto): Promise<void> {
+    this.bookingPatient.set({ id: patient.id, name: patient.name });
     if (!patient.active) {
-      if (confirm(`O paciente ${patient.name} está inativo. Deseja reativar para agendar?`)) {
+      const ok = await this.dialog.confirm({
+        title: 'Reativar paciente?',
+        message: `O paciente ${patient.name} está inativo. Deseja reativar para agendar?`,
+        confirmText: 'Reativar',
+        cancelText: 'Cancelar'
+      });
+      if (ok) {
         this.patientsService.toggleActive(patient.id).subscribe({
           next: () => {
             this.toast.success('Paciente reativado!');
@@ -460,6 +490,7 @@ export class PatientsPageComponent implements OnInit {
   }
 
   openBookingForPatient(patient: PatientResponseDto): void {
+    this.bookingPatient.set({ id: patient.id, name: patient.name });
     this.isBookingOpen.set(true);
   }
 
@@ -484,6 +515,11 @@ export class PatientsPageComponent implements OnInit {
     if (this.selectedPatientId() === saved.id) {
       this.selectedPatient.set(saved);
     }
+  }
+
+  onPatientSavedAndSchedule(saved: PatientResponseDto): void {
+    this.onPatientSaved(saved);
+    this.openBookingForPatient(saved);
   }
 
   onPatientUpdated(updated: PatientResponseDto): void {

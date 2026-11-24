@@ -62,7 +62,7 @@ export interface LinkReturnAppointmentDto {
 }
 
 export interface CloseReturnTaskDto {
-  reason: string;
+  reasonCode: string;
   details?: string;
 }
 

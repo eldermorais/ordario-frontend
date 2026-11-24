@@ -2,6 +2,8 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { forkJoin, of, catchError, map } from 'rxjs';
+import { formatLocalDate, formatTimeShort } from '../../shared/utils/date-utils';
 import { ConfirmationsService } from './services/confirmations.service';
 import { AgendaService } from '../agenda/services/agenda.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -16,7 +18,7 @@ import {
   ConfirmationSettingsDto
 } from '../../models/confirmations.models';
 import { ProfessionalResponseDto } from '../../models/catalog.models';
-import { AppointmentResponseDto, AppointmentStatus } from '../../models/scheduling.models';
+import { AppointmentResponseDto, AppointmentStatus, APPOINTMENT_STATUS_LABELS } from '../../models/scheduling.models';
 
 interface AppointmentWithReminder {
   appointment: AppointmentResponseDto;
@@ -116,13 +118,13 @@ interface AppointmentWithReminder {
           </label>
 
           <p class="help" style="font-size: 13px; color: var(--muted); margin-bottom: 16px;">
-            Variáveis permitidas: {{ '{paciente}' }}, {{ '{medico}' }}, {{ '{data}' }}, {{ '{horario}' }}, {{ '{unidade}' }}, {{ '{endereco}' }}
+            Variáveis permitidas: {{ '{nome_paciente}' }}, {{ '{profissional}' }}, {{ '{data}' }}, {{ '{horario}' }}, {{ '{clinica}' }}, {{ '{unidade}' }}, {{ '{endereco}' }}
           </p>
 
           <div class="message-preview" style="background: #f6f9f7; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
             <strong>Prévia</strong>
             <p id="template-preview" style="margin-top: 4px; font-size: 14px; color: var(--ink);">
-              {{ previewMessage() }}
+              {{ renderMessage() }}
             </p>
           </div>
 
@@ -243,6 +245,13 @@ interface AppointmentWithReminder {
           </div>
         </div>
 
+        @if (errorMessage(); as errMsg) {
+          <div class="form-error" role="alert" style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+            <span>{{ errMsg }}</span>
+            <button type="button" class="icon-btn" aria-label="Fechar aviso" (click)="errorMessage.set(null)">✕</button>
+          </div>
+        }
+
         <div id="confirmation-results">
           @if (isLoading()) {
             <div class="patient-state" role="status">
@@ -272,7 +281,7 @@ interface AppointmentWithReminder {
                   @for (row of filteredRows(); track row.appointment.id) {
                     <tr>
                       <td>
-                        <strong>{{ row.appointment.date | date:'dd/MM/yyyy' }} · {{ row.appointment.time }}</strong>
+                        <strong>{{ row.appointment.date | date:'dd/MM/yyyy' }} · {{ formatTimeShort(row.appointment.time) }}</strong>
                       </td>
                       <td>
                         <strong>{{ row.appointment.patientName }}</strong>
@@ -283,7 +292,7 @@ interface AppointmentWithReminder {
                       </td>
                       <td>
                         <span class="status-badge status-{{ row.appointment.status.toLowerCase() }}">
-                          {{ row.appointment.status }}
+                          {{ statusLabels[row.appointment.status] || row.appointment.status }}
                         </span>
                       </td>
                       <td>
@@ -292,7 +301,7 @@ interface AppointmentWithReminder {
                           @if (!canManage()) {
                             Contato protegido
                           } @else {
-                            {{ row.appointment.patientPhone || 'Telefone não informado' }}
+                            {{ row.reminder?.recipientPhone || row.appointment.patientPhone || 'Consulte ao preparar' }}
                           }
                         </small>
                       </td>
@@ -389,7 +398,7 @@ interface AppointmentWithReminder {
               }
 
               <dt style="color: var(--muted);">Consulta</dt>
-              <dd>{{ row.appointment.date | date:'fullDate' }} · {{ row.appointment.time }}</dd>
+              <dd>{{ row.appointment.date | date:'dd/MM/yyyy' }} · {{ formatTimeShort(row.appointment.time) }}</dd>
 
               <dt style="color: var(--muted);">Profissional / unidade</dt>
               <dd>{{ row.appointment.doctorName }} · {{ row.appointment.unitName }}</dd>
@@ -467,7 +476,7 @@ interface AppointmentWithReminder {
             <form id="response-form" class="panel-form" (ngSubmit)="submitResponse()">
               <div class="panel-body" style="padding: 16px;">
                 <p style="font-size: 14px; font-weight: 500; margin-bottom: 14px;">
-                  {{ responseRow()!.appointment.patientName }} · {{ responseRow()!.appointment.date | date:'dd/MM/yyyy' }} às {{ responseRow()!.appointment.time }}
+                  {{ responseRow()!.appointment.patientName }} · {{ responseRow()!.appointment.date | date:'dd/MM/yyyy' }} às {{ formatTimeShort(responseRow()!.appointment.time) }}
                 </p>
 
                 <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;">
@@ -508,6 +517,8 @@ interface AppointmentWithReminder {
   `
 })
 export class ConfirmationsPageComponent implements OnInit {
+  readonly statusLabels = APPOINTMENT_STATUS_LABELS;
+  readonly formatTimeShort = formatTimeShort;
   private readonly confirmationsService = inject(ConfirmationsService);
   private readonly agendaService = inject(AgendaService);
   private readonly authService = inject(AuthService);
@@ -519,21 +530,23 @@ export class ConfirmationsPageComponent implements OnInit {
   readonly rows = signal<AppointmentWithReminder[]>([]);
   readonly professionals = signal<ProfessionalResponseDto[]>([]);
   readonly isLoading = signal<boolean>(true);
+  readonly errorMessage = signal<string | null>(null);
 
   // Filters
   filterQuery = '';
-  filterFrom = new Date().toISOString().slice(0, 10);
+  filterFrom = formatLocalDate();
   filterTo = '';
   filterUnit = 'all';
   filterDoctor = 'all';
   filterStatus = 'all';
+  private readonly filterRevision = signal(0);
 
   // Settings tab
   settings: ConfirmationSettingsDto = {
-    leadHours: 24,
+    leadHours: 48,
     windowStart: '08:00',
-    windowEnd: '20:00',
-    template: 'Olá, {paciente}! Lembramos de sua consulta com {medico} no dia {data} às {horario} na unidade {unidade}. Responda SIM para confirmar.'
+    windowEnd: '18:00',
+    template: 'Olá, {nome_paciente}. Lembramos sua consulta em {data}, às {horario}, com {profissional}, na {unidade} ({endereco}). Esta é uma mensagem de demonstração.'
   };
   readonly isSavingSettings = signal<boolean>(false);
 
@@ -565,6 +578,7 @@ export class ConfirmationsPageComponent implements OnInit {
   });
 
   readonly filteredRows = computed(() => {
+    this.filterRevision();
     let list = this.rows();
     const q = this.filterQuery.trim().toLowerCase();
     if (q) {
@@ -602,7 +616,8 @@ export class ConfirmationsPageComponent implements OnInit {
 
   loadCatalog(): void {
     this.agendaService.getProfessionals(false).subscribe({
-      next: (docs) => this.professionals.set(docs)
+      next: (docs) => this.professionals.set(docs),
+      error: () => {}
     });
   }
 
@@ -610,7 +625,8 @@ export class ConfirmationsPageComponent implements OnInit {
     this.confirmationsService.getSettings().subscribe({
       next: (s) => {
         this.settings = s;
-      }
+      },
+      error: () => {}
     });
   }
 
@@ -621,8 +637,23 @@ export class ConfirmationsPageComponent implements OnInit {
 
     this.agendaService.listAppointments(undefined, doctorId).subscribe({
       next: (appts) => {
-        this.rows.set(appts.map(a => ({ appointment: a })));
-        this.isLoading.set(false);
+        if (!appts.length) {
+          this.rows.set([]);
+          this.isLoading.set(false);
+          return;
+        }
+        if (!this.canManage()) {
+          this.rows.set(appts.map(appointment => ({ appointment })));
+          this.isLoading.set(false);
+          return;
+        }
+        forkJoin(appts.map(appointment => this.confirmationsService.checkEligibility(appointment.id, false).pipe(
+          map(eligibility => ({ appointment, eligibility, reminder: eligibility.currentReminder })),
+          catchError(() => of({ appointment }))
+        ))).subscribe(rows => {
+          this.rows.set(rows);
+          this.isLoading.set(false);
+        });
       },
       error: () => {
         this.isLoading.set(false);
@@ -636,6 +667,7 @@ export class ConfirmationsPageComponent implements OnInit {
   }
 
   saveSettings(): void {
+    this.errorMessage.set(null);
     this.isSavingSettings.set(true);
     this.confirmationsService.updateSettings(this.settings).subscribe({
       next: (s) => {
@@ -645,12 +677,16 @@ export class ConfirmationsPageComponent implements OnInit {
       },
       error: (err) => {
         this.isSavingSettings.set(false);
-        this.toast.show(err.error?.detail || 'Erro ao salvar preferências.');
+        const msg = err.error?.detail || 'Erro ao salvar preferências.';
+        this.errorMessage.set(msg);
+        if (err?.status !== 422) {
+          this.toast.show(msg);
+        }
       }
     });
   }
 
-  onFilterChange(): void {}
+  onFilterChange(): void { this.filterRevision.update(value => value + 1); }
 
   clearFilters(): void {
     this.filterQuery = '';
@@ -659,6 +695,7 @@ export class ConfirmationsPageComponent implements OnInit {
     this.filterUnit = 'all';
     this.filterDoctor = 'all';
     this.filterStatus = 'all';
+    this.onFilterChange();
   }
 
   getCommunicationStateLabel(row: AppointmentWithReminder): string {
@@ -675,6 +712,7 @@ export class ConfirmationsPageComponent implements OnInit {
   }
 
   prepareReminder(row: AppointmentWithReminder): void {
+    this.errorMessage.set(null);
     this.confirmationsService.prepareReminder(row.appointment.id, true).subscribe({
       next: (rem) => {
         row.reminder = rem;
@@ -683,7 +721,11 @@ export class ConfirmationsPageComponent implements OnInit {
         this.toast.show('Confira a mensagem e o destinatário.');
       },
       error: (err) => {
-        this.toast.show(err.error?.detail || 'Erro ao preparar lembrete.');
+        const msg = err.error?.detail || 'Erro ao preparar lembrete.';
+        this.errorMessage.set(msg);
+        if (err?.status !== 422) {
+          this.toast.show(msg);
+        }
       }
     });
   }
@@ -699,6 +741,7 @@ export class ConfirmationsPageComponent implements OnInit {
   }
 
   simulateSend(reminderId: string): void {
+    this.errorMessage.set(null);
     this.isSending.set(true);
     this.confirmationsService.sendReminder(reminderId, { result: this.sendResultMode }).subscribe({
       next: (updatedRem) => {
@@ -715,12 +758,18 @@ export class ConfirmationsPageComponent implements OnInit {
       },
       error: (err) => {
         this.isSending.set(false);
-        this.toast.show(err.error?.detail || 'Erro ao simular envio.');
+        const msg = err.error?.detail || 'Erro ao simular envio.';
+        this.errorMessage.set(msg);
+        if (err?.status !== 422) {
+          this.toast.show(msg);
+        }
       }
     });
   }
 
   openResponseModal(row: AppointmentWithReminder): void {
+    this.isDrawerOpen.set(false);
+    this.selectedRow.set(null);
     this.responseRow.set(row);
     this.responseType = 'confirm';
     this.isResponseModalOpen.set(true);
@@ -735,6 +784,7 @@ export class ConfirmationsPageComponent implements OnInit {
     const row = this.responseRow();
     if (!row || !row.reminder) return;
 
+    this.errorMessage.set(null);
     this.isSubmittingResponse.set(true);
     this.confirmationsService.recordResponse(row.reminder.id, { type: this.responseType }).subscribe({
       next: (updatedRem) => {
@@ -751,7 +801,11 @@ export class ConfirmationsPageComponent implements OnInit {
       },
       error: (err) => {
         this.isSubmittingResponse.set(false);
-        this.toast.show(err.error?.detail || 'Erro ao registrar resposta simulada.');
+        const msg = err.error?.detail || 'Erro ao registrar resposta simulada.';
+        this.errorMessage.set(msg);
+        if (err?.status !== 422) {
+          this.toast.show(msg);
+        }
       }
     });
   }
@@ -760,16 +814,20 @@ export class ConfirmationsPageComponent implements OnInit {
     const p = appt?.patientName || 'Ana Beatriz';
     const doc = appt?.doctorName || 'Dra. Helena';
     const date = appt?.date ? appt.date.split('-').reverse().join('/') : '22/09/2026';
-    const time = appt?.time || '10:00';
+    const time = appt?.time ? formatTimeShort(appt.time) : '10:00';
+    const clinic = this.contextService.clinic()?.name || 'Clínica Horizonte';
     const unit = appt?.unitName || 'Unidade Centro';
     const addr = 'Av. Principal, 100';
 
     return (this.settings.template || '')
-      .replace('{paciente}', p)
-      .replace('{medico}', doc)
-      .replace('{data}', date)
-      .replace('{horario}', time)
-      .replace('{unidade}', unit)
-      .replace('{endereco}', addr);
+      .replaceAll('{nome_paciente}', p)
+      .replaceAll('{paciente}', p)
+      .replaceAll('{profissional}', doc)
+      .replaceAll('{medico}', doc)
+      .replaceAll('{data}', date)
+      .replaceAll('{horario}', time)
+      .replaceAll('{clinica}', clinic)
+      .replaceAll('{unidade}', unit)
+      .replaceAll('{endereco}', addr);
   }
 }

@@ -7,6 +7,7 @@ import { PatientsService } from '../patients/services/patients.service';
 import { ToastService } from '../../core/services/toast.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { PatientSearchAutocompleteComponent } from '../../shared/components/patient-search-autocomplete/patient-search-autocomplete.component';
 import { DocumentPrintPreviewComponent } from './components/document-print-preview.component';
 import { DocumentEditorComponent } from './components/document-editor.component';
 import {
@@ -25,6 +26,7 @@ import { PatientSummaryDto } from '../../models/patient.models';
     CommonModule,
     FormsModule,
     IconComponent,
+    PatientSearchAutocompleteComponent,
     DocumentPrintPreviewComponent,
     DocumentEditorComponent
   ],
@@ -59,15 +61,15 @@ import { PatientSummaryDto } from '../../models/patient.models';
         </div>
 
         @if (canCreateNewDocument()) {
-          <div class="heading-actions" style="display: flex; align-items: center; gap: 12px;">
-            <label class="field" style="margin: 0;">
+          <div class="heading-actions docs-heading-actions" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; max-width: 100%;">
+            <label class="field" style="margin: 0; min-width: 0; flex: 1;">
               <select [ngModel]="newDocumentType()" (ngModelChange)="newDocumentType.set($event)" style="margin: 0;">
-                <option value="PRESCRIPTION">Receita simples de demonstração</option>
-                <option value="CERTIFICATE">Atestado de demonstração</option>
+                <option value="PRESCRIPTION">Receita médica</option>
+                <option value="CERTIFICATE">Atestado médico</option>
                 <option value="EXAMS">Solicitação de exames</option>
               </select>
             </label>
-            <button type="button" class="button primary" (click)="startNewDocument()">
+            <button type="button" class="button primary" aria-label="Novo documento" (click)="startNewDocument()">
               <app-icon [name]="'plus'" [size]="16" />
               Novo documento
             </button>
@@ -78,14 +80,16 @@ import { PatientSummaryDto } from '../../models/patient.models';
       <!-- Barra de Filtros e Seleção -->
       <section class="patients-card" style="margin-bottom: 24px;">
         <div class="patient-list-toolbar" style="border: 0; padding: 18px 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end;">
-          <label class="field" style="flex: 1; min-width: 240px; margin: 0;">
+          <label class="field" for="doc-filter-patient" style="flex: 1; min-width: min(260px, 100%); margin: 0;">
             Paciente
-            <select [ngModel]="selectedPatientId()" (ngModelChange)="onPatientSelect($event)">
-              <option value="">Todos os pacientes</option>
-              @for (p of patients(); track p.id) {
-                <option [value]="p.id">{{ p.name }} (CPF: {{ p.cpf || '—' }})</option>
-              }
-            </select>
+            <app-patient-search-autocomplete
+              inputId="doc-filter-patient"
+              [selectedPatientId]="selectedPatientId()"
+              [selectedPatient]="selectedPatient()"
+              [allowEmpty]="true"
+              placeholder="Todos os pacientes — busque por nome ou CPF..."
+              (patientSelected)="onPatientSelect($event)"
+            />
           </label>
 
           <label class="field" style="min-width: 180px; margin: 0;">
@@ -207,7 +211,7 @@ import { PatientSummaryDto } from '../../models/patient.models';
             </div>
 
             <div style="margin-top: 16px;">
-              @if (doc.status === 'DRAFT') {
+              @if (doc.status === 'DRAFT' && auth.isDoctor()) {
                 <button
                   type="button"
                   class="button primary compact"
@@ -242,6 +246,7 @@ export class DocumentsPageComponent implements OnInit {
   readonly documents = signal<DocumentResponseDto[]>([]);
   readonly patients = signal<PatientSummaryDto[]>([]);
   readonly selectedPatientId = signal<string>('');
+  readonly pickedFilterPatient = signal<PatientSummaryDto | null>(null);
   readonly currentEncounterId = signal<string | null>(null);
   readonly isLoading = signal<boolean>(false);
 
@@ -261,6 +266,9 @@ export class DocumentsPageComponent implements OnInit {
 
   readonly selectedPatient = computed(() => {
     const pid = this.selectedPatientId();
+    if (!pid) return null;
+    const picked = this.pickedFilterPatient();
+    if (picked && picked.id === pid) return picked;
     return this.patients().find(p => p.id === pid) || null;
   });
 
@@ -321,7 +329,8 @@ export class DocumentsPageComponent implements OnInit {
     this.patientsService.search('', undefined, 0, 100).subscribe({
       next: (res) => {
         this.patients.set(res.content);
-      }
+      },
+      error: () => {}
     });
   }
 
@@ -347,7 +356,7 @@ export class DocumentsPageComponent implements OnInit {
     this.documentsService.getById(id).subscribe({
       next: (doc) => {
         this.isLoading.set(false);
-        if (doc.status === 'DRAFT') {
+        if (doc.status === 'DRAFT' && this.auth.isDoctor()) {
           this.openEditorFor(doc);
         } else {
           this.openPreviewFor(doc);
@@ -360,12 +369,23 @@ export class DocumentsPageComponent implements OnInit {
     });
   }
 
-  onPatientSelect(patientId: string): void {
-    this.selectedPatientId.set(patientId);
+  onPatientSelect(selection: PatientSummaryDto | string | null): void {
+    if (!selection) {
+      this.pickedFilterPatient.set(null);
+      this.selectedPatientId.set('');
+    } else if (typeof selection === 'string') {
+      this.pickedFilterPatient.set(null);
+      this.selectedPatientId.set(selection);
+    } else {
+      this.pickedFilterPatient.set(selection);
+      this.selectedPatientId.set(selection.id);
+    }
     this.loadDocuments();
   }
 
   clearFilters(): void {
+    this.pickedFilterPatient.set(null);
+    this.selectedPatientId.set('');
     this.filterType.set('all');
     this.filterStatus.set('all');
     this.filterFrom.set('');
@@ -382,7 +402,7 @@ export class DocumentsPageComponent implements OnInit {
   }
 
   canCreateNewDocument(): boolean {
-    return true; // Permitir criação rápida
+    return this.auth.isDoctor();
   }
 
   startNewDocument(): void {

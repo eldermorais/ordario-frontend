@@ -11,6 +11,7 @@ import { StatusBadgeComponent } from '../../../shared/components/status-badge/st
 import {
   AddendumCreateDto,
   AllergyDto,
+  AttachmentDto,
   ChartSummaryDto,
   ClinicalContentDto,
   EncounterResponseDto,
@@ -22,7 +23,9 @@ import { DocumentsService } from '../../documents/services/documents.service';
 import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.models';
 import { DocumentEditorComponent } from '../../documents/components/document-editor.component';
 import { DocumentPrintPreviewComponent } from '../../documents/components/document-print-preview.component';
+import { CidSearchAutocompleteComponent } from '../../documents/components/cid-search-autocomplete.component';
 import {
+  Cid10Dto,
   ClinicalDocumentType,
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPE_LABELS,
@@ -39,7 +42,8 @@ import {
     IconComponent,
     StatusBadgeComponent,
     DocumentEditorComponent,
-    DocumentPrintPreviewComponent
+    DocumentPrintPreviewComponent,
+    CidSearchAutocompleteComponent
   ],
   template: `
     @if (isLoading()) {
@@ -56,9 +60,10 @@ import {
         />
       </div>
     } @else if (isDocumentEditing()) {
-      <div class="clinical-workspace" style="max-width: 960px; margin: 0 auto; padding: 20px;">
+      <div class="clinical-workspace" style="max-width: 1320px; margin: 0 auto; padding: 20px;">
         <app-document-editor
           [encounterId]="encounter()!.id"
+          [patientId]="encounter()!.patientId"
           [documentToEdit]="editingDocument()"
           [initialType]="documentInitialType()"
           (saved)="onDocumentSaved($event)"
@@ -82,7 +87,7 @@ import {
             </div>
             <div>
               <strong>{{ enc.doctorName }}</strong>
-              <p>Iniciado em {{ enc.startedAt | date:'dd/MM/yyyy às HH:mm' }}</p>
+              <p>Iniciado em {{ enc.startedAt | date:'dd/MM/yyyy' }} às {{ enc.startedAt | date:'HH:mm' }}</p>
             </div>
             <app-status-badge [status]="enc.status === 'FINAL' ? 'FINISHED' : 'IN_PROGRESS'" />
           </div>
@@ -95,7 +100,9 @@ import {
             <app-icon name="info" [size]="18" />
             <div>
               <strong>Alergias: {{ allergySummary() }}</strong>
-              <small>Ausência de registro prévio não exclui histórico alérgico do paciente.</small>
+              @if (chartHistory() && !hasAllergies()) {
+                <small>Ausência de registro prévio não exclui histórico alérgico do paciente.</small>
+              }
             </div>
           </div>
 
@@ -117,44 +124,14 @@ import {
               }
             </div>
 
-            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              @if (enc.status !== 'FINAL') {
-                <button
-                  type="button"
-                  class="button compact"
-                  (click)="openNewDocument('PRESCRIPTION')"
-                  title="Emitir nova receita médica para este atendimento"
-                >
-                  <app-icon name="plus" [size]="14" />
-                  Receita
-                </button>
-                <button
-                  type="button"
-                  class="button compact"
-                  (click)="openNewDocument('CERTIFICATE')"
-                  title="Emitir atestado médico para este atendimento"
-                >
-                  <app-icon name="plus" [size]="14" />
-                  Atestado
-                </button>
-                <button
-                  type="button"
-                  class="button compact"
-                  (click)="openNewDocument('EXAMS')"
-                  title="Emitir solicitação de exames para este atendimento"
-                >
-                  <app-icon name="plus" [size]="14" />
-                  Exames
-                </button>
-              }
-              <button
-                type="button"
-                class="button compact"
-                (click)="openPatientChart(enc.patientId)"
-              >
-                Ver prontuário completo
-              </button>
-            </div>
+            <button
+              type="button"
+              class="button compact"
+              data-view-chart
+              (click)="openPatientChart(enc.patientId)"
+            >
+              Ver prontuário completo
+            </button>
           </div>
         </header>
 
@@ -231,7 +208,8 @@ import {
                     FC: {{ enc.content?.vitals?.heartRate || enc.vitals?.heartRate || '—' }} bpm |
                     Temp: {{ enc.content?.vitals?.temperature || enc.vitals?.temperature || '—' }} °C |
                     SatO2: {{ enc.content?.vitals?.saturation || enc.vitals?.saturation || '—' }}% |
-                    Peso: {{ enc.content?.vitals?.weight || enc.vitals?.weight || '—' }} kg
+                    Peso: {{ enc.content?.vitals?.weight || enc.vitals?.weight || '—' }} kg |
+                    Altura: {{ enc.content?.vitals?.height || enc.vitals?.height || '—' }} cm
                   </dd>
                 </div>
                 <div>
@@ -248,8 +226,11 @@ import {
                     <div class="return-clinical-summary">
                       @if (enc.content?.returnPlan?.indicated || returnPlan.indicated) {
                         Indicação de retorno: {{ calculatedPeriod() || enc.content?.returnNote || enc.returnNotes || 'Prazo registrado' }}
+                        @if (enc.content?.returnPlan?.clinicalGuidance) {
+                          <p>Orientação clínica: {{ enc.content?.returnPlan?.clinicalGuidance }}</p>
+                        }
                       } @else {
-                        {{ enc.content?.returnNote || enc.returnNotes || 'Sem indicação formal de retorno' }}
+                        {{ enc.content?.returnNote || enc.returnNotes || 'Informação de retorno não disponível neste registro.' }}
                       }
                     </div>
                   </dd>
@@ -300,6 +281,41 @@ import {
                 }
               </section>
 
+              <!-- Anexos Clínicos (Modo Somente Leitura) -->
+              <section class="clinical-section" id="encounter-attachments-readonly" style="margin-top: 20px;">
+                <h3 style="margin: 0 0 12px; font-size: 16px;">Anexos Clínicos e Resultados de Exames</h3>
+                @if (attachments().length > 0) {
+                  <div class="encounter-documents-list">
+                    @for (att of attachments(); track att.id || att.name) {
+                      <div class="encounter-doc-card">
+                        <div class="doc-card-badge badge-ex">Ax</div>
+                        <div class="doc-card-info">
+                          <div class="doc-card-title-row">
+                            <strong>{{ att.name }}</strong>
+                            @if (att.mimeType || att.mime) {
+                              <span class="doc-status-pill">{{ att.mimeType || att.mime }}</span>
+                            }
+                          </div>
+                          @if (att.description) {
+                            <div class="doc-card-meta">{{ att.description }}</div>
+                          }
+                          <div class="doc-card-meta">
+                            @if (att.authorName) {
+                              <span>Por {{ att.authorName }}</span>
+                            }
+                            @if (att.uploadedAt || att.createdAt) {
+                              <span>{{ att.authorName ? ' · ' : '' }}{{ (att.uploadedAt || att.createdAt) | date:'dd/MM/yyyy HH:mm' }}</span>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <p class="time-muted" style="margin-top: 8px;">Nenhum anexo clínico registrado para este paciente.</p>
+                }
+              </section>
+
               <!-- Seção de Adendos em Atendimentos Finalizados -->
               <section class="clinical-section" style="margin-top: 24px;">
                 <h3>Adendos ao Prontuário</h3>
@@ -338,7 +354,7 @@ import {
                 <fieldset class="clinical-fieldset">
                   <legend>Anamnese</legend>
 
-                  <label class="field" for="chief">
+                  <label class="field" for="clinical-chief">
                     Queixa Principal * <small>(obrigatório para finalizar)</small>
                     <textarea id="clinical-chief" formControlName="chief" rows="3" placeholder="Motivo principal da consulta"></textarea>
                   </label>
@@ -389,6 +405,16 @@ import {
                     </label>
                   </div>
 
+                  <div class="field" style="margin-bottom: 12px;">
+                    <span>Pesquisar CID-10 (opcional — preenche o diagnóstico)</span>
+                    <app-cid-search-autocomplete
+                      [disabled]="isFinalizing()"
+                      [selectedCidCode]="selectedCidCode()"
+                      [selectedCidDescription]="selectedCidDescription()"
+                      (cidSelected)="onDiagnosisCidSelected($event)"
+                      (cidCleared)="onDiagnosisCidCleared()"
+                    />
+                  </div>
                   <label class="field" for="diagnosis">
                     Diagnóstico e Hipóteses Diagnósticas
                     <textarea id="diagnosis" formControlName="diagnosis" rows="2" placeholder="Hipóteses e CID preliminar..."></textarea>
@@ -398,7 +424,7 @@ import {
                 <fieldset class="clinical-fieldset">
                   <legend>Conduta e Plano Terapêutico</legend>
 
-                  <label class="field" for="plan">
+                  <label class="field" for="clinical-plan">
                     Conduta Médica * <small>(obrigatório para finalizar)</small>
                     <textarea id="clinical-plan" formControlName="plan" rows="3" placeholder="Orientações terapêuticas, medicações prescritas, encaminhamentos..."></textarea>
                   </label>
@@ -576,6 +602,7 @@ import {
                           data-return-plan="reviewed"
                           [(ngModel)]="returnPlan.reviewed"
                           [ngModelOptions]="{standalone: true}"
+                          (ngModelChange)="onReturnFieldChange('reviewed')"
                         />
                         Revisei o período apresentado.
                       </label>
@@ -588,6 +615,7 @@ import {
                           data-return-plan="suggestedDoctorId"
                           [(ngModel)]="returnPlan.suggestedDoctorId"
                           [ngModelOptions]="{standalone: true}"
+                          (ngModelChange)="onReturnFieldChange('suggestedDoctorId')"
                         >
                           @for (doc of professionals(); track doc.id) {
                             <option [value]="doc.id">{{ doc.name }}</option>
@@ -601,6 +629,7 @@ import {
                           data-return-plan="suggestedProcedureId"
                           [(ngModel)]="returnPlan.suggestedProcedureId"
                           [ngModelOptions]="{standalone: true}"
+                          (ngModelChange)="onReturnFieldChange('suggestedProcedureId')"
                         >
                           <option value="">Não informado</option>
                           @for (proc of procedures(); track proc.id) {
@@ -618,6 +647,7 @@ import {
                         data-return-plan="clinicalGuidance"
                         [(ngModel)]="returnPlan.clinicalGuidance"
                         [ngModelOptions]="{standalone: true}"
+                        (ngModelChange)="onReturnFieldChange('clinicalGuidance')"
                       ></textarea>
                     </label>
 
@@ -630,11 +660,95 @@ import {
                         placeholder="Ex.: paciente prefere período da manhã."
                         [(ngModel)]="returnPlan.administrativeNote"
                         [ngModelOptions]="{standalone: true}"
+                        (ngModelChange)="onReturnFieldChange('administrativeNote')"
                       ></textarea>
                     </label>
                   }
                 </fieldset>
               </form>
+
+              <!-- Anexos Clínicos e Exames -->
+              <section class="clinical-section" id="encounter-attachments">
+                <div class="documents-fieldset-header" style="border-bottom: none; margin-bottom: 12px; padding-bottom: 0;">
+                  <div>
+                    <h3 style="margin: 0; font-size: 16px;">Anexos Clínicos e Resultados de Exames</h3>
+                    <small style="color: var(--muted); font-size: 12px;">Registre laudos, pedidos externos ou imagens vinculadas ao prontuário.</small>
+                  </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; margin-bottom: 14px;">
+                  <label class="field" for="encounter-attachment-file" style="margin: 0;">
+                    Selecionar arquivo *
+                    <input
+                      #attachmentFileInput
+                      id="encounter-attachment-file"
+                      type="file"
+                      (change)="onAttachmentFileSelected($event)"
+                      [disabled]="isUploadingAttachment()"
+                    />
+                  </label>
+
+                  <label class="field" for="encounter-attachment-description" style="margin: 0;">
+                    Descrição do anexo (opcional)
+                    <input
+                      id="encounter-attachment-description"
+                      type="text"
+                      maxlength="250"
+                      [(ngModel)]="attachmentDescription"
+                      [ngModelOptions]="{standalone: true}"
+                      placeholder="Ex: Hemograma completo · Lab Central"
+                      [disabled]="isUploadingAttachment()"
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    id="btn-upload-attachment"
+                    class="button primary"
+                    [disabled]="!selectedAttachmentFile || isUploadingAttachment()"
+                    (click)="submitAttachment(enc, attachmentFileInput)"
+                  >
+                    {{ isUploadingAttachment() ? 'Anexando...' : 'Anexar ao Atendimento' }}
+                  </button>
+                </div>
+
+                @if (selectedAttachmentFile) {
+                  <p class="time-muted" style="margin: 0 0 12px; font-size: 12px;">
+                    Arquivo selecionado: <strong>{{ selectedAttachmentFile.name }}</strong>
+                  </p>
+                }
+
+                @if (attachments().length > 0) {
+                  <div class="encounter-documents-list">
+                    @for (att of attachments(); track att.id || att.name) {
+                      <div class="encounter-doc-card">
+                        <div class="doc-card-badge badge-ex">Ax</div>
+                        <div class="doc-card-info">
+                          <div class="doc-card-title-row">
+                            <strong>{{ att.name }}</strong>
+                            @if (att.mimeType || att.mime) {
+                              <span class="doc-status-pill">{{ att.mimeType || att.mime }}</span>
+                            }
+                          </div>
+                          @if (att.description) {
+                            <div class="doc-card-meta">{{ att.description }}</div>
+                          }
+                          <div class="doc-card-meta">
+                            @if (att.authorName) {
+                              <span>Por {{ att.authorName }}</span>
+                            }
+                            @if (att.uploadedAt || att.createdAt) {
+                              <span>{{ att.authorName ? ' · ' : '' }}{{ (att.uploadedAt || att.createdAt) | date:'dd/MM/yyyy HH:mm' }}</span>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <p class="time-muted" style="margin: 0;">Nenhum anexo clínico registrado para este paciente.</p>
+                }
+              </section>
 
               <!-- Gestão Rápida de Alergias e Medicações -->
               <section class="clinical-section">
@@ -682,6 +796,90 @@ import {
           }
         </footer>
       </div>
+
+      <!-- Modal Rápido de Alergia / Medicamento Contínuo -->
+      @if (quickModalMode(); as mode) {
+        <div class="modal-backdrop" (click)="closeQuickModal()">
+          <div
+            class="modal-container"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="quick-clinical-modal-title"
+            (click)="$event.stopPropagation()"
+            style="max-width: 480px; width: 100%;"
+          >
+            <header class="modal-header">
+              <span class="eyebrow">PRONTUÁRIO DO PACIENTE</span>
+              <h3 id="quick-clinical-modal-title">
+                {{ mode === 'allergy' ? 'Atualizar alergias do paciente' : 'Atualizar medicamentos de uso contínuo' }}
+              </h3>
+            </header>
+
+            <form class="panel-form" (ngSubmit)="submitQuickModal()">
+              <div class="panel-body" style="padding: 18px 20px;">
+                <label class="check-field" style="margin-bottom: 12px;">
+                  <input
+                    type="checkbox"
+                    name="quickModalDenied"
+                    [(ngModel)]="quickModalDenied"
+                    [disabled]="mode === 'allergy' && hasAllergies()"
+                  />
+                  <span>
+                    {{ mode === 'allergy' ? 'Nega alergias conhecidas' : 'Nega uso contínuo de medicamentos' }}
+                  </span>
+                </label>
+
+                @if (mode === 'allergy' && hasAllergies()) {
+                  <small style="display: block; color: #85541c; font-size: 12px; margin-bottom: 12px;">
+                    Há alergia ativa registrada; não é possível marcar ausência de alergias.
+                  </small>
+                }
+
+                @if (!quickModalDenied) {
+                  <label class="field" for="quick-modal-input" style="margin-bottom: 0;">
+                    {{ mode === 'allergy' ? 'Descrição da alergia *' : 'Medicamento e posologia *' }}
+                    <textarea
+                      id="quick-modal-input"
+                      name="quickModalText"
+                      [(ngModel)]="quickModalText"
+                      rows="3"
+                      required
+                      [placeholder]="mode === 'allergy' ? 'Ex: Dipirona, Penicilina...' : 'Ex: Losartana 50mg 1x ao dia...'"
+                    ></textarea>
+                  </label>
+                }
+              </div>
+
+              <div class="panel-footer" style="display: flex; gap: 10px; justify-content: flex-end; padding: 16px 20px; border-top: 1px solid var(--line);">
+                <button type="button" class="button" (click)="closeQuickModal()" [disabled]="isSavingQuickModal()">
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  class="button primary"
+                  [disabled]="isSavingQuickModal() || (mode === 'allergy' && quickModalDenied && hasAllergies()) || (!quickModalDenied && !quickModalText.trim())"
+                >
+                  {{ isSavingQuickModal() ? 'Salvando...' : 'Salvar' }}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      }
+    } @else {
+      <div class="patient-state" role="alert">
+        <app-icon name="info" [size]="40" />
+        <h2>Não foi possível abrir o atendimento</h2>
+        <p>{{ errorMessage() || 'O atendimento solicitado não foi encontrado ou está indisponível.' }}</p>
+        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+          <button type="button" class="button" (click)="goBack()">
+            Voltar aos atendimentos
+          </button>
+          <button type="button" class="button primary" (click)="loadEncounter()">
+            Tentar novamente
+          </button>
+        </div>
+      </div>
     }
   `
 })
@@ -705,11 +903,24 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
   readonly documentInitialType = signal<ClinicalDocumentType>('PRESCRIPTION');
   readonly previewingDocument = signal<DocumentResponseDto | null>(null);
   readonly isLoading = signal<boolean>(true);
+  readonly errorMessage = signal<string | null>(null);
   readonly isSaving = signal<boolean>(false);
   readonly isDirty = signal<boolean>(false);
   readonly hasConflict = signal<boolean>(false);
   readonly lastSavedTime = signal<string | null>(null);
   readonly isFinalizing = signal<boolean>(false);
+  readonly selectedCidCode = signal<string | null>(null);
+  readonly selectedCidDescription = signal<string | null>(null);
+  readonly attachments = signal<AttachmentDto[]>([]);
+  readonly isUploadingAttachment = signal<boolean>(false);
+  attachmentDescription = '';
+  selectedAttachmentFile: File | null = null;
+
+  // Modal rápido de alergias / medicamentos
+  readonly quickModalMode = signal<'allergy' | 'medication' | null>(null);
+  quickModalDenied = false;
+  quickModalText = '';
+  readonly isSavingQuickModal = signal<boolean>(false);
 
   returnPlan: ReturnPlanDto = {
     indicated: false,
@@ -781,11 +992,15 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
     return 'Nenhuma alergia relatada';
   });
 
+  private readonly returnRevision = signal(0);
+  private readonly appointmentDate = signal<string | null>(null);
   readonly calculatedPeriod = computed(() => {
+    this.returnRevision();
     const enc = this.encounter();
     const plan = this.returnPlan;
     if (!plan.indicated) return '';
-    const originDate = enc?.startedAt ? enc.startedAt.slice(0, 10) : new Date().toISOString().slice(0, 10);
+    const originDate = this.appointmentDate();
+    if (!enc || !originDate) return '';
 
     if (plan.mode === 'days') {
       const days = Number(plan.days);
@@ -803,9 +1018,12 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
   });
 
   onReturnFieldChange(field: string): void {
-    if (field !== 'reviewed') {
+    this.returnRevision.update(value => value + 1);
+    if (['indicated', 'mode', 'days', 'startDate', 'endDate'].includes(field)) {
       this.returnPlan.reviewed = false;
     }
+    if (this.autoSaveTimer) clearTimeout(this.autoSaveTimer);
+    this.autoSaveTimer = setTimeout(() => this.triggerAutoSave(), 750);
   }
 
   ngOnInit(): void {
@@ -822,9 +1040,15 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
     const encId = this.id();
     if (!encId) return;
     this.isLoading.set(true);
+    this.errorMessage.set(null);
     this.clinicalService.getEncounterById(encId).subscribe({
       next: (enc) => {
         this.encounter.set(enc);
+        this.appointmentDate.set(null);
+        this.agendaService.getById(enc.appointmentId).subscribe({
+          next: appointment => this.appointmentDate.set(appointment.date),
+          error: () => this.toast.show('Não foi possível carregar a data da consulta para calcular o retorno.')
+        });
         this.populateForm(enc);
         if (enc.doctorId && !this.returnPlan.suggestedDoctorId) {
           this.returnPlan.suggestedDoctorId = enc.doctorId;
@@ -832,28 +1056,39 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
         if (enc.content?.returnPlan) {
           this.returnPlan = { ...this.returnPlan, ...enc.content.returnPlan };
         }
+        this.returnRevision.update(value => value + 1);
         this.isLoading.set(false);
+        this.selectedCidCode.set(null);
+        this.selectedCidDescription.set(null);
+        this.selectedAttachmentFile = null;
+        this.attachmentDescription = '';
         this.loadChartHistory(enc.patientId);
+        this.loadPatientAttachments(enc.patientId);
         this.loadEncounterDocuments(enc.id);
         this.setupAutoSave();
       },
       error: (err) => {
         this.isLoading.set(false);
-        this.toast.show(err.error?.detail || 'Erro ao carregar prontuário do atendimento.');
+        const msg = err.error?.detail || 'Erro ao carregar prontuário do atendimento.';
+        this.errorMessage.set(msg);
+        this.toast.show(msg);
       }
     });
 
     this.agendaService.getProfessionals(true).subscribe({
-      next: (docs) => this.professionals.set(docs)
+      next: (docs) => this.professionals.set(docs),
+      error: () => {}
     });
     this.agendaService.getProcedures(true).subscribe({
-      next: (procs) => this.procedures.set(procs)
+      next: (procs) => this.procedures.set(procs),
+      error: () => {}
     });
   }
 
   loadChartHistory(patientId: string): void {
     this.clinicalService.getPatientChart(patientId).subscribe({
-      next: (chart) => this.chartHistory.set(chart)
+      next: (chart) => this.chartHistory.set(chart),
+      error: () => {}
     });
   }
 
@@ -910,6 +1145,7 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
       diagnosis: f.diagnosis || undefined,
       plan: f.plan || undefined,
       returnNote: f.returnNote || undefined,
+      returnPlan: { ...this.returnPlan },
       vitals: {
         pressure: f.pressure || undefined,
         heartRate: f.heartRate || undefined,
@@ -921,7 +1157,7 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
     };
   }
 
-  triggerAutoSave(): void {
+  triggerAutoSave(showToast = false): void {
     const enc = this.encounter();
     if (!enc || enc.status === 'FINAL' || this.isSaving()) return;
 
@@ -939,19 +1175,24 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
         this.hasConflict.set(false);
         const now = new Date();
         this.lastSavedTime.set(`${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`);
+        if (showToast) {
+          this.toast.success('Rascunho salvo.');
+        }
       },
       error: (err) => {
         this.isSaving.set(false);
         if (err.status === 409) {
           this.hasConflict.set(true);
+          this.toast.error('Conflito de versão: existe uma versão mais recente salva.');
+        } else if (showToast) {
+          this.toast.error(err.error?.detail || 'Erro ao salvar rascunho.');
         }
       }
     });
   }
 
   triggerManualSave(): void {
-    this.triggerAutoSave();
-    this.toast.show('Rascunho salvo.');
+    this.triggerAutoSave(true);
   }
 
   async confirmFinalize(enc: EncounterResponseDto): Promise<void> {
@@ -1017,7 +1258,7 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
           this.encounter.set(finalEnc);
           this.isDirty.set(false);
           this.loadEncounterDocuments(finalEnc.id);
-          this.toast.show('Atendimento finalizado com sucesso!');
+          this.toast.success('Atendimento finalizado com sucesso!');
         },
         error: (err) => {
           this.isFinalizing.set(false);
@@ -1025,12 +1266,12 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
             this.clinicalService.getEncounterById(currentEnc.id).subscribe({
               next: (latest) => {
                 this.encounter.set(latest);
-                this.toast.show('Prontuário sincronizado com a versão mais recente. Por favor, confirme a finalização novamente.');
+                this.toast.warning('Prontuário sincronizado com a versão mais recente. Por favor, confirme a finalização novamente.');
               }
             });
             return;
           }
-          this.toast.show(err.error?.detail || 'Erro ao finalizar atendimento.');
+          this.toast.error(err.error?.detail || 'Erro ao finalizar atendimento.');
         }
       });
     }
@@ -1051,47 +1292,70 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
         this.encounter.set(updated);
         this.addendumReason = '';
         this.addendumText = '';
-        this.toast.show('Adendo adicionado com sucesso.');
+        this.toast.success('Adendo adicionado com sucesso.');
       },
       error: (err) => {
         this.isSubmittingAddendum.set(false);
-        this.toast.show(err.error?.detail || 'Erro ao adicionar adendo.');
+        this.toast.error(err.error?.detail || 'Erro ao adicionar adendo.');
       }
     });
   }
 
-  async openQuickAllergy(patientId: string): Promise<void> {
-    const text = prompt('Descreva as alergias do paciente (ou deixe em branco se nega alergias):');
-    if (text !== null) {
-      const status = text.trim() ? 'REGISTERED' : 'DENIED';
-      this.clinicalService.addAllergy(patientId, {
-        patientId,
-        status,
-        text: text.trim() || undefined
-      }).subscribe({
-        next: () => {
-          this.toast.show('Registro de alergias atualizado.');
-          this.loadChartHistory(patientId);
-        }
-      });
-    }
+  openQuickAllergy(_patientId: string): void {
+    this.quickModalDenied = false;
+    this.quickModalText = '';
+    this.quickModalMode.set('allergy');
   }
 
-  async openQuickMedication(patientId: string): Promise<void> {
-    const text = prompt('Informe os medicamentos de uso contínuo do paciente:');
-    if (text !== null) {
-      const status = text.trim() ? 'REGISTERED' : 'DENIED';
-      this.clinicalService.addMedication(patientId, {
-        patientId,
-        status,
-        text: text.trim() || undefined
-      }).subscribe({
-        next: () => {
-          this.toast.show('Registro de medicamentos atualizado.');
-          this.loadChartHistory(patientId);
-        }
-      });
-    }
+  openQuickMedication(_patientId: string): void {
+    this.quickModalDenied = false;
+    this.quickModalText = '';
+    this.quickModalMode.set('medication');
+  }
+
+  closeQuickModal(): void {
+    this.quickModalMode.set(null);
+    this.quickModalDenied = false;
+    this.quickModalText = '';
+  }
+
+  submitQuickModal(): void {
+    const mode = this.quickModalMode();
+    const enc = this.encounter();
+    if (!mode || !enc || this.isSavingQuickModal()) return;
+    if (mode === 'allergy' && this.quickModalDenied && this.hasAllergies()) return;
+    if (!this.quickModalDenied && !this.quickModalText.trim()) return;
+
+    const payload = {
+      status: (this.quickModalDenied ? 'DENIED' : 'REGISTERED') as 'DENIED' | 'REGISTERED',
+      text: this.quickModalDenied ? undefined : this.quickModalText.trim()
+    };
+
+    this.isSavingQuickModal.set(true);
+    const req$ = mode === 'allergy'
+      ? this.clinicalService.addAllergy(enc.patientId, payload)
+      : this.clinicalService.addMedication(enc.patientId, payload);
+
+    req$.subscribe({
+      next: () => {
+        this.isSavingQuickModal.set(false);
+        this.closeQuickModal();
+        this.toast.success(
+          mode === 'allergy'
+            ? 'Registro de alergias atualizado.'
+            : 'Registro de medicamentos atualizado.'
+        );
+        this.loadChartHistory(enc.patientId);
+      },
+      error: () => {
+        this.isSavingQuickModal.set(false);
+        this.toast.error(
+          mode === 'allergy'
+            ? 'Erro ao atualizar registro de alergias.'
+            : 'Erro ao atualizar registro de medicamentos.'
+        );
+      }
+    });
   }
 
   calculateAge(dob?: string): number | string {
@@ -1118,6 +1382,69 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
     this.documentsService.listByEncounter(encounterId).subscribe({
       next: (docs) => this.encounterDocuments.set(docs || []),
       error: () => this.encounterDocuments.set([])
+    });
+  }
+
+  onDiagnosisCidSelected(cid: Cid10Dto): void {
+    this.selectedCidCode.set(cid.code);
+    this.selectedCidDescription.set(cid.description);
+
+    const entry = `${cid.code} - ${cid.description}`;
+    const current = (this.clinicalForm.controls.diagnosis.value || '').trim();
+    const alreadyPresent = current.toLowerCase().includes(cid.code.toLowerCase());
+    if (!alreadyPresent) {
+      const nextValue = current ? `${current}\n${entry}` : entry;
+      this.clinicalForm.controls.diagnosis.setValue(nextValue);
+      this.clinicalForm.markAsDirty();
+    }
+  }
+
+  onDiagnosisCidCleared(): void {
+    this.selectedCidCode.set(null);
+    this.selectedCidDescription.set(null);
+  }
+
+  loadPatientAttachments(patientId: string): void {
+    this.clinicalService.listAttachments(patientId).subscribe({
+      next: (list) => this.attachments.set(list || []),
+      error: () => this.attachments.set([])
+    });
+  }
+
+  onAttachmentFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.selectedAttachmentFile = input.files?.[0] ?? null;
+  }
+
+  submitAttachment(enc: EncounterResponseDto, fileInput?: HTMLInputElement): void {
+    const file = this.selectedAttachmentFile;
+    if (!file || this.isUploadingAttachment()) return;
+
+    const rawName = (file.name || 'anexo-clinico').trim() || 'anexo-clinico';
+    const sanitizedForKey = rawName.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const dto: AttachmentDto = {
+      name: rawName.slice(0, 150),
+      mimeType: (file.type || 'application/octet-stream').slice(0, 100),
+      storageKey: `encounters/${enc.id}/${Date.now()}-${sanitizedForKey}`.slice(0, 250),
+      description: this.attachmentDescription.trim().slice(0, 250) || undefined
+    };
+
+    this.isUploadingAttachment.set(true);
+    this.clinicalService.addAttachment(enc.patientId, enc.id, dto).subscribe({
+      next: (created) => {
+        this.isUploadingAttachment.set(false);
+        this.attachments.update(prev => [created, ...prev]);
+        this.selectedAttachmentFile = null;
+        this.attachmentDescription = '';
+        if (fileInput) {
+          fileInput.value = '';
+        }
+        this.toast.success('Anexo clínico registrado no prontuário.');
+      },
+      error: (err) => {
+        this.isUploadingAttachment.set(false);
+        this.toast.error(err.error?.detail || 'Erro ao registrar anexo clínico.');
+      }
     });
   }
 

@@ -1,10 +1,13 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DocumentsService } from '../services/documents.service';
+import { PatientsService } from '../../patients/services/patients.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { DialogService } from '../../../core/services/dialog.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { PatientResponseDto } from '../../../models/patient.models';
 import {
   DOCUMENT_STATUS_LABELS,
   DOCUMENT_TYPE_LABELS,
@@ -17,7 +20,7 @@ import {
   imports: [CommonModule, FormsModule, IconComponent],
   template: `
     @if (document(); as doc) {
-      <div class="document-preview-wrapper">
+      <div class="document-preview-wrapper" style="max-width: 860px; margin: 0 auto;">
         <!-- Barra de Ferramentas Superior (Oculta na Impressão) -->
         <div class="document-preview-toolbar no-print" style="display: flex; justify-content: space-between; align-items: center; background: white; padding: 16px 20px; border-bottom: 1px solid var(--line); border-radius: 8px 8px 0 0; gap: 12px; flex-wrap: wrap;">
           <div>
@@ -31,7 +34,7 @@ import {
               Voltar
             </button>
             <button type="button" class="button primary" (click)="printDocument()">
-              <app-icon [name]="'clock'" [size]="16" />
+              <app-icon [name]="'printer'" [size]="16" />
               Imprimir / Salvar como PDF
             </button>
           </div>
@@ -51,7 +54,7 @@ import {
                 <div style="display: flex; justify-content: space-between; align-items: flex-start;">
                   <div>
                     <p style="margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px;">
-                      {{ doc.clinicName || 'Clara Clínica Médica' }} · {{ doc.unitName || 'Unidade Central' }}
+                      {{ doc.clinicName || 'AppClin Clínica Médica' }} · {{ doc.unitName || 'Unidade Central' }}
                     </p>
                     <h1 style="margin: 8px 0 0; font-size: 24px; color: var(--ink);">{{ doc.title }}</h1>
                   </div>
@@ -62,7 +65,7 @@ import {
               </div>
 
               <!-- Identificação do Paciente e Profissional -->
-              <dl class="document-identity" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; margin: 0 0 28px; background: #fafbfa; padding: 16px; border-radius: 6px; border: 1px solid var(--line); font-size: 13px;">
+              <dl class="document-identity" style="margin: 0 0 28px; background: #fafbfa; padding: 16px; border-radius: 6px; border: 1px solid var(--line); font-size: 13px;">
                 <div>
                   <dt style="color: var(--muted); font-size: 11px; text-transform: uppercase; font-weight: 600;">Paciente</dt>
                   <dd style="margin: 2px 0 0; font-size: 14px; font-weight: 700; color: var(--ink);">{{ doc.patientName }}</dd>
@@ -121,7 +124,7 @@ import {
                       @for (item of doc.items; track (item.itemOrder || $index)) {
                         <li style="margin-bottom: 20px;">
                           <h3 style="margin: 0; font-size: 16px; color: var(--ink);">{{ item.name }}</h3>
-                          <dl class="document-dose" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; margin: 8px 0; font-size: 13px; background: #f8faf8; padding: 10px; border-radius: 6px;">
+                          <dl class="document-dose" style="margin: 8px 0; font-size: 13px; background: #f8faf8; padding: 10px; border-radius: 6px;">
                             @if (item.presentation) {
                               <div>
                                 <dt style="color: var(--muted); font-size: 11px;">Apresentação</dt>
@@ -170,6 +173,12 @@ import {
                   } @else {
                     <p class="time-muted">Nenhum medicamento registrado.</p>
                   }
+                  @if (doc.justification) {
+                    <div style="margin-top: 24px; padding: 12px; background: #fafbfa; border-radius: 6px; border: 1px solid var(--line);">
+                      <strong style="font-size: 13px;">Orientações gerais:</strong>
+                      <p style="margin: 4px 0 0; font-size: 13px; white-space: pre-wrap;">{{ doc.justification }}</p>
+                    </div>
+                  }
                 } @else {
                   <!-- EXAMS -->
                   @if (doc.items && doc.items.length > 0) {
@@ -203,7 +212,7 @@ import {
                     · {{ signedAt() | date:'dd/MM/yyyy HH:mm' }}
                   }
                 </p>
-                <p style="margin: 0;">Autor: {{ doc.authorName }} ({{ doc.doctorRegistration || 'CRM' }}) · Atendimento ID: {{ doc.encounterId }}</p>
+                <p style="margin: 0;">Autor: {{ doc.authorName }} ({{ doc.doctorRegistration || 'CRM' }})@if (doc.encounterId) { · Atendimento ID: {{ doc.encounterId }} }</p>
                 <p style="margin: 0;">Identificador interno do documento: {{ doc.id }}</p>
                 @if (doc.status === 'CANCELLED') {
                   <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
@@ -247,7 +256,7 @@ import {
                 class="button"
                 (click)="openSendPanel.set(true)"
               >
-                <app-icon [name]="'search'" [size]="16" />
+                <app-icon [name]="'send'" [size]="16" />
                 {{ isSentWhatsapp() ? 'Enviar novamente por WhatsApp' : 'Simular envio por WhatsApp' }}
               </button>
 
@@ -267,14 +276,19 @@ import {
                 <p style="margin: 0 0 8px; font-size: 13px;">
                   Paciente: <strong>{{ doc.patientName }}</strong><br>
                   Documento: <strong>{{ doc.title }}</strong><br>
-                  Telefone: <strong>(11) 98888-0000 · Celular</strong>
+                  Telefone: <strong>{{ recipientPhoneDisplay() }}</strong>
                 </p>
+                @if (recipientConsentNotice(); as notice) {
+                  <p class="form-error" style="margin: 8px 0; padding: 8px 10px; font-size: 12px;">
+                    {{ notice }}
+                  </p>
+                }
                 <blockquote style="margin: 10px 0; padding: 8px 12px; background: white; border-left: 3px solid var(--primary); font-size: 12px; color: var(--muted);">
                   Olá! Há um documento clínico disponível para consulta emitido pela clínica. Mensagem de demonstração.
                 </blockquote>
 
                 <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 12px 0;">
-                  <input type="checkbox" [(ngModel)]="recipientChecked" />
+                  <input type="checkbox" [ngModel]="recipientChecked()" (ngModelChange)="recipientChecked.set($event)" />
                   Conferi o destinatário e o telefone informado.
                 </label>
 
@@ -282,7 +296,7 @@ import {
                   <button
                     type="button"
                     class="button primary compact"
-                    [disabled]="!recipientChecked || isSendingWhatsapp()"
+                    [disabled]="!recipientChecked() || isSendingWhatsapp() || !canSendWhatsapp()"
                     (click)="confirmSendWhatsapp()"
                   >
                     {{ isSendingWhatsapp() ? 'Enviando...' : 'Confirmar envio simulado' }}
@@ -326,10 +340,13 @@ import {
 })
 export class DocumentPrintPreviewComponent {
   private readonly documentsService = inject(DocumentsService);
+  private readonly patientsService = inject(PatientsService, { optional: true });
   private readonly toast = inject(ToastService);
+  private readonly dialog = inject(DialogService);
   private readonly auth = inject(AuthService);
 
   readonly document = input<DocumentResponseDto | null>(null);
+  readonly recipientPatient = signal<PatientResponseDto | null>(null);
 
   readonly close = output<void>();
   readonly updated = output<DocumentResponseDto>();
@@ -348,12 +365,55 @@ export class DocumentPrintPreviewComponent {
   readonly isCancelling = signal<boolean>(false);
   cancelReason: string = '';
 
+  readonly recipientPhoneDisplay = computed(() => {
+    const phone = this.recipientPatient()?.phone?.trim();
+    return phone ? `${phone} · Celular` : 'Telefone não cadastrado';
+  });
+
+  readonly recipientConsentNotice = computed(() => {
+    const patient = this.recipientPatient();
+    if (!patient) return null;
+    if (!patient.phone?.trim()) {
+      return 'Paciente sem telefone cadastrado para envio simulado.';
+    }
+    if (patient.whatsappConsent === false) {
+      return 'Paciente não autorizou comunicações pelo WhatsApp.';
+    }
+    return null;
+  });
+
+  readonly canSendWhatsapp = computed(() => {
+    const patient = this.recipientPatient();
+    if (!patient) return true;
+    return Boolean(patient.phone?.trim()) && patient.whatsappConsent !== false;
+  });
+
+  constructor() {
+    effect(() => {
+      const doc = this.document();
+      this.isSigned.set(false);
+      this.signedAt.set(null);
+      this.openSendPanel.set(false);
+      this.recipientChecked.set(false);
+      this.isSentWhatsapp.set(false);
+      this.cancelReason = '';
+      this.recipientPatient.set(null);
+
+      if (doc?.patientId && this.patientsService) {
+        this.patientsService.getById(doc.patientId).subscribe({
+          next: (patient) => this.recipientPatient.set(patient),
+          error: () => {}
+        });
+      }
+    });
+  }
+
   getStatusLabel(status: any): string {
     return DOCUMENT_STATUS_LABELS[status as keyof typeof DOCUMENT_STATUS_LABELS] || status;
   }
 
   canPerformAuthorActions(): boolean {
-    return true; // Médico ou Admin
+    return this.auth.isDoctor();
   }
 
   printDocument(): void {
@@ -371,6 +431,7 @@ export class DocumentPrintPreviewComponent {
   }
 
   confirmSendWhatsapp(): void {
+    if (!this.recipientChecked() || !this.canSendWhatsapp()) return;
     this.isSendingWhatsapp.set(true);
     setTimeout(() => {
       this.isSendingWhatsapp.set(false);
@@ -380,13 +441,19 @@ export class DocumentPrintPreviewComponent {
     }, 600);
   }
 
-  confirmCancelDocument(doc: DocumentResponseDto): void {
+  async confirmCancelDocument(doc: DocumentResponseDto): Promise<void> {
     if (!this.cancelReason.trim()) {
       this.toast.show('Informe a justificativa do cancelamento.');
       return;
     }
 
-    if (!confirm('Confirmar o cancelamento do documento? O histórico e auditoria serão preservados.')) {
+    const confirmed = await this.dialog.confirm({
+      title: 'Cancelar documento?',
+      message: 'Confirmar o cancelamento do documento? O histórico e auditoria serão preservados.',
+      confirmText: 'Cancelar documento',
+      danger: true
+    });
+    if (!confirmed) {
       return;
     }
 
@@ -403,7 +470,9 @@ export class DocumentPrintPreviewComponent {
       },
       error: (err) => {
         this.isCancelling.set(false);
-        this.toast.show(err.error?.detail || 'Erro ao cancelar documento.');
+        if (err?.status !== 422) {
+          this.toast.show(err.error?.detail || 'Erro ao cancelar documento.');
+        }
       }
     });
   }

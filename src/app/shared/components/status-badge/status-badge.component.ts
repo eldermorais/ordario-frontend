@@ -5,9 +5,9 @@ const STATUS_CLASS_MAP: Record<AppointmentStatus, string> = {
   [AppointmentStatus.SCHEDULED]: 'status-0',
   [AppointmentStatus.CONFIRMED]: 'status-1',
   [AppointmentStatus.WAITING]: 'status-2',
-  [AppointmentStatus.IN_PROGRESS]: 'status-3',
-  [AppointmentStatus.FINISHED]: 'status-4',
-  [AppointmentStatus.CANCELLED]: 'status-5',
+  [AppointmentStatus.IN_PROGRESS]: 'status-5',
+  [AppointmentStatus.FINISHED]: 'status-finished',
+  [AppointmentStatus.CANCELLED]: 'status-4',
   [AppointmentStatus.ABSENT]: 'status-6',
   [AppointmentStatus.LEFT]: 'status-7'
 };

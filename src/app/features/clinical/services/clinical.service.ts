@@ -5,6 +5,7 @@ import {
   AddendumCreateDto,
   AllergyDto,
   AttachmentDto,
+  ChartAccessLogDto,
   ChartSummaryDto,
   ClinicalDraftDto,
   EncounterResponseDto,
@@ -42,7 +43,8 @@ export class ClinicalService {
       diagnosis: dto.content?.diagnosis,
       plan: dto.content?.plan,
       returnNotes: dto.content?.returnNote,
-      vitals: dto.content?.vitals
+      vitals: dto.content?.vitals,
+      returnPlan: dto.content?.returnPlan
     };
     return this.http.put<EncounterResponseDto>(`/api/encounters/${id}/draft`, payload);
   }
@@ -81,7 +83,10 @@ export class ClinicalService {
   }
 
   addAllergy(patientId: string, dto: AllergyDto): Observable<AllergyDto> {
-    return this.http.post<AllergyDto>(`/api/medical/patients/${patientId}/allergies`, dto);
+    return this.http.post<AllergyDto>(`/api/medical/patients/${patientId}/allergies`, {
+      status: dto.status,
+      text: dto.text
+    });
   }
 
   listMedications(patientId: string): Observable<MedicationDto[]> {
@@ -89,7 +94,14 @@ export class ClinicalService {
   }
 
   addMedication(patientId: string, dto: MedicationDto): Observable<MedicationDto> {
-    return this.http.post<MedicationDto>(`/api/medical/patients/${patientId}/medications`, dto);
+    return this.http.post<MedicationDto>(`/api/medical/patients/${patientId}/medications`, {
+      status: dto.status,
+      text: dto.text
+    });
+  }
+
+  listAccessLogs(patientId: string): Observable<ChartAccessLogDto[]> {
+    return this.http.get<ChartAccessLogDto[]>(`/api/medical/patients/${patientId}/access-logs`);
   }
 
   listAttachments(patientId: string): Observable<AttachmentDto[]> {

@@ -12,20 +12,20 @@ export interface AddressDto {
 export interface ClinicResponseDto {
   id: string;
   name: string;
+  legalName?: string;
   tradeName?: string;
   cnpj?: string;
   phone?: string;
   email?: string;
-  version: number;
+  version?: number;
 }
 
 export interface ClinicUpdateDto {
   name: string;
-  tradeName?: string;
+  legalName?: string;
   cnpj?: string;
   phone?: string;
   email?: string;
-  version: number;
 }
 
 export interface UnitResponseDto {
@@ -46,5 +46,4 @@ export interface UnitRequestDto {
   timeZone: string;
   phone?: string;
   address?: AddressDto;
-  active?: boolean;
 }

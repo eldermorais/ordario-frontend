@@ -1,16 +1,41 @@
 import { Component, OnInit, inject, input, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { catchError, forkJoin, of } from 'rxjs';
 import { ClinicalService } from '../services/clinical.service';
 import { PatientsService } from '../../patients/services/patients.service';
+import { AuthService } from '../../../core/auth/auth.service';
+import { ToastService } from '../../../core/services/toast.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
-import { ChartSummaryDto } from '../../../models/medical.models';
+import { CpfPipe } from '../../../shared/pipes/cpf.pipe';
+import { ChartAccessLogDto, ChartSummaryDto } from '../../../models/medical.models';
 import { PatientResponseDto } from '../../../models/patient.models';
 
 @Component({
   selector: 'app-patient-chart',
   standalone: true,
-  imports: [CommonModule, IconComponent],
+  imports: [CommonModule, FormsModule, IconComponent, CpfPipe],
+  styles: [`
+    .allergy-alert-card {
+      background: #fff8ec !important;
+      border-color: #e7c791 !important;
+    }
+    .allergy-alert-card h3 {
+      color: #85541c;
+    }
+    .allergy-lock-note {
+      display: block;
+      color: #85541c;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+    .chart-page .document-card-status .badge {
+      width: fit-content;
+      justify-self: start;
+      align-self: flex-start;
+    }
+  `],
   template: `
     <div class="chart-page">
       <button type="button" class="back-link" (click)="goBack()">
@@ -23,16 +48,31 @@ import { PatientResponseDto } from '../../../models/patient.models';
           <div class="spinner"></div>
           <h2>Carregando prontuário longitudinal do paciente...</h2>
         </div>
+      } @else if (errorMessage()) {
+        <div class="patient-state" role="alert">
+          <app-icon name="info" [size]="40" />
+          <h2>Não foi possível carregar o prontuário</h2>
+          <p>{{ errorMessage() }}</p>
+          <button type="button" class="button primary" (click)="loadData()">
+            Tentar novamente
+          </button>
+        </div>
       } @else {
         <!-- Cabeçalho do Prontuário -->
         <header class="clinical-header">
           <div class="clinical-patient-heading">
             <div>
               <h2>Prontuário Longitudinal: {{ patient()?.name }}</h2>
+              @if (patient()?.socialName) {
+                <p style="margin: 2px 0 4px; color: var(--muted); font-size: 13px;">Nome social: {{ patient()?.socialName }}</p>
+              }
               <p>
                 Nascimento: {{ patient()?.dob | date:'dd/MM/yyyy' }} ·
-                CPF: {{ patient()?.cpf || 'Não informado' }} ·
+                CPF: {{ (patient()?.cpf | cpf) || 'Não informado' }} ·
                 Tel: {{ patient()?.phone || 'Não informado' }}
+                @if (patient()?.email) {
+                  · E-mail: {{ patient()?.email }}
+                }
               </p>
             </div>
             <span class="badge status-1">Histórico Auditado</span>
@@ -41,13 +81,49 @@ import { PatientResponseDto } from '../../../models/patient.models';
 
         <!-- Seções Resumidas: Alergias e Medicações -->
         <div class="chart-summary-grid">
-          <section class="clinical-section">
-            <h3>Alergias Registradas</h3>
+          <section class="clinical-section" [class.allergy-alert-card]="hasRegisteredAllergy()">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;">
+              <h3 style="margin: 0;">Alergias Registradas</h3>
+              @if (isDoctor()) {
+                <button type="button" class="button compact" id="chart-add-allergy" (click)="toggleAllergyForm()">
+                  {{ showAllergyForm() ? 'Cancelar' : 'Registrar alergia' }}
+                </button>
+              }
+            </div>
+            @if (isDoctor() && showAllergyForm()) {
+              <form (ngSubmit)="saveAllergy()" style="background: #f6f9f7; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px;">
+                <label class="check-field" style="margin-bottom: 8px;">
+                  <input
+                    type="checkbox"
+                    name="allergyDenied"
+                    [(ngModel)]="allergyDenied"
+                    [disabled]="hasRegisteredAllergy()"
+                  />
+                  <span>Nega alergias conhecidas</span>
+                </label>
+                @if (hasRegisteredAllergy()) {
+                  <small class="allergy-lock-note">
+                    Há alergia ativa registrada; não é possível marcar ausência de alergias.
+                  </small>
+                }
+                @if (!allergyDenied) {
+                  <label class="field" style="margin-bottom: 8px;">
+                    Descrição da alergia *
+                    <input type="text" name="allergyText" id="chart-allergy-input" [(ngModel)]="allergyText" placeholder="Ex: Dipirona, Penicilina..." />
+                  </label>
+                }
+                <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                  <button type="submit" class="button compact primary" id="chart-save-allergy" [disabled]="isSavingAllergy() || (!allergyDenied && !allergyText.trim())">
+                    Salvar alergia
+                  </button>
+                </div>
+              </form>
+            }
             @if (chartAllergies().length; as count) {
               @for (all of chartAllergies(); track all.id) {
                 <p>
                   <strong>{{ all.status === 'REGISTERED' ? all.text : (all.status === 'DENIED' ? 'Nega alergias conhecidas' : 'Não informado') }}</strong>
-                  <small>{{ all.authorName }} · {{ all.registeredAt | date:'dd/MM/yyyy' }}</small>
+                  <small>{{ all.authorName }} · {{ (all.occurredAt || all.registeredAt) | date:'dd/MM/yyyy HH:mm' }}</small>
                 </p>
               }
             } @else {
@@ -56,12 +132,38 @@ import { PatientResponseDto } from '../../../models/patient.models';
           </section>
 
           <section class="clinical-section">
-            <h3>Medicamentos de Uso Contínuo</h3>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;">
+              <h3 style="margin: 0;">Medicamentos de Uso Contínuo</h3>
+              @if (isDoctor()) {
+                <button type="button" class="button compact" id="chart-add-medication" (click)="toggleMedicationForm()">
+                  {{ showMedicationForm() ? 'Cancelar' : 'Registrar medicamento' }}
+                </button>
+              }
+            </div>
+            @if (isDoctor() && showMedicationForm()) {
+              <form (ngSubmit)="saveMedication()" style="background: #f6f9f7; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px;">
+                <label class="check-field" style="margin-bottom: 8px;">
+                  <input type="checkbox" name="medicationDenied" [(ngModel)]="medicationDenied" />
+                  <span>Nega uso contínuo de medicamentos</span>
+                </label>
+                @if (!medicationDenied) {
+                  <label class="field" style="margin-bottom: 8px;">
+                    Medicamento e posologia *
+                    <input type="text" name="medicationText" id="chart-medication-input" [(ngModel)]="medicationText" placeholder="Ex: Losartana 50mg 1x ao dia" />
+                  </label>
+                }
+                <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                  <button type="submit" class="button compact primary" id="chart-save-medication" [disabled]="isSavingMedication() || (!medicationDenied && !medicationText.trim())">
+                    Salvar medicamento
+                  </button>
+                </div>
+              </form>
+            }
             @if (chartMedications().length; as count) {
               @for (med of chartMedications(); track med.id) {
                 <p>
                   <strong>{{ med.status === 'REGISTERED' ? med.text : (med.status === 'DENIED' ? 'Nega uso de medicamentos' : 'Não informado') }}</strong>
-                  <small>{{ med.authorName }} · {{ med.registeredAt | date:'dd/MM/yyyy' }}</small>
+                  <small>{{ med.authorName }} · {{ (med.occurredAt || med.registeredAt) | date:'dd/MM/yyyy HH:mm' }}</small>
                 </p>
               }
             } @else {
@@ -80,7 +182,7 @@ import { PatientResponseDto } from '../../../models/patient.models';
                 <details>
                   <summary>
                     <div>
-                      <strong>{{ enc.startedAt | date:'dd/MM/yyyy às HH:mm' }}</strong>
+                      <strong>{{ enc.startedAt | date:'dd/MM/yyyy' }} às {{ enc.startedAt | date:'HH:mm' }}</strong>
                       <span>Médico: {{ enc.doctorName }}</span>
                       <small>Status: {{ enc.status === 'FINAL' ? 'Finalizado' : 'Em andamento' }}</small>
                     </div>
@@ -141,10 +243,10 @@ import { PatientResponseDto } from '../../../models/patient.models';
                   <div>
                     <h3>{{ doc.title }}</h3>
                     <p>{{ doc.type === 'PRESCRIPTION' ? 'Receita Médica' : (doc.type === 'CERTIFICATE' ? 'Atestado Médico' : 'Pedido de Exame') }}</p>
-                    <small>Emitido por {{ doc.doctorName }} ({{ doc.doctorRegistration }}) em {{ doc.issuedAt | date:'dd/MM/yyyy HH:mm' }}</small>
+                    <small>Emitido por {{ doc.authorName }} ({{ doc.doctorRegistration }}) em {{ (doc.completedAt || doc.documentDate) | date:'dd/MM/yyyy HH:mm' }}</small>
                   </div>
                   <div class="document-card-status">
-                    <span class="badge" [class.status-1]="doc.status === 'COMPLETED'" [class.status-5]="doc.status === 'CANCELLED'">
+                    <span class="badge" [class.status-1]="doc.status === 'COMPLETED'" [class.status-4]="doc.status === 'CANCELLED'">
                       {{ doc.status === 'COMPLETED' ? 'Emitido' : (doc.status === 'CANCELLED' ? 'Cancelado' : 'Rascunho') }}
                     </span>
                   </div>
@@ -155,6 +257,25 @@ import { PatientResponseDto } from '../../../models/patient.models';
             <p class="time-muted">Nenhum documento clínico registrado no prontuário.</p>
           }
         </section>
+
+        <!-- Auditoria de Acessos ao Prontuário -->
+        <details class="clinical-section" id="chart-access-audit" style="margin-top: 24px;">
+          <summary style="cursor: pointer; font-weight: 600;">
+            Auditoria de Acessos ao Prontuário ({{ accessLogs().length }})
+          </summary>
+          @if (accessLogs().length > 0) {
+            <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
+              @for (log of accessLogs(); track log.id) {
+                <div style="display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line);">
+                  <span><strong>{{ log.origin || 'web' }}</strong>@if (log.doctorName) { · {{ log.doctorName }} }</span>
+                  <small class="time-muted">{{ log.occurredAt | date:'dd/MM/yyyy HH:mm:ss' }}</small>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="time-muted" style="margin-top: 10px;">Nenhum acesso auditado registrado.</p>
+          }
+        </details>
       }
     </div>
   `
@@ -164,11 +285,28 @@ export class PatientChartComponent implements OnInit {
 
   private readonly clinicalService = inject(ClinicalService);
   private readonly patientsService = inject(PatientsService);
+  private readonly auth = inject(AuthService);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
   readonly chart = signal<ChartSummaryDto | null>(null);
   readonly patient = signal<PatientResponseDto | null>(null);
+  readonly accessLogs = signal<ChartAccessLogDto[]>([]);
   readonly isLoading = signal<boolean>(true);
+  readonly errorMessage = signal<string | null>(null);
+
+  readonly isDoctor = computed(() => this.auth.currentUser()?.role === 'DOCTOR');
+
+  // Inline allergy / medication form states
+  readonly showAllergyForm = signal<boolean>(false);
+  readonly isSavingAllergy = signal<boolean>(false);
+  allergyDenied = false;
+  allergyText = '';
+
+  readonly showMedicationForm = signal<boolean>(false);
+  readonly isSavingMedication = signal<boolean>(false);
+  medicationDenied = false;
+  medicationText = '';
 
   readonly chartEncounters = computed(() => this.chart()?.encounters || this.chart()?.historicalEncounters || []);
   readonly chartAllergies = computed(() => {
@@ -177,6 +315,7 @@ export class PatientChartComponent implements OnInit {
     const latest = this.chart()?.latestAllergy;
     return latest ? [latest] : [];
   });
+  readonly hasRegisteredAllergy = computed(() => this.chartAllergies().some(a => a.status === 'REGISTERED'));
   readonly chartMedications = computed(() => {
     const direct = this.chart()?.medications;
     if (direct && direct.length > 0) return direct;
@@ -191,18 +330,96 @@ export class PatientChartComponent implements OnInit {
 
   loadData(): void {
     this.isLoading.set(true);
+    this.errorMessage.set(null);
     const pid = this.patientId();
 
-    this.patientsService.getById(pid).subscribe({
-      next: (p) => this.patient.set(p)
-    });
-
-    this.clinicalService.getPatientChart(pid).subscribe({
-      next: (c) => {
-        this.chart.set(c);
+    forkJoin({
+      patient: this.patientsService.getById(pid),
+      chart: this.clinicalService.getPatientChart(pid)
+    }).subscribe({
+      next: ({ patient, chart }) => {
+        this.patient.set(patient);
+        this.chart.set(chart);
         this.isLoading.set(false);
+        this.loadAccessLogs(pid);
       },
-      error: () => this.isLoading.set(false)
+      error: (err) => {
+        this.isLoading.set(false);
+        this.errorMessage.set(err.error?.detail || 'O prontuário solicitado não foi encontrado ou está indisponível.');
+      }
+    });
+  }
+
+  loadAccessLogs(patientId: string): void {
+    this.clinicalService.listAccessLogs(patientId)
+      .pipe(catchError(() => of([])))
+      .subscribe((logs) => this.accessLogs.set(logs));
+  }
+
+  toggleAllergyForm(): void {
+    this.showAllergyForm.update(v => !v);
+    if (!this.showAllergyForm()) {
+      this.allergyDenied = false;
+      this.allergyText = '';
+    }
+  }
+
+  saveAllergy(): void {
+    if (this.allergyDenied && this.hasRegisteredAllergy()) return;
+    if (!this.allergyDenied && !this.allergyText.trim()) return;
+    const pid = this.patientId();
+    this.isSavingAllergy.set(true);
+    this.clinicalService.addAllergy(pid, {
+      status: this.allergyDenied ? 'DENIED' : 'REGISTERED',
+      text: this.allergyDenied ? undefined : this.allergyText.trim()
+    }).subscribe({
+      next: () => {
+        this.isSavingAllergy.set(false);
+        this.showAllergyForm.set(false);
+        this.allergyDenied = false;
+        this.allergyText = '';
+        this.toast.show('Registro de alergias atualizado.');
+        this.loadData();
+      },
+      error: (err) => {
+        this.isSavingAllergy.set(false);
+        if (err?.status !== 422) {
+          this.toast.show(err.error?.detail || 'Erro ao registrar alergia.');
+        }
+      }
+    });
+  }
+
+  toggleMedicationForm(): void {
+    this.showMedicationForm.update(v => !v);
+    if (!this.showMedicationForm()) {
+      this.medicationDenied = false;
+      this.medicationText = '';
+    }
+  }
+
+  saveMedication(): void {
+    if (!this.medicationDenied && !this.medicationText.trim()) return;
+    const pid = this.patientId();
+    this.isSavingMedication.set(true);
+    this.clinicalService.addMedication(pid, {
+      status: this.medicationDenied ? 'DENIED' : 'REGISTERED',
+      text: this.medicationDenied ? undefined : this.medicationText.trim()
+    }).subscribe({
+      next: () => {
+        this.isSavingMedication.set(false);
+        this.showMedicationForm.set(false);
+        this.medicationDenied = false;
+        this.medicationText = '';
+        this.toast.show('Registro de medicamentos atualizado.');
+        this.loadData();
+      },
+      error: (err) => {
+        this.isSavingMedication.set(false);
+        if (err?.status !== 422) {
+          this.toast.show(err.error?.detail || 'Erro ao registrar medicamento.');
+        }
+      }
     });
   }
 

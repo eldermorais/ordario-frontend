@@ -21,6 +21,7 @@ import {
 import {
   ProcedureDto,
   ProfessionalResponseDto,
+  ProfessionalUpsertDto,
   SpecialtyDto
 } from '../../models/catalog.models';
 import { IconComponent } from '../../shared/components/icon/icon.component';
@@ -49,17 +50,31 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
       </div>
       <div class="heading-actions">
         @if (activeTab() === 'clinic') {
-          <button type="button" class="button primary" (click)="openEditClinicDrawer()">
+          <button type="button" class="button primary" aria-label="Editar Dados da Clínica" (click)="openEditClinicDrawer()">
             <app-icon [name]="'edit'" [size]="18" />
             Editar Dados da Clínica
           </button>
         } @else if (activeTab() === 'units') {
-          <button type="button" class="button primary" (click)="openCreateUnitDrawer()">
+          <button type="button" class="button primary" aria-label="Nova Unidade" (click)="openCreateUnitDrawer()">
             <app-icon [name]="'plus'" [size]="18" />
             Nova Unidade
           </button>
+        } @else if (activeTab() === 'professionals') {
+          <button type="button" class="button primary" aria-label="Novo Profissional" (click)="openCreateDoctorDrawer()">
+            <app-icon [name]="'plus'" [size]="18" />
+            Novo Profissional
+          </button>
+        } @else if (activeTab() === 'procedures') {
+          <button type="button" class="button secondary" aria-label="Nova Especialidade" (click)="openCreateSpecialtyDrawer()">
+            <app-icon [name]="'plus'" [size]="18" />
+            Nova Especialidade
+          </button>
+          <button type="button" class="button primary" aria-label="Novo Procedimento" (click)="openCreateProcedureDrawer()">
+            <app-icon [name]="'plus'" [size]="18" />
+            Novo Procedimento
+          </button>
         } @else if (activeTab() === 'users') {
-          <button type="button" class="button primary" (click)="openCreateUserDrawer()">
+          <button type="button" class="button primary" aria-label="Novo Operador" (click)="openCreateUserDrawer()">
             <app-icon [name]="'plus'" [size]="18" />
             Novo Operador
           </button>
@@ -85,7 +100,7 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
         [class.active]="activeTab() === 'units'"
         (click)="setTab('units')"
       >
-        <app-icon [name]="'calendar'" [size]="18" />
+        <app-icon [name]="'clinic'" [size]="18" />
         Unidades
         <span class="tab-badge">{{ units().length }}</span>
       </button>
@@ -155,7 +170,7 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
             </div>
             <div class="summary-item">
               <dt>Razão Social</dt>
-              <dd>{{ clinicData()?.tradeName || 'Não informada' }}</dd>
+              <dd>{{ clinicData()?.legalName || clinicData()?.tradeName || 'Não informada' }}</dd>
             </div>
             <div class="summary-item">
               <dt>CNPJ</dt>
@@ -385,14 +400,19 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
                       </span>
                     </td>
                     <td style="text-align: right;">
-                      <button
-                        type="button"
-                        class="table-action"
-                        [style.color]="doc.active ? 'var(--danger)' : 'var(--primary)'"
-                        (click)="toggleDoctorStatus(doc)"
-                      >
-                        {{ doc.active ? 'Inativar' : 'Reativar' }}
-                      </button>
+                      <div class="row-actions" style="justify-content: flex-end;">
+                        <button type="button" class="table-action" (click)="openEditDoctorDrawer(doc)">
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          class="table-action"
+                          [style.color]="doc.active ? 'var(--danger)' : 'var(--primary)'"
+                          (click)="toggleDoctorStatus(doc)"
+                        >
+                          {{ doc.active ? 'Inativar' : 'Reativar' }}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 }
@@ -438,6 +458,7 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
                     <th scope="col">Duração</th>
                     <th scope="col">Valor Base</th>
                     <th scope="col">Situação</th>
+                    <th scope="col" style="text-align: right;">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -451,6 +472,21 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
                         <span class="settings-status" [class.active]="p.active" [class.inactive]="!p.active">
                           {{ p.active ? 'Ativo' : 'Inativo' }}
                         </span>
+                      </td>
+                      <td style="text-align: right;">
+                        <div class="row-actions" style="justify-content: flex-end;">
+                          <button type="button" class="table-action" (click)="openEditProcedureDrawer(p)">
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            class="table-action"
+                            [style.color]="p.active ? '#ad3d3d' : 'var(--primary)'"
+                            (click)="toggleProcedureStatus(p)"
+                          >
+                            {{ p.active ? 'Inativar' : 'Reativar' }}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   }
@@ -480,16 +516,18 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
               <thead>
                 <tr>
                   <th scope="col">Nome</th>
-                  <th scope="col">Código</th>
-                  <th scope="col">Descrição</th>
+                  <th scope="col">Situação</th>
                 </tr>
               </thead>
               <tbody>
-                @for (spec of specialties(); track spec.id || spec.code) {
+                @for (spec of specialties(); track spec.id || spec.name) {
                   <tr>
                     <td><strong>{{ spec.name }}</strong></td>
-                    <td><code>{{ spec.code }}</code></td>
-                    <td style="color: var(--muted);">{{ spec.description || '—' }}</td>
+                    <td>
+                      <span class="settings-status" [class.active]="spec.active !== false" [class.inactive]="spec.active === false">
+                        {{ spec.active !== false ? 'Ativa' : 'Inativa' }}
+                      </span>
+                    </td>
                   </tr>
                 }
               </tbody>
@@ -668,8 +706,8 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
               Razão Social
               <input
                 type="text"
-                [(ngModel)]="clinicForm.tradeName"
-                name="tradeName"
+                [(ngModel)]="clinicForm.legalName"
+                name="legalName"
                 placeholder="Ex: Saúde Integrada Serviços Médicos LTDA"
               />
             </label>
@@ -959,6 +997,269 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
       </form>
     </app-drawer>
 
+    <!-- ========================================== -->
+    <!-- DRAWER: CRIAR/EDITAR PROFISSIONAL (C03)    -->
+    <!-- ========================================== -->
+    <app-drawer
+      [isOpen]="isDoctorDrawerOpen()"
+      [title]="editingDoctorId() ? 'Editar Profissional' : 'Novo Profissional'"
+      (closed)="closeDoctorDrawer()"
+    >
+      <form class="drawer-form" (ngSubmit)="saveDoctor()">
+        <fieldset>
+          <legend>Identificação e Registro Profissional</legend>
+          <div class="form-grid">
+            <label class="field full-width">
+              Nome Completo *
+              <input
+                type="text"
+                [(ngModel)]="doctorForm.fullName"
+                name="docFullName"
+                required
+                placeholder="Ex: Dra. Camila Ferreira"
+              />
+            </label>
+            <label class="field full-width">
+              Nome de Exibição na Agenda
+              <input
+                type="text"
+                [(ngModel)]="doctorForm.displayName"
+                name="docDisplayName"
+                placeholder="Ex: Dra. Camila Ferreira"
+              />
+            </label>
+            <label class="field">
+              Conselho
+              <select [(ngModel)]="doctorForm.council" name="docCouncil">
+                <option value="CRM">CRM</option>
+                <option value="CRO">CRO</option>
+                <option value="CRP">CRP</option>
+                <option value="CREFITO">CREFITO</option>
+                <option value="COREN">COREN</option>
+                <option value="CRN">CRN</option>
+              </select>
+            </label>
+            <label class="field">
+              Número do Registro
+              <input
+                type="text"
+                [(ngModel)]="doctorForm.licenseNumber"
+                name="docLicenseNumber"
+                placeholder="Ex: 123456"
+              />
+            </label>
+            <label class="field">
+              UF do Conselho
+              <input
+                type="text"
+                [(ngModel)]="doctorForm.licenseState"
+                name="docLicenseState"
+                maxlength="2"
+                placeholder="SP"
+              />
+            </label>
+            <label class="field">
+              Cor na Agenda
+              <select [(ngModel)]="doctorForm.color" name="docColor">
+                <option value="teal">Verde-água (Teal)</option>
+                <option value="blue">Azul (Blue)</option>
+                <option value="violet">Violeta (Violet)</option>
+              </select>
+            </label>
+            <label class="field">
+              Telefone
+              <input
+                type="tel"
+                [(ngModel)]="doctorForm.phone"
+                name="docPhone"
+                placeholder="(11) 99999-0000"
+              />
+            </label>
+            <label class="field">
+              E-mail Profissional
+              <input
+                type="email"
+                [(ngModel)]="doctorForm.email"
+                name="docEmail"
+                placeholder="medico@clinica.com.br"
+              />
+            </label>
+            <label class="field full-width">
+              Observações (opcional)
+              <input
+                type="text"
+                [(ngModel)]="doctorForm.note"
+                name="docNote"
+                placeholder="Observações administrativas..."
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        @if (specialties().length > 0) {
+          <fieldset>
+            <legend>Especialidades</legend>
+            <div class="units-checkbox-list">
+              @for (spec of specialties(); track spec.id || spec.name) {
+                @if (spec.id) {
+                  <label class="checkbox-label">
+                    <input
+                      type="checkbox"
+                      [checked]="isDoctorSpecialtySelected(spec.id)"
+                      (change)="toggleDoctorSpecialty(spec.id)"
+                    />
+                    <span>{{ spec.name }}</span>
+                  </label>
+                }
+              }
+            </div>
+          </fieldset>
+        }
+
+        <fieldset>
+          <legend>Unidades de Atendimento</legend>
+          <div class="units-checkbox-list">
+            @for (unit of units(); track unit.id) {
+              <label class="checkbox-label">
+                <input
+                  type="checkbox"
+                  [checked]="isDoctorUnitSelected(unit.id)"
+                  (change)="toggleDoctorUnit(unit.id)"
+                />
+                <span>{{ unit.name }} ({{ unit.code }})</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+
+        <div class="drawer-actions">
+          <button type="button" class="button secondary" (click)="closeDoctorDrawer()">
+            Cancelar
+          </button>
+          <button type="submit" class="button primary" [disabled]="isSavingDoctor()">
+            {{ isSavingDoctor() ? 'Salvando...' : (editingDoctorId() ? 'Atualizar Profissional' : 'Cadastrar Profissional') }}
+          </button>
+        </div>
+      </form>
+    </app-drawer>
+
+    <!-- ========================================== -->
+    <!-- DRAWER: CRIAR/EDITAR PROCEDIMENTO (C04)    -->
+    <!-- ========================================== -->
+    <app-drawer
+      [isOpen]="isProcedureDrawerOpen()"
+      [title]="editingProcedureId() ? 'Editar Procedimento' : 'Novo Procedimento'"
+      (closed)="closeProcedureDrawer()"
+    >
+      <form class="drawer-form" (ngSubmit)="saveProcedure()">
+        <fieldset>
+          <legend>Dados do Procedimento</legend>
+          <div class="form-grid">
+            <label class="field">
+              Código *
+              <input
+                type="text"
+                [(ngModel)]="procedureForm.code"
+                name="procCode"
+                maxlength="24"
+                required
+                placeholder="Ex: CONS-CLM"
+              />
+            </label>
+            <label class="field">
+              Duração Padrão (min) *
+              <input
+                type="number"
+                [(ngModel)]="procedureForm.durationMinutes"
+                name="procDuration"
+                min="1"
+                required
+              />
+            </label>
+            <label class="field full-width">
+              Nome do Procedimento *
+              <input
+                type="text"
+                [(ngModel)]="procedureForm.name"
+                name="procName"
+                required
+                placeholder="Ex: Consulta em Clínica Médica"
+              />
+            </label>
+            <label class="field full-width">
+              Valor Base (R$)
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                [(ngModel)]="procedureForm.priceReals"
+                name="procPrice"
+                placeholder="0,00"
+              />
+            </label>
+            <label class="field full-width">
+              Descrição (opcional)
+              <input
+                type="text"
+                [(ngModel)]="procedureForm.description"
+                name="procDesc"
+                placeholder="Descrição ou preparo administrativo..."
+              />
+            </label>
+            <label class="checkbox-label full-width">
+              <input type="checkbox" [(ngModel)]="procedureForm.active" name="procActive" />
+              <span>Procedimento ativo para agendamentos e cobranças</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="drawer-actions">
+          <button type="button" class="button secondary" (click)="closeProcedureDrawer()">
+            Cancelar
+          </button>
+          <button type="submit" class="button primary" [disabled]="isSavingProcedure()">
+            {{ isSavingProcedure() ? 'Salvando...' : (editingProcedureId() ? 'Atualizar Procedimento' : 'Cadastrar Procedimento') }}
+          </button>
+        </div>
+      </form>
+    </app-drawer>
+
+    <!-- ========================================== -->
+    <!-- DRAWER: NOVA ESPECIALIDADE (C04)           -->
+    <!-- ========================================== -->
+    <app-drawer
+      [isOpen]="isSpecialtyDrawerOpen()"
+      title="Nova Especialidade"
+      (closed)="closeSpecialtyDrawer()"
+    >
+      <form class="drawer-form" (ngSubmit)="saveSpecialty()">
+        <fieldset>
+          <legend>Área de Atuação Médica</legend>
+          <div class="form-grid">
+            <label class="field full-width">
+              Nome da Especialidade *
+              <input
+                type="text"
+                [(ngModel)]="specialtyNameInput"
+                name="specName"
+                required
+                placeholder="Ex: Dermatologia, Pediatria, Cardiologia"
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="drawer-actions">
+          <button type="button" class="button secondary" (click)="closeSpecialtyDrawer()">
+            Cancelar
+          </button>
+          <button type="submit" class="button primary" [disabled]="isSavingSpecialty()">
+            {{ isSavingSpecialty() ? 'Salvando...' : 'Cadastrar Especialidade' }}
+          </button>
+        </div>
+      </form>
+    </app-drawer>
+
     <!-- MODAL DE REDEFINIÇÃO DE SENHA -->
     @if (userToResetPassword()) {
       <div class="dialog-backdrop" (click)="closeResetPasswordModal()">
@@ -1230,8 +1531,9 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
       pointer-events: none;
     }
 
-    .search-input input {
+    .field .search-input input {
       width: 100%;
+      margin-top: 0;
       padding: 0.6rem 0.75rem 0.6rem 2.4rem;
       border: 1px solid var(--border-color, #cbd5e1);
       border-radius: 6px;
@@ -1450,7 +1752,7 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
       display: flex;
       flex-direction: column;
       gap: 1.5rem;
-      padding: 1rem 0;
+      padding: 1.25rem 1.5rem;
     }
 
     .drawer-form fieldset {
@@ -1573,11 +1875,10 @@ export class SettingsPageComponent implements OnInit {
   readonly isSavingClinic = signal(false);
   clinicForm: ClinicUpdateDto = {
     name: '',
-    tradeName: '',
+    legalName: '',
     cnpj: '',
     phone: '',
-    email: '',
-    version: 0
+    email: ''
   };
 
   // Dados das Unidades
@@ -1593,8 +1894,7 @@ export class SettingsPageComponent implements OnInit {
     name: '',
     code: '',
     timeZone: 'America/Sao_Paulo',
-    phone: '',
-    active: true
+    phone: ''
   };
   unitAddressForm = {
     postalCode: '',
@@ -1609,13 +1909,62 @@ export class SettingsPageComponent implements OnInit {
   // Catálogo: Profissionais
   readonly professionals = signal<ProfessionalResponseDto[]>([]);
   readonly isLoadingDoctors = signal(false);
+  readonly isDoctorDrawerOpen = signal(false);
+  readonly isSavingDoctor = signal(false);
+  readonly editingDoctorId = signal<string | null>(null);
   searchDoctorQuery = signal('');
   doctorStatusFilter = signal<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  doctorForm: {
+    fullName: string;
+    displayName: string;
+    council: string;
+    licenseNumber: string;
+    licenseState: string;
+    phone: string;
+    email: string;
+    color: string;
+    note: string;
+    specialtyIds: string[];
+    unitIds: string[];
+  } = {
+    fullName: '',
+    displayName: '',
+    council: 'CRM',
+    licenseNumber: '',
+    licenseState: '',
+    phone: '',
+    email: '',
+    color: 'teal',
+    note: '',
+    specialtyIds: [],
+    unitIds: []
+  };
 
   // Catálogo: Procedimentos e Especialidades
   readonly procedures = signal<ProcedureDto[]>([]);
   readonly specialties = signal<SpecialtyDto[]>([]);
   readonly isLoadingProcedures = signal(false);
+  readonly isProcedureDrawerOpen = signal(false);
+  readonly isSavingProcedure = signal(false);
+  readonly editingProcedureId = signal<string | null>(null);
+  procedureForm: {
+    code: string;
+    name: string;
+    durationMinutes: number;
+    priceReals: number;
+    description: string;
+    active: boolean;
+  } = {
+    code: '',
+    name: '',
+    durationMinutes: 30,
+    priceReals: 0,
+    description: '',
+    active: true
+  };
+  readonly isSpecialtyDrawerOpen = signal(false);
+  readonly isSavingSpecialty = signal(false);
+  specialtyNameInput = '';
 
   // Usuários / RBAC
   readonly users = signal<UserResponseDto[]>([]);
@@ -1737,11 +2086,10 @@ export class SettingsPageComponent implements OnInit {
     if (!c) return;
     this.clinicForm = {
       name: c.name,
-      tradeName: c.tradeName || '',
+      legalName: c.legalName || c.tradeName || '',
       cnpj: c.cnpj || '',
       phone: c.phone || '',
-      email: c.email || '',
-      version: c.version
+      email: c.email || ''
     };
     this.isClinicDrawerOpen.set(true);
   }
@@ -1756,17 +2104,42 @@ export class SettingsPageComponent implements OnInit {
       this.toast.error('O nome da clínica é obrigatório.');
       return;
     }
+
+    const emailTrimmed = this.clinicForm.email?.trim() || '';
+    if (emailTrimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
+      this.toast.error('Informe um e-mail institucional válido.');
+      return;
+    }
+
+    const cnpjRaw = this.clinicForm.cnpj?.trim() || '';
+    const cnpjDigits = cnpjRaw.replace(/\D/g, '');
+    if (cnpjRaw && cnpjDigits.length !== 14) {
+      this.toast.error('CNPJ inválido. Informe 14 dígitos.');
+      return;
+    }
+
+    const payload: ClinicUpdateDto = {
+      name: this.clinicForm.name.trim(),
+      legalName: this.clinicForm.legalName?.trim() || undefined,
+      cnpj: cnpjRaw || undefined,
+      phone: this.clinicForm.phone?.trim() || undefined,
+      email: emailTrimmed || undefined
+    };
+
     this.isSavingClinic.set(true);
-    this.settingsService.updateClinic(c.id, this.clinicForm).subscribe({
+    this.settingsService.updateClinic(c.id, payload).subscribe({
       next: (updated) => {
         this.clinicData.set(updated);
+        this.clinicContext.clinic?.set(updated);
         this.isSavingClinic.set(false);
         this.isClinicDrawerOpen.set(false);
         this.toast.success('Dados da clínica atualizados com sucesso!');
       },
-      error: () => {
+      error: (err) => {
         this.isSavingClinic.set(false);
-        this.toast.error('Erro ao salvar os dados da clínica.');
+        if (err?.status !== 422) {
+          this.toast.error(err?.error?.detail || 'Erro ao salvar os dados da clínica.');
+        }
       }
     });
   }
@@ -1791,8 +2164,7 @@ export class SettingsPageComponent implements OnInit {
       name: '',
       code: '',
       timeZone: 'America/Sao_Paulo',
-      phone: '',
-      active: true
+      phone: ''
     };
     this.unitAddressForm = {
       postalCode: '',
@@ -1812,8 +2184,7 @@ export class SettingsPageComponent implements OnInit {
       name: u.name,
       code: u.code,
       timeZone: u.timeZone || 'America/Sao_Paulo',
-      phone: u.phone || '',
-      active: u.active
+      phone: u.phone || ''
     };
     this.unitAddressForm = {
       postalCode: u.address?.postalCode || u.address?.zipCode || '',
@@ -1838,15 +2209,18 @@ export class SettingsPageComponent implements OnInit {
     }
 
     const payload: UnitRequestDto = {
-      ...this.unitForm,
+      name: this.unitForm.name.trim(),
+      code: this.unitForm.code.trim(),
+      timeZone: this.unitForm.timeZone,
+      phone: this.unitForm.phone?.trim() || undefined,
       address: {
-        postalCode: this.unitAddressForm.postalCode,
-        street: this.unitAddressForm.street,
-        number: this.unitAddressForm.number,
-        complement: this.unitAddressForm.complement,
-        neighborhood: this.unitAddressForm.neighborhood,
-        city: this.unitAddressForm.city,
-        state: this.unitAddressForm.state
+        postalCode: this.unitAddressForm.postalCode?.trim() || undefined,
+        street: this.unitAddressForm.street?.trim() || undefined,
+        number: this.unitAddressForm.number?.trim() || undefined,
+        complement: this.unitAddressForm.complement?.trim() || undefined,
+        neighborhood: this.unitAddressForm.neighborhood?.trim() || undefined,
+        city: this.unitAddressForm.city?.trim() || undefined,
+        state: this.unitAddressForm.state?.trim() || undefined
       }
     };
 
@@ -1863,10 +2237,13 @@ export class SettingsPageComponent implements OnInit {
         this.isUnitDrawerOpen.set(false);
         this.toast.success(unitId ? 'Unidade atualizada!' : 'Unidade criada com sucesso!');
         this.loadUnits();
+        this.clinicContext.loadContext?.().subscribe({ error: () => {} });
       },
-      error: () => {
+      error: (err) => {
         this.isSavingUnit.set(false);
-        this.toast.error('Erro ao salvar unidade.');
+        if (err?.status !== 422) {
+          this.toast.error(err?.error?.detail || 'Erro ao salvar unidade.');
+        }
       }
     });
   }
@@ -1884,9 +2261,12 @@ export class SettingsPageComponent implements OnInit {
         next: () => {
           this.toast.success(`Unidade ${u.name} ${u.active ? 'inativada' : 'reativada'}!`);
           this.loadUnits();
+          this.clinicContext.loadContext?.().subscribe({ error: () => {} });
         },
-        error: () => {
-          this.toast.error('Erro ao alterar status da unidade.');
+        error: (err) => {
+          if (err?.status !== 422) {
+            this.toast.error(err?.error?.detail || 'Erro ao alterar status da unidade.');
+          }
         }
       });
     });
@@ -1902,6 +2282,122 @@ export class SettingsPageComponent implements OnInit {
       },
       error: () => {
         this.isLoadingDoctors.set(false);
+      }
+    });
+  }
+
+  openCreateDoctorDrawer(): void {
+    this.editingDoctorId.set(null);
+    this.doctorForm = {
+      fullName: '',
+      displayName: '',
+      council: 'CRM',
+      licenseNumber: '',
+      licenseState: '',
+      phone: '',
+      email: '',
+      color: 'teal',
+      note: '',
+      specialtyIds: [],
+      unitIds: []
+    };
+    this.isDoctorDrawerOpen.set(true);
+  }
+
+  openEditDoctorDrawer(doc: ProfessionalResponseDto): void {
+    this.editingDoctorId.set(doc.id);
+    const specIds = doc.specialties?.map(s => s.id!).filter(Boolean) || (doc.specialtyId ? [doc.specialtyId] : []);
+    this.doctorForm = {
+      fullName: doc.fullName || doc.name || '',
+      displayName: doc.displayName || doc.name || '',
+      council: doc.council || doc.professionalCouncil || 'CRM',
+      licenseNumber: doc.licenseNumber || '',
+      licenseState: doc.licenseState || '',
+      phone: doc.phone || '',
+      email: doc.email || '',
+      color: doc.color || 'teal',
+      note: doc.note || '',
+      specialtyIds: [...specIds],
+      unitIds: [...(doc.unitIds || [])]
+    };
+    this.isDoctorDrawerOpen.set(true);
+  }
+
+  closeDoctorDrawer(): void {
+    this.isDoctorDrawerOpen.set(false);
+  }
+
+  isDoctorSpecialtySelected(specId: string): boolean {
+    return this.doctorForm.specialtyIds.includes(specId);
+  }
+
+  toggleDoctorSpecialty(specId: string): void {
+    const idx = this.doctorForm.specialtyIds.indexOf(specId);
+    if (idx > -1) this.doctorForm.specialtyIds.splice(idx, 1);
+    else this.doctorForm.specialtyIds.push(specId);
+  }
+
+  isDoctorUnitSelected(unitId: string): boolean {
+    return this.doctorForm.unitIds.includes(unitId);
+  }
+
+  toggleDoctorUnit(unitId: string): void {
+    const idx = this.doctorForm.unitIds.indexOf(unitId);
+    if (idx > -1) this.doctorForm.unitIds.splice(idx, 1);
+    else this.doctorForm.unitIds.push(unitId);
+  }
+
+  saveDoctor(): void {
+    const fullName = this.doctorForm.fullName.trim();
+    if (!fullName) {
+      this.toast.error('O nome completo do profissional é obrigatório.');
+      return;
+    }
+
+    const emailTrimmed = this.doctorForm.email.trim();
+    if (emailTrimmed && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
+      this.toast.error('Informe um e-mail profissional válido.');
+      return;
+    }
+
+    const ufTrimmed = this.doctorForm.licenseState.trim().toUpperCase();
+    if (ufTrimmed && ufTrimmed.length !== 2) {
+      this.toast.error('A UF do conselho deve conter 2 letras (ex: SP).');
+      return;
+    }
+
+    const payload: ProfessionalUpsertDto = {
+      fullName,
+      displayName: this.doctorForm.displayName.trim() || fullName,
+      council: this.doctorForm.council.trim() || 'CRM',
+      licenseNumber: this.doctorForm.licenseNumber.trim() || undefined,
+      licenseState: ufTrimmed || undefined,
+      phone: this.doctorForm.phone.trim() || undefined,
+      email: emailTrimmed || undefined,
+      color: this.doctorForm.color || 'teal',
+      note: this.doctorForm.note.trim() || undefined,
+      specialtyIds: this.doctorForm.specialtyIds,
+      unitIds: this.doctorForm.unitIds
+    };
+
+    const docId = this.editingDoctorId();
+    this.isSavingDoctor.set(true);
+    const req$ = docId
+      ? this.settingsService.updateProfessional(docId, payload)
+      : this.settingsService.createProfessional(payload);
+
+    req$.subscribe({
+      next: () => {
+        this.isSavingDoctor.set(false);
+        this.isDoctorDrawerOpen.set(false);
+        this.toast.success(docId ? 'Profissional atualizado com sucesso!' : 'Profissional cadastrado com sucesso!');
+        this.loadProfessionals();
+      },
+      error: (err) => {
+        this.isSavingDoctor.set(false);
+        if (err?.status !== 422) {
+          this.toast.error(err?.error?.detail || 'Erro ao salvar profissional.');
+        }
       }
     });
   }
@@ -1945,6 +2441,153 @@ export class SettingsPageComponent implements OnInit {
         this.specialties.set(specs);
       },
       error: () => {}
+    });
+  }
+
+  openCreateProcedureDrawer(): void {
+    this.editingProcedureId.set(null);
+    this.procedureForm = {
+      code: '',
+      name: '',
+      durationMinutes: 30,
+      priceReals: 0,
+      description: '',
+      active: true
+    };
+    this.isProcedureDrawerOpen.set(true);
+  }
+
+  openEditProcedureDrawer(p: ProcedureDto): void {
+    this.editingProcedureId.set(p.id || null);
+    this.procedureForm = {
+      code: p.code || '',
+      name: p.name || '',
+      durationMinutes: p.durationMinutes || p.defaultDurationMinutes || 30,
+      priceReals: p.priceCents ? Number((p.priceCents / 100).toFixed(2)) : 0,
+      description: p.description || '',
+      active: p.active !== false
+    };
+    this.isProcedureDrawerOpen.set(true);
+  }
+
+  closeProcedureDrawer(): void {
+    this.isProcedureDrawerOpen.set(false);
+  }
+
+  saveProcedure(): void {
+    const code = this.procedureForm.code.trim().toUpperCase();
+    const name = this.procedureForm.name.trim();
+    const durationMinutes = Number(this.procedureForm.durationMinutes);
+
+    if (!code || !name) {
+      this.toast.error('Código e nome do procedimento são obrigatórios.');
+      return;
+    }
+    if (!Number.isFinite(durationMinutes) || durationMinutes < 1) {
+      this.toast.error('A duração padrão deve ser de pelo menos 1 minuto.');
+      return;
+    }
+
+    const priceCents = Math.max(0, Math.round(Number(this.procedureForm.priceReals || 0) * 100));
+    const payload: ProcedureDto = {
+      code,
+      name,
+      description: this.procedureForm.description.trim() || undefined,
+      durationMinutes,
+      priceCents,
+      active: this.procedureForm.active
+    };
+
+    const procId = this.editingProcedureId();
+    this.isSavingProcedure.set(true);
+    const req$ = procId
+      ? this.settingsService.updateProcedure(procId, payload)
+      : this.settingsService.createProcedure(payload);
+
+    req$.subscribe({
+      next: () => {
+        this.isSavingProcedure.set(false);
+        this.isProcedureDrawerOpen.set(false);
+        this.toast.success(procId ? 'Procedimento atualizado com sucesso!' : 'Procedimento cadastrado com sucesso!');
+        this.loadProceduresAndSpecialties();
+      },
+      error: (err) => {
+        this.isSavingProcedure.set(false);
+        if (err?.status !== 422) {
+          this.toast.error(err?.error?.detail || 'Erro ao salvar procedimento.');
+        }
+      }
+    });
+  }
+
+  toggleProcedureStatus(p: ProcedureDto): void {
+    if (!p.id) return;
+    const nextActive = !p.active;
+    const action = nextActive ? 'reativar' : 'inativar';
+    this.dialog.confirm({
+      title: `${nextActive ? 'Reativar' : 'Inativar'} Procedimento`,
+      message: `Deseja realmente ${action} o procedimento "${p.name}"?`,
+      confirmText: nextActive ? 'Reativar' : 'Inativar',
+      cancelText: 'Cancelar'
+    }).then((confirmed) => {
+      if (!confirmed || !p.id) return;
+      this.settingsService.updateProcedure(p.id, {
+        code: p.code,
+        name: p.name,
+        description: p.description,
+        durationMinutes: p.durationMinutes || p.defaultDurationMinutes || 30,
+        priceCents: p.priceCents,
+        active: nextActive
+      }).subscribe({
+        next: () => {
+          this.toast.success(`Procedimento "${p.name}" ${nextActive ? 'reativado' : 'inativado'}!`);
+          this.loadProceduresAndSpecialties();
+        },
+        error: (err) => {
+          if (err?.status !== 422) {
+            this.toast.error(err?.error?.detail || 'Erro ao atualizar status do procedimento.');
+          }
+        }
+      });
+    });
+  }
+
+  openCreateSpecialtyDrawer(): void {
+    this.specialtyNameInput = '';
+    this.isSpecialtyDrawerOpen.set(true);
+  }
+
+  closeSpecialtyDrawer(): void {
+    this.isSpecialtyDrawerOpen.set(false);
+  }
+
+  saveSpecialty(): void {
+    const name = this.specialtyNameInput.trim();
+    if (!name) {
+      this.toast.error('Informe o nome da especialidade.');
+      return;
+    }
+
+    const exists = this.specialties().some(s => s.name.trim().toLowerCase() === name.toLowerCase());
+    if (exists) {
+      this.toast.error('Já existe uma especialidade cadastrada com este nome.');
+      return;
+    }
+
+    this.isSavingSpecialty.set(true);
+    this.settingsService.createSpecialty({ name, active: true }).subscribe({
+      next: () => {
+        this.isSavingSpecialty.set(false);
+        this.isSpecialtyDrawerOpen.set(false);
+        this.toast.success('Especialidade cadastrada com sucesso!');
+        this.loadProceduresAndSpecialties();
+      },
+      error: (err) => {
+        this.isSavingSpecialty.set(false);
+        if (err?.status !== 422) {
+          this.toast.error(err?.error?.detail || 'Erro ao cadastrar especialidade.');
+        }
+      }
     });
   }
 
@@ -2017,12 +2660,11 @@ export class SettingsPageComponent implements OnInit {
 
     if (userId) {
       const updateDto: UserUpdateDto = {
-        name: this.userForm.name,
-        email: this.userForm.email,
+        name: this.userForm.name.trim(),
+        email: this.userForm.email.trim(),
         role: this.userForm.role,
         professionalId: this.userForm.role === 'DOCTOR' ? (this.userForm.professionalId || undefined) : undefined,
-        assignedUnitIds: this.userForm.assignedUnitIds,
-        version: this.editingUserVersion()
+        assignedUnitIds: this.userForm.assignedUnitIds
       };
 
       this.settingsService.updateUser(userId, updateDto).subscribe({
@@ -2032,9 +2674,11 @@ export class SettingsPageComponent implements OnInit {
           this.toast.success('Operador atualizado com sucesso!');
           this.loadUsers();
         },
-        error: () => {
+        error: (err) => {
           this.isSavingUser.set(false);
-          this.toast.error('Erro ao atualizar operador.');
+          if (err?.status !== 422) {
+            this.toast.error(err?.error?.detail || 'Erro ao atualizar operador.');
+          }
         }
       });
     } else {
@@ -2045,8 +2689,8 @@ export class SettingsPageComponent implements OnInit {
       }
 
       const createDto: UserCreateDto = {
-        name: this.userForm.name,
-        email: this.userForm.email,
+        name: this.userForm.name.trim(),
+        email: this.userForm.email.trim(),
         password: this.userForm.password,
         role: this.userForm.role,
         professionalId: this.userForm.role === 'DOCTOR' ? (this.userForm.professionalId || undefined) : undefined,
@@ -2060,9 +2704,11 @@ export class SettingsPageComponent implements OnInit {
           this.toast.success('Operador criado com sucesso!');
           this.loadUsers();
         },
-        error: () => {
+        error: (err) => {
           this.isSavingUser.set(false);
-          this.toast.error('Erro ao criar operador.');
+          if (err?.status !== 422) {
+            this.toast.error(err?.error?.detail || 'Erro ao criar operador.');
+          }
         }
       });
     }
@@ -2084,8 +2730,10 @@ export class SettingsPageComponent implements OnInit {
           this.toast.success(`Operador ${user.name} ${nextStatus ? 'ativado' : 'inativado'}!`);
           this.loadUsers();
         },
-        error: () => {
-          this.toast.error('Erro ao alterar status do operador.');
+        error: (err) => {
+          if (err?.status !== 422) {
+            this.toast.error(err?.error?.detail || 'Erro ao alterar status do operador.');
+          }
         }
       });
     });

@@ -99,6 +99,10 @@ export class AgendaService {
     return this.http.post<ScheduleBlockDto>('/api/catalog/schedule-blocks', dto);
   }
 
+  deleteScheduleBlock(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/catalog/schedule-blocks/${id}`);
+  }
+
   getAvailableSlots(
     unitId: string,
     doctorId: string,

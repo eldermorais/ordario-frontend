@@ -11,8 +11,10 @@ import { PatientsService } from '../services/patients.service';
 import { AgendaService } from '../../agenda/services/agenda.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { DialogService } from '../../../core/services/dialog.service';
 import { ClinicContextService } from '../../../core/context/clinic-context.service';
 import { DocumentsService } from '../../documents/services/documents.service';
+import { formatTimeShort } from '../../../shared/utils/date-utils';
 
 @Component({
   selector: 'app-patient-profile',
@@ -20,18 +22,18 @@ import { DocumentsService } from '../../documents/services/documents.service';
   imports: [CommonModule, AvatarComponent, IconComponent, StatusBadgeComponent, CpfPipe],
   template: `
     @if (patient(); as p) {
-      <div class="patient-profile">
-        <button type="button" class="back-link" (click)="back.emit()">
-          <app-icon name="chevron" customClass="flip" [size]="16" />
-          Todos os pacientes
-        </button>
+      <button type="button" class="back-link" (click)="back.emit()">
+        <app-icon name="chevron" customClass="flip" [size]="16" />
+        Todos os pacientes
+      </button>
 
+      <div class="patient-profile">
         <section class="profile-hero">
           <div class="profile-identity">
             <app-avatar [initials]="initials()" color="teal" size="large" />
             <div>
               <div class="profile-title">
-                <h2>{{ p.name }}</h2>
+                <h2>{{ p.socialName || p.name }}</h2>
                 <span
                   class="patient-status"
                   [class.is-active]="p.active"
@@ -262,23 +264,25 @@ import { DocumentsService } from '../../documents/services/documents.service';
           </div>
 
           <!-- Gestão de Situação Cadastral -->
-          <div class="profile-management" style="margin-top: 32px; padding: 20px; background: white; border: 1px solid var(--line); border-radius: var(--radius); display: flex; align-items: center; justify-content: space-between;">
-            <div>
-              <strong>Situação do cadastro</strong>
-              <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
-                {{ p.active ? 'A inativação impede novos agendamentos e preserva o histórico.' : 'A reativação permite novos agendamentos.' }}
-              </p>
+          @if (!auth.isDoctor()) {
+            <div class="profile-management" style="margin-top: 32px; padding: 20px; background: white; border: 1px solid var(--line); border-radius: var(--radius); display: flex; align-items: center; justify-content: space-between;">
+              <div>
+                <strong>Situação do cadastro</strong>
+                <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
+                  {{ p.active ? 'A inativação impede novos agendamentos e preserva o histórico.' : 'A reativação permite novos agendamentos.' }}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="button"
+                [class.danger]="p.active"
+                [class.primary]="!p.active"
+                (click)="onToggleActive(p)"
+              >
+                {{ p.active ? 'Inativar paciente' : 'Reativar paciente' }}
+              </button>
             </div>
-            <button
-              type="button"
-              class="button"
-              [class.danger]="p.active"
-              [class.primary]="!p.active"
-              (click)="onToggleActive(p)"
-            >
-              {{ p.active ? 'Inativar paciente' : 'Reativar paciente' }}
-            </button>
-          </div>
+          }
         } @else {
           <!-- Aba Histórico de Agendamentos -->
           <div style="margin-top: 20px;">
@@ -304,7 +308,7 @@ import { DocumentsService } from '../../documents/services/documents.service';
                       <tr>
                         <td>
                           <strong>{{ app.date | date:'dd/MM/yyyy' }}</strong>
-                          <small>{{ app.time }} · {{ app.durationMinutes }} min</small>
+                          <small>{{ formatTimeShort(app.time) }} · {{ app.durationMinutes }} min</small>
                           <small style="color: var(--muted);">{{ app.unitName }}</small>
                         </td>
                         <td>{{ app.doctorName }}</td>
@@ -364,6 +368,7 @@ export class PatientProfileComponent {
   private readonly documentsService = inject(DocumentsService);
   readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly dialog = inject(DialogService);
   private readonly router = inject(Router);
 
   readonly patient = input<PatientResponseDto | null>(null);
@@ -377,15 +382,17 @@ export class PatientProfileComponent {
   readonly activeTab = signal<'data' | 'history'>('data');
   readonly appointments = signal<AppointmentResponseDto[]>([]);
   readonly isLoadingAppointments = signal<boolean>(false);
+  readonly formatTimeShort = formatTimeShort;
 
   readonly initials = computed(() => {
     const p = this.patient();
     if (!p) return '';
-    const parts = (p.socialName || p.name).trim().split(' ');
+    const displayName = (p.socialName || p.name).trim();
+    const parts = displayName.split(' ').filter(Boolean);
     if (parts.length > 1) {
       return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
     }
-    return p.name.slice(0, 2).toUpperCase();
+    return displayName.slice(0, 2).toUpperCase();
   });
 
   readonly visibleCode = computed(() => {
@@ -510,13 +517,20 @@ export class PatientProfileComponent {
     this.router.navigate(['/agenda'], { queryParams: { date: app.date, doctorId: app.doctorId } });
   }
 
-  onToggleActive(p: PatientResponseDto): void {
+  async onToggleActive(p: PatientResponseDto): Promise<void> {
     const activating = !p.active;
     const msg = activating
       ? `Reativar o paciente ${p.name}? O cadastro ficará disponível para novos agendamentos.`
       : `Inativar o paciente ${p.name}? O histórico será preservado, mas novos agendamentos serão bloqueados.`;
 
-    if (!confirm(msg)) return;
+    const ok = await this.dialog.confirm({
+      title: activating ? 'Reativar paciente?' : 'Inativar paciente?',
+      message: msg,
+      confirmText: activating ? 'Reativar' : 'Inativar',
+      cancelText: 'Cancelar',
+      danger: !activating
+    });
+    if (!ok) return;
 
     this.patientsService.toggleActive(p.id).subscribe({
       next: (updated) => {

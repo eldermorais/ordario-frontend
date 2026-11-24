@@ -7,6 +7,7 @@ import { AgendaService } from '../services/agenda.service';
 import { PatientsService } from '../../patients/services/patients.service';
 import { ClinicContextService } from '../../../core/context/clinic-context.service';
 import { ToastService } from '../../../core/services/toast.service';
+import { DialogService } from '../../../core/services/dialog.service';
 import {
   AppointmentCreateDto,
   AppointmentResponseDto
@@ -263,9 +264,11 @@ export class AppointmentFormDrawerComponent {
   private readonly patientsService = inject(PatientsService);
   private readonly context = inject(ClinicContextService);
   private readonly toast = inject(ToastService);
+  private readonly dialog = inject(DialogService);
 
   readonly isOpen = input<boolean>(false);
   readonly appointment = input<AppointmentResponseDto | null>(null);
+  readonly initialPatient = input<{ id: string; name: string } | null>(null);
   readonly initialDate = input<string>('');
   readonly initialTime = input<string>('');
   readonly initialDoctorId = input<string>('');
@@ -299,12 +302,15 @@ export class AppointmentFormDrawerComponent {
   });
 
   private searchDebounce: any = null;
+  private readonly formTick = signal(0);
 
   readonly isSlotValid = computed(() => {
+    this.formTick();
     return !!this.bookingForm.get('time')?.value && !!this.bookingForm.get('durationMinutes')?.value;
   });
 
   readonly availabilityText = computed(() => {
+    this.formTick();
     const timeVal = this.bookingForm.get('time')?.value;
     const durVal = this.bookingForm.get('durationMinutes')?.value;
     if (!timeVal || !durVal) return null;
@@ -321,6 +327,10 @@ export class AppointmentFormDrawerComponent {
   constructor() {
     this.loadCatalogData();
 
+    this.bookingForm.valueChanges.subscribe(() => {
+      this.formTick.update(v => v + 1);
+    });
+
     effect(() => {
       if (this.isOpen()) {
         const appt = this.appointment();
@@ -334,25 +344,27 @@ export class AppointmentFormDrawerComponent {
             doctorId: appt.doctorId,
             procedureId: appt.procedureId,
             date: appt.date,
-            time: appt.time,
+            time: (appt.time || '09:00').slice(0, 5),
             durationMinutes: appt.durationMinutes,
             reason: '',
             administrativeNotes: appt.administrativeNotes || ''
           });
           this.bookingForm.get('reason')?.setValidators([Validators.required]);
         } else {
-          this.selectedPatient.set(null);
-          this.patientSearchQuery.set('');
+          const patient = this.initialPatient();
+          this.selectedPatient.set(patient);
+          this.patientSearchQuery.set(patient?.name ?? '');
           this.bookingForm.reset({
             unitId: currentUnit,
             doctorId: this.initialDoctorId() || '',
             date: this.initialDate() || formatLocalDate(),
-            time: this.initialTime() || '09:00',
+            time: (this.initialTime() || '09:00').slice(0, 5),
             durationMinutes: 30
           });
           this.bookingForm.get('reason')?.clearValidators();
         }
         this.bookingForm.get('reason')?.updateValueAndValidity();
+        this.formTick.update(v => v + 1);
         this.patientResults.set([]);
         this.eligibleSlots.set([]);
         this.searchedSlots.set(false);
@@ -451,12 +463,20 @@ export class AppointmentFormDrawerComponent {
   }
 
   selectSlot(time: string): void {
-    this.bookingForm.patchValue({ time });
+    this.bookingForm.patchValue({ time: time.slice(0, 5) });
   }
 
-  attemptClose(): void {
-    if (this.bookingForm.dirty && !confirm('Descartar alterações? O preenchimento do agendamento será perdido.')) {
-      return;
+  async attemptClose(): Promise<void> {
+    const hasSearchText = !this.appointment() && !this.initialPatient() && this.patientSearchQuery().trim().length > 0;
+    if (this.bookingForm.dirty || hasSearchText) {
+      const ok = await this.dialog.confirm({
+        title: 'Descartar alterações?',
+        message: 'O preenchimento do agendamento será perdido.',
+        confirmText: 'Descartar',
+        cancelText: 'Continuar editando',
+        danger: true
+      });
+      if (!ok) return;
     }
     this.close();
   }
@@ -473,10 +493,11 @@ export class AppointmentFormDrawerComponent {
     if (existing) {
       this.agendaService.reschedule(existing.id, {
         newDate: f.date!,
-        newTime: f.time!,
+        newTime: f.time!.slice(0, 5),
         newDurationMinutes: Number(f.durationMinutes),
-        reason: f.reason || 'Remarcação solicitada',
-        version: existing.version
+        newDoctorId: f.doctorId || undefined,
+        newProcedureId: f.procedureId || undefined,
+        reason: f.reason?.trim() || 'Remarcação solicitada'
       }).subscribe({
         next: (res) => {
           this.isSubmitting.set(false);

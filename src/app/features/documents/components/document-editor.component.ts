@@ -129,7 +129,7 @@ const ALLERGY_STOPWORDS = new Set([
             @if (selectedType() === 'PRESCRIPTION') {
               Busque medicamentos, aplique modelos ou ajuste posologia em 1 clique com prévia A4 em tempo real.
             } @else {
-              Elaboração manual. A conclusão tornará o documento imutável.
+              Preencha os campos ou aplique modelos e pacotes rápidos com prévia A4 em tempo real. A conclusão tornará o documento imutável.
             }
           </p>
         </div>
@@ -220,16 +220,14 @@ const ALLERGY_STOPWORDS = new Set([
                 </button>
               }
 
-              @if (selectedType() === 'PRESCRIPTION') {
-                <button
-                  type="button"
-                  class="button compact rx-preview-toggle"
-                  (click)="showMobilePreview.set(!showMobilePreview())"
-                >
-                  <app-icon [name]="showMobilePreview() ? 'eye-off' : 'eye'" [size]="15" />
-                  {{ showMobilePreview() ? 'Ocultar prévia A4' : 'Ver prévia A4' }}
-                </button>
-              }
+              <button
+                type="button"
+                class="button compact rx-preview-toggle"
+                (click)="showMobilePreview.set(!showMobilePreview())"
+              >
+                <app-icon [name]="showMobilePreview() ? 'eye-off' : 'eye'" [size]="15" />
+                {{ showMobilePreview() ? 'Ocultar prévia A4' : 'Ver prévia A4' }}
+              </button>
             </div>
           </div>
 
@@ -945,414 +943,627 @@ const ALLERGY_STOPWORDS = new Set([
           </div>
         }
 
-        <!-- ==================== CAMPOS DE ATESTADO ==================== -->
-        @if (selectedType() === 'CERTIFICATE') {
-          <div style="margin-top: 20px;">
-            <div class="document-grid" style="gap: 16px;">
-              <label class="field" for="doc-start-date">
-                Data inicial do afastamento *
-                <input id="doc-start-date" type="date" formControlName="startDate" />
-              </label>
+        <!-- ==================== DEMAIS DOCUMENTOS (SPLIT-VIEW COM PRÉVIA A4 AO VIVO) ==================== -->
+        @if (selectedType() !== 'PRESCRIPTION') {
+          <div class="rx-workspace" id="doc-non-rx-workspace">
+            <div class="rx-editor-col">
+              <!-- ==================== CAMPOS DE ATESTADO ==================== -->
+              @if (selectedType() === 'CERTIFICATE') {
+                <div style="margin-top: 8px;">
+                  <div class="document-grid" style="gap: 16px;">
+                    <label class="field" for="doc-start-date">
+                      Data inicial do afastamento *
+                      <input id="doc-start-date" type="date" formControlName="startDate" />
+                    </label>
 
-              <label class="field" for="doc-days">
-                Quantidade de dias (1 a 365) *
-                <input id="doc-days" type="number" min="1" max="365" formControlName="days" />
-              </label>
-            </div>
+                    <label class="field" for="doc-days">
+                      Quantidade de dias (1 a 365) *
+                      <input id="doc-days" type="number" min="1" max="365" formControlName="days" />
+                    </label>
+                  </div>
 
-            @if (returnDateSummary) {
-              <div style="margin: 10px 0; padding: 10px 14px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; font-size: 13px; color: #065f46; font-weight: 500;">
-                {{ returnDateSummary }}
-              </div>
-            }
-
-            <div style="margin: 14px 0;">
-              <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--muted); margin-bottom: 6px;">
-                Modelos Rápidos de Atestado:
-              </span>
-              <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-                <button type="button" class="button compact" (click)="applyCertificateTemplate('AFAS')">
-                  Afastamento / Repouso
-                </button>
-                <button type="button" class="button compact" (click)="applyCertificateTemplate('COMP')">
-                  Comparecimento
-                </button>
-                <button type="button" class="button compact" (click)="applyCertificateTemplate('APTI')">
-                  Aptidão Física / Laboral
-                </button>
-                <button type="button" class="button compact" (click)="applyCertificateTemplate('ACOM')">
-                  Acompanhante
-                </button>
-              </div>
-            </div>
-
-            <div style="margin: 16px 0;">
-              <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--ink);">
-                Diagnóstico / CID-10
-              </label>
-              <app-cid-search-autocomplete
-                [selectedCidCode]="docForm.get('cidCode')?.value"
-                [selectedCidDescription]="docForm.get('cidDescription')?.value"
-                (cidSelected)="onCidSelected($event)"
-                (cidCleared)="onCidCleared()"
-              />
-            </div>
-
-            @if (docForm.get('cidCode')?.value) {
-              <div style="margin: 10px 0 16px; padding: 10px 14px; background: #f8fafc; border: 1px solid var(--line); border-radius: 6px;">
-                <label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ink);">
-                  <input type="checkbox" formControlName="showCidOnPrint" style="margin-top: 3px;" />
-                  <span>
-                    <strong>Imprimir código CID no atestado</strong>
-                    <small style="display: block; color: var(--muted); margin-top: 2px;">
-                      Conforme Resoluções CFM nº 1.658/2002 e 1.851/2008, o diagnóstico no documento impresso exige autorização expressa do paciente.
-                    </small>
-                  </span>
-                </label>
-              </div>
-            }
-
-            <label class="field" for="doc-text">
-              Texto do atestado *
-              <textarea
-                id="doc-text"
-                formControlName="text"
-                rows="4"
-                placeholder="Descreva o teor do atestado médico..."
-              ></textarea>
-            </label>
-
-            <label class="field" for="doc-justification">
-              Observações complementares (opcional)
-              <textarea
-                id="doc-justification"
-                formControlName="justification"
-                rows="2"
-                placeholder="Informações adicionais para o empregador ou paciente..."
-              ></textarea>
-            </label>
-          </div>
-        }
-
-        <!-- ==================== CAMPOS DE PEDIDO DE EXAMES ==================== -->
-        @if (selectedType() === 'EXAMS') {
-          <fieldset class="patient-fieldset" style="margin-top: 24px;">
-            <legend>Exames Solicitados</legend>
-
-            <div formArrayName="items" style="display: flex; flex-direction: column; gap: 16px;">
-              @for (itemGroup of itemsFormArray.controls; track getItemUid(itemGroup)) {
-                <div [formGroupName]="$index" class="document-item" style="border: 1px solid var(--line); border-radius: 8px; padding: 16px; background: #fff; margin: 0;">
-                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
-                    <strong>Exame {{ $index + 1 }}</strong>
-                    <div style="display: flex; gap: 6px;">
+                  <div class="rx-note-chips" style="margin: 4px 0 12px;" aria-label="Atalhos de dias de afastamento">
+                    @for (d of certificateDayPresets; track d) {
                       <button
                         type="button"
-                        class="button compact"
-                        [disabled]="$index === 0"
-                        (click)="moveItemUp($index)"
+                        class="rx-chip"
+                        [class.active]="Number(docForm.get('days')?.value) === d"
+                        (click)="applyCertificateDaysPreset(d)"
                       >
-                        ↑ Mover para cima
+                        {{ d }} {{ d === 1 ? 'dia' : 'dias' }}
                       </button>
-                      <button
-                        type="button"
-                        class="button compact"
-                        [disabled]="$index === itemsFormArray.length - 1"
-                        (click)="moveItemDown($index)"
-                      >
-                        ↓ Mover para baixo
+                    }
+                  </div>
+
+                  @if (returnDateSummary) {
+                    <div style="margin: 10px 0; padding: 10px 14px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; font-size: 13px; color: #065f46; font-weight: 500;">
+                      {{ returnDateSummary }}
+                    </div>
+                  }
+
+                  <div style="margin: 14px 0;">
+                    <span style="display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--muted); margin-bottom: 6px;">
+                      Modelos Rápidos de Atestado:
+                    </span>
+                    <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                      <button type="button" class="button compact" (click)="applyCertificateTemplate('AFAS')">
+                        Afastamento / Repouso
                       </button>
-                      <button
-                        type="button"
-                        class="button compact danger"
-                        [disabled]="itemsFormArray.length <= 1"
-                        (click)="removeItem($index)"
-                      >
-                        Remover item
+                      <button type="button" class="button compact" (click)="applyCertificatePreset('GRIPAL_2D')">
+                        Afastamento 2 dias (Síndrome Gripal)
+                      </button>
+                      <button type="button" class="button compact" (click)="applyCertificateTemplate('COMP')">
+                        Comparecimento
+                      </button>
+                      <button type="button" class="button compact" (click)="applyCertificateTemplate('APTI')">
+                        Aptidão Física / Laboral
+                      </button>
+                      <button type="button" class="button compact" (click)="applyCertificateTemplate('ACOM')">
+                        Acompanhante
                       </button>
                     </div>
                   </div>
 
-                  <label class="field">
-                    Nome do exame *
-                    <input type="text" formControlName="name" placeholder="Ex: Hemograma Completo, Glicemia em Jejum" />
+                  <div style="margin: 16px 0;">
+                    <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--ink);">
+                      Diagnóstico / CID-10
+                    </label>
+                    <app-cid-search-autocomplete
+                      [selectedCidCode]="docForm.get('cidCode')?.value"
+                      [selectedCidDescription]="docForm.get('cidDescription')?.value"
+                      (cidSelected)="onCidSelected($event)"
+                      (cidCleared)="onCidCleared()"
+                    />
+                  </div>
+
+                  @if (docForm.get('cidCode')?.value) {
+                    <div style="margin: 10px 0 16px; padding: 10px 14px; background: #f8fafc; border: 1px solid var(--line); border-radius: 6px;">
+                      <label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ink);">
+                        <input type="checkbox" formControlName="showCidOnPrint" style="margin-top: 3px;" />
+                        <span>
+                          <strong>Imprimir código CID no atestado</strong>
+                          <small style="display: block; color: var(--muted); margin-top: 2px;">
+                            Conforme Resoluções CFM nº 1.658/2002 e 1.851/2008, o diagnóstico no documento impresso exige autorização expressa do paciente.
+                          </small>
+                        </span>
+                      </label>
+                    </div>
+                  }
+
+                  <label class="field" for="doc-text">
+                    Texto do atestado *
+                    <textarea
+                      id="doc-text"
+                      formControlName="text"
+                      rows="4"
+                      placeholder="Descreva o teor do atestado médico..."
+                    ></textarea>
                   </label>
 
-                  <label class="field" style="margin-top: 10px; margin-bottom: 0;">
-                    Orientações / Preparo (opcional)
-                    <textarea formControlName="notes" rows="2" placeholder="Instruções de preparo em jejum..."></textarea>
+                  <label class="field" for="doc-justification">
+                    Observações complementares (opcional)
+                    <textarea
+                      id="doc-justification"
+                      formControlName="justification"
+                      rows="2"
+                      placeholder="Informações adicionais para o empregador ou paciente..."
+                    ></textarea>
                   </label>
                 </div>
               }
-            </div>
 
-            <button
-              type="button"
-              class="button"
-              (click)="addItem()"
-              style="margin-top: 14px;"
-            >
-              <app-icon [name]="'plus'" [size]="16" />
-              Adicionar exame
-            </button>
-          </fieldset>
+              <!-- ==================== CAMPOS DE PEDIDO DE EXAMES ==================== -->
+              @if (selectedType() === 'EXAMS') {
+                <section id="exam-packages-box" class="rx-favorites-box" aria-label="Pacotes rápidos de exames">
+                  <div class="rx-fav-section">
+                    <div class="rx-fav-label">
+                      <span>Pacotes de exames (1 clique)</span>
+                    </div>
+                    <div class="rx-fav-list">
+                      @for (pkg of examPackages; track pkg.id) {
+                        <div class="rx-fav-chip">
+                          <button
+                            type="button"
+                            class="rx-fav-apply"
+                            [attr.data-exam-pkg]="pkg.id"
+                            (click)="applyExamPackage(pkg)"
+                          >
+                            <app-icon [name]="'star'" [size]="13" />
+                            <span>{{ pkg.name }}</span>
+                            <small>({{ pkg.items.length }})</small>
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  </div>
 
-          <label class="field" style="margin-top: 20px;">
-            Justificativa clínica (opcional)
-            <textarea formControlName="justification" rows="2" placeholder="Indicação médica para os exames solicitados..."></textarea>
-          </label>
-        }
+                  <div class="rx-fav-section">
+                    <div class="rx-fav-label">
+                      <span>Exames frequentes (adicionar rápido)</span>
+                    </div>
+                    <div class="rx-note-chips" style="margin: 0;">
+                      @for (quickExam of quickExamItems; track quickExam.name) {
+                        <button
+                          type="button"
+                          class="rx-chip"
+                          (click)="appendQuickExam(quickExam.name, quickExam.notes)"
+                        >
+                          + {{ quickExam.name }}
+                        </button>
+                      }
+                    </div>
+                  </div>
+                </section>
 
-        <!-- ==================== DECLARAÇÃO DE COMPARECIMENTO ==================== -->
-        @if (selectedType() === 'ATTENDANCE_DECLARATION') {
-          <section id="doc-attendance-section" class="rx-general-notes" style="margin-top: 20px;">
-            <div class="rx-fav-label" style="margin-bottom: 10px;">
-              <span>Horário de permanência e acompanhante (sem exposição de CID ou dias de afastamento)</span>
-            </div>
+                <fieldset class="patient-fieldset" style="margin-top: 8px;">
+                  <legend>Exames Solicitados</legend>
 
-            <div class="rx-note-chips" style="margin-bottom: 12px;">
-              <button type="button" class="rx-chip" (click)="applyAttendancePreset('08:00', '11:30')">Manhã (08:00–11:30)</button>
-              <button type="button" class="rx-chip" (click)="applyAttendancePreset('13:30', '17:00')">Tarde (13:30–17:00)</button>
-              <button type="button" class="rx-chip" (click)="applyAttendancePreset('09:00', '10:00')">Consulta 1h (09:00–10:00)</button>
-            </div>
+                  <div formArrayName="items" style="display: flex; flex-direction: column; gap: 16px;">
+                    @for (itemGroup of itemsFormArray.controls; track getItemUid(itemGroup)) {
+                      <div [formGroupName]="$index" class="document-item" style="border: 1px solid var(--line); border-radius: 8px; padding: 16px; background: #fff; margin: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; flex-wrap: wrap;">
+                          <strong>Exame {{ $index + 1 }}</strong>
+                          <div style="display: flex; gap: 6px;">
+                            <button
+                              type="button"
+                              class="button compact"
+                              [disabled]="$index === 0"
+                              (click)="moveItemUp($index)"
+                            >
+                              ↑ Mover para cima
+                            </button>
+                            <button
+                              type="button"
+                              class="button compact"
+                              [disabled]="$index === itemsFormArray.length - 1"
+                              (click)="moveItemDown($index)"
+                            >
+                              ↓ Mover para baixo
+                            </button>
+                            <button
+                              type="button"
+                              class="button compact danger"
+                              [disabled]="itemsFormArray.length <= 1"
+                              (click)="removeItem($index)"
+                            >
+                              Remover item
+                            </button>
+                          </div>
+                        </div>
 
-            <div class="document-grid" style="gap: 12px; margin-bottom: 14px;">
-              <label class="field" for="att-arrival-time">
-                Horário de entrada *
-                <input id="att-arrival-time" type="time" formControlName="arrivalTime" />
-              </label>
-              <label class="field" for="att-departure-time">
-                Horário de saída *
-                <input id="att-departure-time" type="time" formControlName="departureTime" />
-              </label>
-              <label class="field" for="att-companion-name">
-                Nome do acompanhante (opcional)
-                <input id="att-companion-name" type="text" formControlName="companionName" placeholder="Se houver acompanhante..." maxlength="150" />
-              </label>
-              <label class="field" for="att-companion-doc">
-                Documento do acompanhante (opcional)
-                <input id="att-companion-doc" type="text" formControlName="companionDocument" placeholder="RG ou CPF do acompanhante" maxlength="40" />
-              </label>
-            </div>
+                        <label class="field">
+                          Nome do exame *
+                          <input type="text" formControlName="name" placeholder="Ex: Hemograma Completo, Glicemia em Jejum" />
+                        </label>
 
-            <div style="margin-bottom: 10px;">
-              <button type="button" id="btn-sync-attendance-text" class="button compact" (click)="syncAttendanceDeclarationText()">
-                Atualizar texto com horários e acompanhante
-              </button>
-            </div>
+                        <label class="field" style="margin-top: 10px; margin-bottom: 0;">
+                          Orientações / Preparo (opcional)
+                          <textarea formControlName="notes" rows="2" placeholder="Instruções de preparo em jejum..."></textarea>
+                        </label>
+                      </div>
+                    }
+                  </div>
 
-            <label class="field" for="doc-attendance-text">
-              Texto da declaração *
-              <textarea
-                id="doc-attendance-text"
-                formControlName="text"
-                rows="4"
-                placeholder="Declaro para os devidos fins que o(a) paciente compareceu..."
-              ></textarea>
-            </label>
-          </section>
-        }
+                  <button
+                    type="button"
+                    class="button"
+                    (click)="addItem()"
+                    style="margin-top: 14px;"
+                  >
+                    <app-icon [name]="'plus'" [size]="16" />
+                    Adicionar exame
+                  </button>
+                </fieldset>
 
-        <!-- ==================== GUIA DE ENCAMINHAMENTO ==================== -->
-        @if (selectedType() === 'REFERRAL') {
-          <section id="doc-referral-section" class="rx-general-notes" style="margin-top: 20px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
-              <span class="rx-fav-label" style="margin: 0;">Guia de Referência e Contrarreferência</span>
-              @if (effectiveEncounterId) {
-                <button
-                  type="button"
-                  id="btn-pull-encounter-summary"
-                  class="button compact"
-                  [disabled]="isPullingEncounterSummary()"
-                  (click)="pullEncounterSummaryToReferral()"
-                >
-                  {{ isPullingEncounterSummary() ? 'Importando...' : 'Puxar resumo e sinais vitais do atendimento' }}
-                </button>
-              }
-            </div>
-
-            <div class="document-grid" style="gap: 12px; margin-bottom: 14px;">
-              <label class="field" for="ref-target-specialty">
-                Especialidade / Serviço de destino *
-                <input
-                  id="ref-target-specialty"
-                  type="text"
-                  formControlName="targetSpecialty"
-                  list="referral-specialties-list"
-                  placeholder="Ex: Cardiologia, Ortopedia, Psicologia..."
-                  maxlength="120"
-                />
-                <datalist id="referral-specialties-list">
-                  <option value="Cardiologia"></option>
-                  <option value="Endocrinologia"></option>
-                  <option value="Neurologia"></option>
-                  <option value="Ortopedia"></option>
-                  <option value="Dermatologia"></option>
-                  <option value="Ginecologia e Obstetrícia"></option>
-                  <option value="Psiquiatria"></option>
-                  <option value="Psicologia"></option>
-                  <option value="Fisioterapia"></option>
-                  <option value="Nutrição"></option>
-                </datalist>
-              </label>
-
-              <label class="field" for="ref-urgency">
-                Prioridade clínica
-                <select id="ref-urgency" formControlName="referralUrgency">
-                  <option value="ELETIVO">Eletivo / Rotina</option>
-                  <option value="PRIORITARIO">Prioritário / Breve</option>
-                  <option value="URGENCIA">Urgência</option>
-                </select>
-              </label>
-            </div>
-
-            <label class="field" for="doc-referral-text" style="margin-bottom: 14px;">
-              Motivo do encaminhamento e resumo clínico *
-              <textarea
-                id="doc-referral-text"
-                formControlName="text"
-                rows="5"
-                placeholder="Descreva o quadro clínico, sinais vitais relevantes, hipótese diagnóstica e objetivo da avaliação especializada..."
-              ></textarea>
-            </label>
-
-            <label class="field" for="doc-referral-notes" style="margin-bottom: 0;">
-              Exames realizados / medicações em uso (opcional)
-              <textarea
-                id="doc-referral-notes"
-                formControlName="justification"
-                rows="2"
-                placeholder="Ex: ECG e perfil lipídico anexados; em uso de Losartana 50mg..."
-              ></textarea>
-            </label>
-          </section>
-        }
-
-        <!-- ==================== RELATÓRIO / LAUDO MÉDICO ==================== -->
-        @if (selectedType() === 'MEDICAL_REPORT') {
-          <section id="doc-report-section" class="rx-general-notes" style="margin-top: 20px;">
-            <div class="rx-fav-label" style="margin-bottom: 8px;">
-              <span>Finalidade e conteúdo do relatório/laudo</span>
-            </div>
-
-            <div class="rx-note-chips" style="margin-bottom: 10px;">
-              @for (purpose of reportPurposeOptions; track purpose) {
-                <button
-                  type="button"
-                  class="rx-chip"
-                  [class.active]="docForm.get('reportPurpose')?.value === purpose"
-                  (click)="docForm.patchValue({ reportPurpose: purpose })"
-                >
-                  {{ purpose }}
-                </button>
-              }
-            </div>
-
-            <label class="field" for="rep-purpose" style="margin-bottom: 14px;">
-              Finalidade do relatório *
-              <input
-                id="rep-purpose"
-                type="text"
-                formControlName="reportPurpose"
-                placeholder="Ex: Perícia Médica / INSS, Operadora / Convênio, Pré-operatório..."
-                maxlength="120"
-              />
-            </label>
-
-            <div class="rx-note-chips" style="margin-bottom: 10px;">
-              <button type="button" class="rx-chip" (click)="applyMedicalReportTemplate('INSS')">+ Estrutura Pericial / INSS</button>
-              <button type="button" class="rx-chip" (click)="applyMedicalReportTemplate('CLINICO')">+ Evolução Clínica</button>
-              <button type="button" class="rx-chip" (click)="applyMedicalReportTemplate('PRE_OP')">+ Parecer Pré-operatório</button>
-            </div>
-
-            <div style="margin: 14px 0;">
-              <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--ink);">
-                CID-10 relacionado (opcional)
-              </label>
-              <app-cid-search-autocomplete
-                [selectedCidCode]="docForm.get('cidCode')?.value"
-                [selectedCidDescription]="docForm.get('cidDescription')?.value"
-                (cidSelected)="onCidSelected($event)"
-                (cidCleared)="onCidCleared()"
-              />
-            </div>
-
-            @if (docForm.get('cidCode')?.value) {
-              <div style="margin: 10px 0 14px; padding: 10px 14px; background: #f8fafc; border: 1px solid var(--line); border-radius: 6px;">
-                <label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ink);">
-                  <input type="checkbox" formControlName="showCidOnPrint" style="margin-top: 3px;" />
-                  <span>
-                    <strong>Imprimir código CID-10 no relatório/laudo</strong>
-                    <small style="display: block; color: var(--muted); margin-top: 2px;">
-                      Mediante autorização expressa do paciente (Resoluções CFM nº 1.658/2002 e 1.851/2008).
-                    </small>
-                  </span>
+                <label class="field" style="margin-top: 12px;">
+                  Justificativa clínica (opcional)
+                  <textarea formControlName="justification" rows="2" placeholder="Indicação médica para os exames solicitados..."></textarea>
                 </label>
+              }
+
+              <!-- ==================== DECLARAÇÃO DE COMPARECIMENTO ==================== -->
+              @if (selectedType() === 'ATTENDANCE_DECLARATION') {
+                <section id="doc-attendance-section" class="rx-general-notes" style="margin-top: 8px;">
+                  <div class="rx-fav-label" style="margin-bottom: 10px;">
+                    <span>Horário de permanência e acompanhante (sem exposição de CID ou dias de afastamento)</span>
+                  </div>
+
+                  <div class="rx-note-chips" style="margin-bottom: 12px;">
+                    <button type="button" class="rx-chip" (click)="applyAttendancePreset('08:00', '11:30')">Manhã (08:00–11:30)</button>
+                    <button type="button" class="rx-chip" (click)="applyAttendancePreset('13:30', '17:00')">Tarde (13:30–17:00)</button>
+                    <button type="button" class="rx-chip" (click)="applyAttendancePreset('09:00', '10:00')">Consulta 1h (09:00–10:00)</button>
+                  </div>
+
+                  <div class="document-grid" style="gap: 12px; margin-bottom: 14px;">
+                    <label class="field" for="att-arrival-time">
+                      Horário de entrada *
+                      <input id="att-arrival-time" type="time" formControlName="arrivalTime" />
+                    </label>
+                    <label class="field" for="att-departure-time">
+                      Horário de saída *
+                      <input id="att-departure-time" type="time" formControlName="departureTime" />
+                    </label>
+                    <label class="field" for="att-companion-name">
+                      Nome do acompanhante (opcional)
+                      <input id="att-companion-name" type="text" formControlName="companionName" placeholder="Se houver acompanhante..." maxlength="150" />
+                    </label>
+                    <label class="field" for="att-companion-doc">
+                      Documento do acompanhante (opcional)
+                      <input id="att-companion-doc" type="text" formControlName="companionDocument" placeholder="RG ou CPF do acompanhante" maxlength="40" />
+                    </label>
+                  </div>
+
+                  <div style="margin-bottom: 10px;">
+                    <button type="button" id="btn-sync-attendance-text" class="button compact" (click)="syncAttendanceDeclarationText()">
+                      Atualizar texto com horários e acompanhante
+                    </button>
+                  </div>
+
+                  <label class="field" for="doc-attendance-text">
+                    Texto da declaração *
+                    <textarea
+                      id="doc-attendance-text"
+                      formControlName="text"
+                      rows="4"
+                      placeholder="Declaro para os devidos fins que o(a) paciente compareceu..."
+                    ></textarea>
+                  </label>
+                </section>
+              }
+
+              <!-- ==================== GUIA DE ENCAMINHAMENTO ==================== -->
+              @if (selectedType() === 'REFERRAL') {
+                <section id="doc-referral-section" class="rx-general-notes" style="margin-top: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px;">
+                    <span class="rx-fav-label" style="margin: 0;">Guia de Referência e Contrarreferência</span>
+                    @if (effectiveEncounterId) {
+                      <button
+                        type="button"
+                        id="btn-pull-encounter-summary"
+                        class="button compact"
+                        [disabled]="isPullingEncounterSummary()"
+                        (click)="pullEncounterSummaryToReferral()"
+                      >
+                        {{ isPullingEncounterSummary() ? 'Importando...' : 'Puxar resumo e sinais vitais do atendimento' }}
+                      </button>
+                    }
+                  </div>
+
+                  <div class="document-grid" style="gap: 12px; margin-bottom: 14px;">
+                    <label class="field" for="ref-target-specialty">
+                      Especialidade / Serviço de destino *
+                      <input
+                        id="ref-target-specialty"
+                        type="text"
+                        formControlName="targetSpecialty"
+                        list="referral-specialties-list"
+                        placeholder="Ex: Cardiologia, Ortopedia, Psicologia..."
+                        maxlength="120"
+                      />
+                      <datalist id="referral-specialties-list">
+                        <option value="Cardiologia"></option>
+                        <option value="Endocrinologia"></option>
+                        <option value="Neurologia"></option>
+                        <option value="Ortopedia"></option>
+                        <option value="Dermatologia"></option>
+                        <option value="Ginecologia e Obstetrícia"></option>
+                        <option value="Psiquiatria"></option>
+                        <option value="Psicologia"></option>
+                        <option value="Fisioterapia"></option>
+                        <option value="Nutrição"></option>
+                      </datalist>
+                    </label>
+
+                    <label class="field" for="ref-urgency">
+                      Prioridade clínica
+                      <select id="ref-urgency" formControlName="referralUrgency">
+                        <option value="ELETIVO">Eletivo / Rotina</option>
+                        <option value="PRIORITARIO">Prioritário / Breve</option>
+                        <option value="URGENCIA">Urgência</option>
+                      </select>
+                    </label>
+                  </div>
+
+                  <label class="field" for="doc-referral-text" style="margin-bottom: 14px;">
+                    Motivo do encaminhamento e resumo clínico *
+                    <textarea
+                      id="doc-referral-text"
+                      formControlName="text"
+                      rows="5"
+                      placeholder="Descreva o quadro clínico, sinais vitais relevantes, hipótese diagnóstica e objetivo da avaliação especializada..."
+                    ></textarea>
+                  </label>
+
+                  <label class="field" for="doc-referral-notes" style="margin-bottom: 0;">
+                    Exames realizados / medicações em uso (opcional)
+                    <textarea
+                      id="doc-referral-notes"
+                      formControlName="justification"
+                      rows="2"
+                      placeholder="Ex: ECG e perfil lipídico anexados; em uso de Losartana 50mg..."
+                    ></textarea>
+                  </label>
+                </section>
+              }
+
+              <!-- ==================== RELATÓRIO / LAUDO MÉDICO ==================== -->
+              @if (selectedType() === 'MEDICAL_REPORT') {
+                <section id="doc-report-section" class="rx-general-notes" style="margin-top: 8px;">
+                  <div class="rx-fav-label" style="margin-bottom: 8px;">
+                    <span>Finalidade e conteúdo do relatório/laudo</span>
+                  </div>
+
+                  <div class="rx-note-chips" style="margin-bottom: 10px;">
+                    @for (purpose of reportPurposeOptions; track purpose) {
+                      <button
+                        type="button"
+                        class="rx-chip"
+                        [class.active]="docForm.get('reportPurpose')?.value === purpose"
+                        (click)="docForm.patchValue({ reportPurpose: purpose })"
+                      >
+                        {{ purpose }}
+                      </button>
+                    }
+                  </div>
+
+                  <label class="field" for="rep-purpose" style="margin-bottom: 14px;">
+                    Finalidade do relatório *
+                    <input
+                      id="rep-purpose"
+                      type="text"
+                      formControlName="reportPurpose"
+                      placeholder="Ex: Perícia Médica / INSS, Operadora / Convênio, Pré-operatório..."
+                      maxlength="120"
+                    />
+                  </label>
+
+                  <div class="rx-note-chips" style="margin-bottom: 10px;">
+                    <button type="button" class="rx-chip" (click)="applyMedicalReportTemplate('INSS')">+ Estrutura Pericial / INSS</button>
+                    <button type="button" class="rx-chip" (click)="applyMedicalReportTemplate('CLINICO')">+ Evolução Clínica</button>
+                    <button type="button" class="rx-chip" (click)="applyMedicalReportTemplate('PRE_OP')">+ Parecer Pré-operatório</button>
+                  </div>
+
+                  <div style="margin: 14px 0;">
+                    <label style="font-size: 13px; font-weight: 600; display: block; margin-bottom: 6px; color: var(--ink);">
+                      CID-10 relacionado (opcional)
+                    </label>
+                    <app-cid-search-autocomplete
+                      [selectedCidCode]="docForm.get('cidCode')?.value"
+                      [selectedCidDescription]="docForm.get('cidDescription')?.value"
+                      (cidSelected)="onCidSelected($event)"
+                      (cidCleared)="onCidCleared()"
+                    />
+                  </div>
+
+                  @if (docForm.get('cidCode')?.value) {
+                    <div style="margin: 10px 0 14px; padding: 10px 14px; background: #f8fafc; border: 1px solid var(--line); border-radius: 6px;">
+                      <label style="display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ink);">
+                        <input type="checkbox" formControlName="showCidOnPrint" style="margin-top: 3px;" />
+                        <span>
+                          <strong>Imprimir código CID-10 no relatório/laudo</strong>
+                          <small style="display: block; color: var(--muted); margin-top: 2px;">
+                            Mediante autorização expressa do paciente (Resoluções CFM nº 1.658/2002 e 1.851/2008).
+                          </small>
+                        </span>
+                      </label>
+                    </div>
+                  }
+
+                  <label class="field" for="doc-report-text" style="margin-bottom: 14px;">
+                    Descrição clínica / laudo *
+                    <textarea
+                      id="doc-report-text"
+                      formControlName="text"
+                      rows="6"
+                      placeholder="Descreva o histórico clínico, achados relevantes, tratamentos instituídos e estado atual..."
+                    ></textarea>
+                  </label>
+
+                  <label class="field" for="doc-report-conclusion" style="margin-bottom: 0;">
+                    Conclusão / Recomendações (opcional)
+                    <textarea
+                      id="doc-report-conclusion"
+                      formControlName="justification"
+                      rows="2"
+                      placeholder="Conclusão objetiva para a finalidade solicitada..."
+                    ></textarea>
+                  </label>
+                </section>
+              }
+
+              <!-- ==================== TERMO DE CONSENTIMENTO (TCLE) ==================== -->
+              @if (selectedType() === 'CONSENT_TERM') {
+                <section id="doc-consent-section" class="rx-general-notes" style="margin-top: 8px;">
+                  <div class="rx-fav-label" style="margin-bottom: 8px;">
+                    <span>Biblioteca de Termos de Consentimento (TCLE)</span>
+                  </div>
+
+                  <div class="rx-note-chips" style="margin-bottom: 12px;">
+                    <button type="button" class="rx-chip" (click)="applyConsentTemplate('PROC')">Procedimento Ambulatorial</button>
+                    <button type="button" class="rx-chip" (click)="applyConsentTemplate('TELE')">Teleconsulta (CFM 2.314/2022)</button>
+                    <button type="button" class="rx-chip" (click)="applyConsentTemplate('INJETAVEL')">Aplicação Injetável / Infiltração</button>
+                    <button type="button" class="rx-chip" (click)="applyConsentTemplate('IMAGEM')">Uso Clínico de Imagem</button>
+                  </div>
+
+                  <label class="field" for="doc-consent-text" style="margin-bottom: 14px;">
+                    Conteúdo do Termo de Consentimento *
+                    <textarea
+                      id="doc-consent-text"
+                      formControlName="text"
+                      rows="7"
+                      placeholder="Selecione um modelo acima ou redija o termo livre e esclarecido..."
+                    ></textarea>
+                  </label>
+
+                  <label class="field" for="doc-consent-notes" style="margin-bottom: 14px;">
+                    Riscos ou observações específicas discutidas (opcional)
+                    <textarea
+                      id="doc-consent-notes"
+                      formControlName="justification"
+                      rows="2"
+                      placeholder="Ex: Esclarecido sobre edema local transitório e alternativas terapêuticas..."
+                    ></textarea>
+                  </label>
+
+                  <label class="check-field" style="display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; background: #f3f8f6; border: 1px solid #cde0d8; border-radius: 8px; font-size: 13px; cursor: pointer;">
+                    <input id="doc-patient-accepted-term" type="checkbox" formControlName="patientAcceptedTerm" style="margin-top: 3px;" />
+                    <span>
+                      <strong>Confirmo que o paciente (ou responsável legal) recebeu esclarecimento verbal, compreendeu os riscos/benefícios e manifestou aceite livre e esclarecido. *</strong>
+                    </span>
+                  </label>
+                </section>
+              }
+            </div>
+
+            <!-- Coluna Direita: Prévia A4 em Tempo Real para Exames, Atestados e Demais Documentos -->
+            <aside id="doc-live-preview-panel" class="rx-preview-panel" [class.mobile-hidden]="!showMobilePreview()" aria-label="Prévia do documento em A4">
+              <div class="rx-preview-bar">
+                <span>Prévia ao vivo (Folha A4)</span>
+                <span class="doc-status-pill">{{ documentTypeLabels[selectedType()] }}</span>
               </div>
-            }
 
-            <label class="field" for="doc-report-text" style="margin-bottom: 14px;">
-              Descrição clínica / laudo *
-              <textarea
-                id="doc-report-text"
-                formControlName="text"
-                rows="6"
-                placeholder="Descreva o histórico clínico, achados relevantes, tratamentos instituídos e estado atual..."
-              ></textarea>
-            </label>
+              <div class="rx-a4-sheet">
+                <div>
+                  <div class="rx-a4-head">
+                    <div>
+                      <strong>{{ effectiveDocument?.clinicName || 'AppClin Clínica Médica' }}</strong>
+                      <small>{{ effectiveDocument?.unitName || 'Documento Clínico Digital' }}</small>
+                    </div>
+                    <div style="text-align: right;">
+                      <strong style="font-size: 12px;">{{ previewDocTitle() }}</strong>
+                      <small>{{ (docForm.get('documentDate')?.value | date:'dd/MM/yyyy') || '' }}</small>
+                    </div>
+                  </div>
 
-            <label class="field" for="doc-report-conclusion" style="margin-bottom: 0;">
-              Conclusão / Recomendações (opcional)
-              <textarea
-                id="doc-report-conclusion"
-                formControlName="justification"
-                rows="2"
-                placeholder="Conclusão objetiva para a finalidade solicitada..."
-              ></textarea>
-            </label>
-          </section>
-        }
+                  <div class="rx-a4-patient">
+                    <div>
+                      <span>
+                        <strong>Paciente:</strong>
+                        {{ displayPatientName() || 'Selecione um paciente' }}
+                      </span>
+                    </div>
+                    @if (selectedPatientSummary?.cpf) {
+                      <span>CPF: {{ selectedPatientSummary!.cpf | cpf }}</span>
+                    }
+                  </div>
 
-        <!-- ==================== TERMO DE CONSENTIMENTO (TCLE) ==================== -->
-        @if (selectedType() === 'CONSENT_TERM') {
-          <section id="doc-consent-section" class="rx-general-notes" style="margin-top: 20px;">
-            <div class="rx-fav-label" style="margin-bottom: 8px;">
-              <span>Biblioteca de Termos de Consentimento (TCLE)</span>
-            </div>
+                  @if (selectedType() === 'CERTIFICATE') {
+                    <div style="margin-bottom: 12px; padding: 8px 10px; background: #f4f9f6; border: 1px solid #cde0d8; border-radius: 6px; font-size: 12px; color: #0f5b4e;">
+                      {{ returnDateSummary || ('Afastamento de ' + (docForm.get('days')?.value || 1) + ' dia(s)') }}
+                    </div>
+                    <p style="white-space: pre-wrap; margin: 10px 0; font-size: 13px; line-height: 1.65;">
+                      {{ previewBodyText() || 'Preencha ou aplique um modelo rápido de atestado à esquerda para visualizar o texto oficial.' }}
+                    </p>
+                    @if (previewCid(); as cidInfo) {
+                      @if (cidInfo.showOnPrint) {
+                        <div style="margin-top: 10px; font-size: 12px; font-weight: 600;">
+                          CID-10: {{ cidInfo.code }}@if (cidInfo.description) { — {{ cidInfo.description }} }
+                        </div>
+                      } @else {
+                        <div style="margin-top: 10px; font-size: 11px; color: var(--muted); font-style: italic;">
+                          CID-10 registrado em prontuário (oculto na impressão conforme sigilo CFM).
+                        </div>
+                      }
+                    }
+                    @if (previewJustification()) {
+                      <div style="margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px;">
+                        <strong>Observações complementares:</strong>
+                        <p style="margin: 4px 0 0; white-space: pre-wrap;">{{ previewJustification() }}</p>
+                      </div>
+                    }
+                  } @else if (selectedType() === 'EXAMS') {
+                    @if (validExamItems().length === 0) {
+                      <p style="text-align: center; color: var(--muted); font-style: italic; padding: 40px 12px;">
+                        Adicione exames ou selecione um pacote ao lado para visualizar a solicitação em A4.
+                      </p>
+                    } @else {
+                      <ol style="padding-left: 18px; margin: 8px 0 14px; font-size: 13px;">
+                        @for (ex of validExamItems(); track ex.order) {
+                          <li style="margin-bottom: 10px;">
+                            <strong>{{ ex.name }}</strong>
+                            @if (ex.notes) {
+                              <div style="font-size: 11.5px; color: var(--muted); margin-top: 2px;">Preparo: {{ ex.notes }}</div>
+                            }
+                          </li>
+                        }
+                      </ol>
+                    }
+                    @if (previewJustification()) {
+                      <div style="margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px;">
+                        <strong>Justificativa clínica:</strong>
+                        <p style="margin: 4px 0 0; white-space: pre-wrap;">{{ previewJustification() }}</p>
+                      </div>
+                    }
+                  } @else if (selectedType() === 'ATTENDANCE_DECLARATION') {
+                    <div style="margin-bottom: 12px; padding: 8px 10px; background: #f4f9f6; border: 1px solid #cde0d8; border-radius: 6px; font-size: 12px;">
+                      <strong>Permanência:</strong> {{ docForm.get('arrivalTime')?.value || '--:--' }} às {{ docForm.get('departureTime')?.value || '--:--' }}
+                      @if (docForm.get('companionName')?.value?.trim()) {
+                        <span> · Acompanhante: {{ docForm.get('companionName')?.value }}</span>
+                      }
+                    </div>
+                    <p style="white-space: pre-wrap; margin: 10px 0; font-size: 13px; line-height: 1.65;">
+                      {{ previewBodyText() || 'Informe os horários e o texto da declaração à esquerda.' }}
+                    </p>
+                  } @else if (selectedType() === 'REFERRAL') {
+                    <div style="margin-bottom: 12px; padding: 8px 10px; background: #f4f9f6; border: 1px solid #cde0d8; border-radius: 6px; font-size: 12px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                      <span><strong>Destino:</strong> {{ docForm.get('targetSpecialty')?.value?.trim() || 'Especialidade a definir' }}</span>
+                      <span><strong>Prioridade:</strong> {{ previewReferralUrgencyLabel() }}</span>
+                    </div>
+                    <p style="white-space: pre-wrap; margin: 10px 0; font-size: 13px; line-height: 1.65;">
+                      {{ previewBodyText() || 'Descreva o motivo clínico e resumo do caso à esquerda.' }}
+                    </p>
+                    @if (previewJustification()) {
+                      <div style="margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px;">
+                        <strong>Exames / Medicações em uso:</strong>
+                        <p style="margin: 4px 0 0; white-space: pre-wrap;">{{ previewJustification() }}</p>
+                      </div>
+                    }
+                  } @else if (selectedType() === 'MEDICAL_REPORT') {
+                    @if (docForm.get('reportPurpose')?.value?.trim()) {
+                      <div style="margin-bottom: 10px; font-size: 12px;">
+                        <strong>Finalidade:</strong> {{ docForm.get('reportPurpose')?.value }}
+                      </div>
+                    }
+                    <p style="white-space: pre-wrap; margin: 10px 0; font-size: 13px; line-height: 1.65;">
+                      {{ previewBodyText() || 'Preencha o conteúdo do relatório ou aplique uma estrutura ao lado.' }}
+                    </p>
+                    @if (previewCid(); as cidInfo) {
+                      @if (cidInfo.showOnPrint) {
+                        <div style="margin-top: 10px; font-size: 12px; font-weight: 600;">
+                          CID-10: {{ cidInfo.code }}@if (cidInfo.description) { — {{ cidInfo.description }} }
+                        </div>
+                      }
+                    }
+                    @if (previewJustification()) {
+                      <div style="margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px;">
+                        <strong>Conclusão / Recomendações:</strong>
+                        <p style="margin: 4px 0 0; white-space: pre-wrap;">{{ previewJustification() }}</p>
+                      </div>
+                    }
+                  } @else if (selectedType() === 'CONSENT_TERM') {
+                    <p style="white-space: pre-wrap; margin: 10px 0; font-size: 13px; line-height: 1.65;">
+                      {{ previewBodyText() || 'Selecione um modelo de Termo de Consentimento (TCLE) ao lado.' }}
+                    </p>
+                    @if (previewJustification()) {
+                      <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px;">
+                        <strong>Observações discutidas:</strong>
+                        <p style="margin: 4px 0 0; white-space: pre-wrap;">{{ previewJustification() }}</p>
+                      </div>
+                    }
+                    <div style="margin-top: 12px; padding: 8px 10px; background: #eef8f4; border: 1px solid #b5dad0; border-radius: 6px; font-size: 11.5px; color: #0f5b4e;">
+                      <strong>Aceite:</strong> {{ docForm.get('patientAcceptedTerm')?.value ? 'Confirmado pelo paciente / responsável' : 'Aguardando confirmação' }}
+                    </div>
+                  }
+                </div>
 
-            <div class="rx-note-chips" style="margin-bottom: 12px;">
-              <button type="button" class="rx-chip" (click)="applyConsentTemplate('PROC')">Procedimento Ambulatorial</button>
-              <button type="button" class="rx-chip" (click)="applyConsentTemplate('TELE')">Teleconsulta (CFM 2.314/2022)</button>
-              <button type="button" class="rx-chip" (click)="applyConsentTemplate('INJETAVEL')">Aplicação Injetável / Infiltração</button>
-              <button type="button" class="rx-chip" (click)="applyConsentTemplate('IMAGEM')">Uso Clínico de Imagem</button>
-            </div>
-
-            <label class="field" for="doc-consent-text" style="margin-bottom: 14px;">
-              Conteúdo do Termo de Consentimento *
-              <textarea
-                id="doc-consent-text"
-                formControlName="text"
-                rows="7"
-                placeholder="Selecione um modelo acima ou redija o termo livre e esclarecido..."
-              ></textarea>
-            </label>
-
-            <label class="field" for="doc-consent-notes" style="margin-bottom: 14px;">
-              Riscos ou observações específicas discutidas (opcional)
-              <textarea
-                id="doc-consent-notes"
-                formControlName="justification"
-                rows="2"
-                placeholder="Ex: Esclarecido sobre edema local transitório e alternativas terapêuticas..."
-              ></textarea>
-            </label>
-
-            <label class="check-field" style="display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; background: #f3f8f6; border: 1px solid #cde0d8; border-radius: 8px; font-size: 13px; cursor: pointer;">
-              <input id="doc-patient-accepted-term" type="checkbox" formControlName="patientAcceptedTerm" style="margin-top: 3px;" />
-              <span>
-                <strong>Confirmo que o paciente (ou responsável legal) recebeu esclarecimento verbal, compreendeu os riscos/benefícios e manifestou aceite livre e esclarecido. *</strong>
-              </span>
-            </label>
-          </section>
+                <div class="rx-a4-footer">
+                  <div class="rx-a4-sign-line"></div>
+                  <div><strong>{{ displayDoctorName() }}</strong></div>
+                  <div>Documento em elaboração · Conferência prévia à conclusão</div>
+                </div>
+              </div>
+            </aside>
+          </div>
         }
 
         <!-- Rodapé de ações -->
@@ -1586,6 +1797,86 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
     'Aptidão Física / Esportiva',
     'Relatório Assistencial'
   ];
+  readonly Number = Number;
+  readonly certificateDayPresets = [1, 2, 3, 5, 7, 15];
+  readonly examPackages: Array<{
+    id: string;
+    name: string;
+    justification: string;
+    items: Array<{ name: string; notes?: string }>;
+  }> = [
+    {
+      id: 'CHECKUP_METABOLICO',
+      name: 'Check-up Metabólico',
+      justification: 'Rastreamento metabólico, tireoidiano e função hepato-renal de rotina.',
+      items: [
+        { name: 'Hemograma Completo', notes: 'Jejum de 8 horas.' },
+        { name: 'Glicemia em Jejum', notes: 'Jejum de 8 a 12 horas.' },
+        { name: 'Hemoglobina Glicada (HbA1c)' },
+        { name: 'Colesterol Total e Frações (HDL, LDL, VLDL)', notes: 'Jejum de 8 a 12 horas.' },
+        { name: 'Triglicerídeos', notes: 'Jejum de 8 a 12 horas.' },
+        { name: 'TSH Ultrassensível e T4 Livre' },
+        { name: 'Creatinina e Ureia Séricas' },
+        { name: 'TGO (AST) e TGP (ALT)' }
+      ]
+    },
+    {
+      id: 'PRE_OP_BASICO',
+      name: 'Pré-operatório Básico',
+      justification: 'Avaliação clínica pré-operatória de risco cirúrgico.',
+      items: [
+        { name: 'Hemograma Completo' },
+        { name: 'Coagulograma Completo (TAP / TTPA)' },
+        { name: 'Glicemia em Jejum', notes: 'Jejum de 8 a 12 horas.' },
+        { name: 'Creatinina Sérica' },
+        { name: 'Sódio e Potássio Séricos' },
+        { name: 'Eletrocardiograma (ECG) de Repouso' },
+        { name: 'Radiografia de Tórax (PA e Perfil)' }
+      ]
+    },
+    {
+      id: 'TIREOIDE',
+      name: 'Rastreio Tireoide',
+      justification: 'Investigação de função tireoidiana.',
+      items: [
+        { name: 'TSH Ultrassensível' },
+        { name: 'T4 Livre' },
+        { name: 'Anti-TPO (Antiperoxidase Tireoidiana)' },
+        { name: 'Ultrassonografia de Tireoide com Doppler' }
+      ]
+    },
+    {
+      id: 'URINARIO_RENAL',
+      name: 'Investigação Urinária / Renal',
+      justification: 'Investigação de sintomas urinários e função renal.',
+      items: [
+        { name: 'Urina Tipo I (EAS)', notes: 'Colher primeiro jato médio da manhã após higiene local.' },
+        { name: 'Urocultura com Antibiograma', notes: 'Colher antes do início de antimicrobiano.' },
+        { name: 'Creatinina Sérica' }
+      ]
+    },
+    {
+      id: 'HEPATICO_LIPIDICO',
+      name: 'Perfil Hepático e Lipídico',
+      justification: 'Avaliação de enzimas hepáticas e perfil lipídico.',
+      items: [
+        { name: 'TGO (AST) e TGP (ALT)' },
+        { name: 'Gama-GT e Fosfatase Alcalina' },
+        { name: 'Bilirrubinas Totais e Frações' },
+        { name: 'Perfil Lipídico Completo', notes: 'Jejum de 8 a 12 horas.' }
+      ]
+    }
+  ];
+  readonly quickExamItems: Array<{ name: string; notes?: string }> = [
+    { name: 'Hemograma Completo' },
+    { name: 'Glicemia em Jejum', notes: 'Jejum de 8 a 12 horas.' },
+    { name: 'PCR (Proteína C Reativa)' },
+    { name: 'Vitamina D (25-OH)' },
+    { name: 'Vitamina B12' },
+    { name: 'Ferritina' },
+    { name: 'Eletrocardiograma (ECG)' },
+    { name: 'Raio-X de Tórax (PA e Perfil)' }
+  ];
 
   private readonly itemMetaMap = new WeakMap<FormGroup, ItemRuntimeMeta>();
   private uidCounter = 0;
@@ -1759,6 +2050,51 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
   readonly previewJustification = computed(() => {
     this.formRevision();
     return this.docForm.get('justification')?.value?.trim() || '';
+  });
+
+  readonly validExamItems = computed(() => {
+    this.formRevision();
+    const rawItems = this.itemsFormArray.getRawValue() as DocumentItemDto[];
+    return rawItems
+      .filter((it) => Boolean(it?.name?.trim()))
+      .map((it, idx) => ({
+        order: idx + 1,
+        name: it.name!.trim(),
+        notes: it.notes?.trim() || undefined
+      }));
+  });
+
+  readonly previewDocTitle = computed(() => {
+    this.formRevision();
+    return this.docForm.get('title')?.value?.trim() || DOCUMENT_TYPE_LABELS[this.selectedType()];
+  });
+
+  readonly previewBodyText = computed(() => {
+    this.formRevision();
+    return this.docForm.get('text')?.value?.trim() || '';
+  });
+
+  readonly previewCid = computed(() => {
+    this.formRevision();
+    const code = this.docForm.get('cidCode')?.value?.trim();
+    if (!code) return null;
+    return {
+      code,
+      description: this.docForm.get('cidDescription')?.value?.trim() || '',
+      showOnPrint: Boolean(this.docForm.get('showCidOnPrint')?.value)
+    };
+  });
+
+  readonly previewReferralUrgencyLabel = computed(() => {
+    this.formRevision();
+    switch (this.docForm.get('referralUrgency')?.value) {
+      case 'PRIORITARIO':
+        return 'Prioritário / Breve';
+      case 'URGENCIA':
+        return 'Urgência';
+      default:
+        return 'Eletivo / Rotina';
+    }
   });
 
   readonly rxPreviewGroups = computed<PreviewRouteGroup[]>(() => {
@@ -2909,7 +3245,90 @@ export class DocumentEditorComponent implements OnInit, OnDestroy {
       .toLowerCase();
   }
 
-  // ==================== ATESTADOS E CID ====================
+  // ==================== ATESTADOS, EXAMES E CID ====================
+
+  applyCertificateDaysPreset(days: number): void {
+    this.docForm.patchValue({ days });
+    const currentText = this.docForm.get('text')?.value?.trim() || '';
+    if (!currentText) {
+      this.applyCertificateTemplate('AFAS');
+      return;
+    }
+    const updated = currentText.replace(/\b\d+\s+dia\(s\)/i, `${days} dia(s)`);
+    if (updated !== currentText) {
+      this.docForm.patchValue({ text: updated });
+    }
+  }
+
+  applyCertificatePreset(kind: 'GRIPAL_2D' | 'REPOUSO_1D'): void {
+    if (kind === 'GRIPAL_2D') {
+      this.docForm.patchValue({
+        title: 'Atestado Médico de Afastamento',
+        days: 2,
+        text: 'Atesto para os devidos fins que o(a) paciente esteve sob meus cuidados médicos nesta data por quadro respiratório agudo, necessitando de 2 dia(s) de repouso domiciliar e afastamento de suas atividades laborais/escolares.'
+      });
+      this.toast.show('Modelo de Afastamento (2 dias) aplicado.');
+    } else {
+      this.docForm.patchValue({ days: 1 });
+      this.applyCertificateTemplate('AFAS');
+    }
+  }
+
+  applyExamPackage(pkg: {
+    id: string;
+    name: string;
+    justification: string;
+    items: Array<{ name: string; notes?: string }>;
+  }): void {
+    const existingValidNames = new Set(
+      (this.itemsFormArray.getRawValue() as DocumentItemDto[])
+        .map((it) => (it?.name || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+
+    if (existingValidNames.size === 0) {
+      this.itemsFormArray.clear();
+    }
+
+    let addedCount = 0;
+    for (const ex of pkg.items) {
+      const normalized = ex.name.trim().toLowerCase();
+      if (!existingValidNames.has(normalized)) {
+        this.addItem({ name: ex.name, notes: ex.notes });
+        existingValidNames.add(normalized);
+        addedCount++;
+      }
+    }
+
+    if (!this.docForm.get('justification')?.value?.trim() && pkg.justification) {
+      this.docForm.patchValue({ justification: pkg.justification });
+    }
+    this.formRevision.update((n) => n + 1);
+    this.toast.show(
+      addedCount > 0
+        ? `Pacote "${pkg.name}" aplicado (${addedCount} ${addedCount === 1 ? 'exame adicionado' : 'exames adicionados'}).`
+        : `Todos os exames do pacote "${pkg.name}" já estão na solicitação.`
+    );
+  }
+
+  appendQuickExam(name: string, notes?: string): void {
+    const controls = this.itemsFormArray.controls;
+    const normalizedTarget = name.trim().toLowerCase();
+    const alreadyExists = controls.some(
+      (ctrl) => (ctrl.get('name')?.value || '').trim().toLowerCase() === normalizedTarget
+    );
+    if (alreadyExists) {
+      this.toast.show(`O exame "${name}" já está na solicitação.`);
+      return;
+    }
+
+    if (controls.length === 1 && !(controls[0].get('name')?.value || '').trim()) {
+      controls[0].patchValue({ name, notes: notes || '' });
+    } else {
+      this.addItem({ name, notes });
+    }
+    this.formRevision.update((n) => n + 1);
+  }
 
   applyCertificateTemplate(template: 'AFAS' | 'COMP' | 'APTI' | 'ACOM'): void {
     const days = Number(this.docForm.get('days')?.value) || 1;

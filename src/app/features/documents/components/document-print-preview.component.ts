@@ -218,7 +218,7 @@ interface OfficialRouteGroup {
                   <!-- Rodapé Técnico -->
                   <div class="document-paper-footer">
                     <p style="margin: 0;">
-                      <strong>{{ isSigned() ? 'Assinatura digital simulada concluída' : 'Conferência documental / assinatura física ou eletrônica' }}</strong>
+                      <strong>{{ isSigned() ? 'Registro de assinatura eletrônica concluído (homologação)' : 'Conferência documental / assinatura física ou eletrônica' }}</strong>
                       @if (signedAt()) {
                         · {{ signedAt() | date:'dd/MM/yyyy HH:mm' }}
                       }
@@ -478,7 +478,7 @@ interface OfficialRouteGroup {
 
                 <div class="document-paper-footer" style="border-top: 1px solid var(--line); padding-top: 18px; margin-top: 40px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px;">
                   <p style="margin: 0;">
-                    <strong>{{ isSigned() ? 'Assinatura digital simulada concluída' : 'Sem assinatura digital' }}</strong>
+                    <strong>{{ isSigned() ? 'Registro de assinatura eletrônica concluído (homologação)' : 'Sem assinatura digital' }}</strong>
                     @if (signedAt()) {
                       · {{ signedAt() | date:'dd/MM/yyyy HH:mm' }}
                     }
@@ -506,8 +506,8 @@ interface OfficialRouteGroup {
           <section class="clinical-section document-operations no-print" style="margin-top: 20px; padding: 20px; background: white; border-radius: 8px; border: 1px solid var(--line);">
             <h3 style="margin: 0 0 12px; font-size: 16px;">Ações do Autor</h3>
             <p style="margin: 0 0 14px; font-size: 13px; color: var(--muted);">
-              {{ isSigned() ? 'Assinatura simulada concluída' : 'Assinatura pendente' }} ·
-              {{ isSentWhatsapp() ? 'Envio simulado por WhatsApp concluído' : 'Sem envio simulado' }}
+              {{ isSigned() ? 'Assinatura eletrônica registrada' : 'Assinatura pendente' }} ·
+              {{ isSentWhatsapp() ? 'Envio registrado via WhatsApp' : 'Envio pendente' }}
             </p>
 
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
@@ -519,7 +519,7 @@ interface OfficialRouteGroup {
                   (click)="simulateSignature()"
                 >
                   <app-icon [name]="'lock'" [size]="16" />
-                  {{ isSigning() ? 'Processando assinatura...' : 'Simular assinatura digital' }}
+                  {{ isSigning() ? 'Processando assinatura...' : 'Registrar assinatura eletrônica' }}
                 </button>
               }
 
@@ -529,7 +529,7 @@ interface OfficialRouteGroup {
                 (click)="openSendPanel.set(true)"
               >
                 <app-icon [name]="'send'" [size]="16" />
-                {{ isSentWhatsapp() ? 'Enviar novamente por WhatsApp' : 'Simular envio por WhatsApp' }}
+                {{ isSentWhatsapp() ? 'Enviar novamente por WhatsApp' : 'Enviar por WhatsApp (homologação)' }}
               </button>
 
               <button
@@ -543,7 +543,7 @@ interface OfficialRouteGroup {
 
             @if (openSendPanel()) {
               <div style="margin-top: 20px; padding: 16px; background: #f8faf8; border: 1px solid var(--line); border-radius: 8px;">
-                <h4 style="margin: 0 0 10px; font-size: 14px;">Conferir Destinatário para Envio Simulado</h4>
+                <h4 style="margin: 0 0 10px; font-size: 14px;">Conferir Destinatário para Envio</h4>
                 <p style="margin: 0 0 8px; font-size: 13px;">
                   Paciente: <strong>{{ doc.patientName }}</strong><br>
                   Documento: <strong>{{ doc.title }}</strong><br>
@@ -555,7 +555,7 @@ interface OfficialRouteGroup {
                   </p>
                 }
                 <blockquote style="margin: 10px 0; padding: 8px 12px; background: white; border-left: 3px solid var(--primary); font-size: 12px; color: var(--muted);">
-                  Olá! Há um documento clínico disponível para consulta emitido pela clínica. Mensagem de demonstração.
+                  Olá! Há um documento clínico disponível para consulta emitido pela clínica. Em caso de dúvidas, entre em contato com a recepção.
                 </blockquote>
 
                 <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 12px 0;">
@@ -570,7 +570,7 @@ interface OfficialRouteGroup {
                     [disabled]="!recipientChecked() || isSendingWhatsapp() || !canSendWhatsapp()"
                     (click)="confirmSendWhatsapp()"
                   >
-                    {{ isSendingWhatsapp() ? 'Enviando...' : 'Confirmar envio simulado' }}
+                    {{ isSendingWhatsapp() ? 'Enviando...' : 'Confirmar envio' }}
                   </button>
                   <button
                     type="button"

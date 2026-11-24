@@ -175,7 +175,7 @@ interface FinanceTableRow {
         <div>
           <div class="eyebrow">GESTÃO ADMINISTRATIVA</div>
           <h1>Financeiro</h1>
-          <p>Consultas particulares · valores fictícios · sem integração bancária</p>
+          <p>Gestão de cobranças particulares, pagamentos e recibos da clínica</p>
         </div>
         <button type="button" class="button primary" (click)="openCreateCharge()">
           Nova cobrança

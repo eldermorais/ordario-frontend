@@ -220,6 +220,17 @@ dialog.patient-editor{width:650px}.patient-editor .panel-body{padding:24px 30px}
 .medical-table .row-actions .table-action{margin-bottom:0;white-space:nowrap}
 @media(min-width:951px){
   .patient-table.medical-table{min-width:0}
+  .patient-table.finance-table{min-width:0}
+}
+.patient-table.finance-table th,.patient-table.finance-table td{padding:12px 10px;font-size:13px}
+.patient-table.finance-table td:nth-child(2),.patient-table.finance-table td:nth-child(3){white-space:normal;overflow-wrap:anywhere}
+.patient-table.finance-table .row-actions{gap:4px}
+.patient-table.finance-table .table-action{padding:6px 7px;font-size:13px;white-space:nowrap}
+@media(max-width:1360px){
+  .patient-table th,.patient-table td{padding:13px 12px}
+  .table-patient{min-width:185px}
+  .row-actions{gap:2px}
+  .table-action{padding:6px 7px;font-size:13px}
 }
 @media(max-width:700px){
   .topbar-search-trigger{padding:0 10px;max-width:140px}

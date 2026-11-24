@@ -691,4 +691,75 @@ describe('DocumentEditorComponent', () => {
     await component.confirmComplete();
     expect(toastSpy).toHaveBeenCalledWith('Confirme o esclarecimento e aceite do paciente/responsável.');
   });
+
+  it('IMP-10: should apply exam package without duplicating items and render live A4 preview', () => {
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    fixture.componentRef.setInput('encounterId', 'enc-1');
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.selectDocumentType('EXAMS');
+    const pkg = component.examPackages[0]; // Check-up Metabólico
+    component.applyExamPackage(pkg);
+    fixture.detectChanges();
+
+    expect(component.validExamItems().length).toBe(pkg.items.length);
+    expect(component.docForm.value.justification).toContain('metabólico');
+
+    const previewPanel = fixture.nativeElement.querySelector('#doc-live-preview-panel') as HTMLElement;
+    expect(previewPanel).toBeTruthy();
+    expect(previewPanel.textContent).toContain('Hemograma Completo');
+    expect(previewPanel.textContent).toContain('Glicemia em Jejum');
+
+    // Não deve duplicar item já existente
+    const countBefore = component.validExamItems().length;
+    component.appendQuickExam('Hemograma Completo');
+    expect(component.validExamItems().length).toBe(countBefore);
+  });
+
+  it('IMP-10: should apply certificate days preset and reflect CID confidentiality in live A4 preview', () => {
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    fixture.componentRef.setInput('encounterId', 'enc-1');
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.selectDocumentType('CERTIFICATE');
+    component.applyCertificateDaysPreset(3);
+    component.onCidSelected({ code: 'J06.9', description: 'Infecção aguda das vias aéreas superiores' });
+    fixture.detectChanges();
+
+    expect(component.docForm.value.days).toBe(3);
+    expect(component.docForm.value.text).toContain('3 dia(s)');
+
+    const previewPanel = fixture.nativeElement.querySelector('#doc-live-preview-panel') as HTMLElement;
+    expect(previewPanel.textContent).toContain('oculto na impressão');
+
+    component.docForm.patchValue({ showCidOnPrint: true });
+    fixture.detectChanges();
+    expect(previewPanel.textContent).toContain('J06.9');
+  });
+
+  it('IMP-10: should update live A4 preview in real time for REFERRAL and ATTENDANCE_DECLARATION', () => {
+    const fixture = TestBed.createComponent(DocumentEditorComponent);
+    fixture.componentRef.setInput('encounterId', 'enc-1');
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.selectDocumentType('REFERRAL');
+    component.docForm.patchValue({
+      targetSpecialty: 'Cardiologia',
+      referralUrgency: 'PRIORITARIO',
+      text: 'Paciente com palpitações.'
+    });
+    fixture.detectChanges();
+
+    const previewPanel = fixture.nativeElement.querySelector('#doc-live-preview-panel') as HTMLElement;
+    expect(previewPanel.textContent).toContain('Cardiologia');
+    expect(previewPanel.textContent).toContain('Prioritário / Breve');
+
+    component.selectDocumentType('ATTENDANCE_DECLARATION');
+    component.applyAttendancePreset('08:30', '10:15');
+    fixture.detectChanges();
+    expect(previewPanel.textContent).toContain('08:30 às 10:15');
+  });
 });

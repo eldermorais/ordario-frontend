@@ -14,6 +14,16 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/auth/forbidden/forbidden.component').then((m) => m.ForbiddenComponent)
   },
+  {
+    path: 'validar',
+    loadComponent: () =>
+      import('./features/documents/public-document-verify.component').then((m) => m.PublicDocumentVerifyComponent)
+  },
+  {
+    path: 'validar/:code',
+    loadComponent: () =>
+      import('./features/documents/public-document-verify.component').then((m) => m.PublicDocumentVerifyComponent)
+  },
 
   // Rotas Autenticadas
   {

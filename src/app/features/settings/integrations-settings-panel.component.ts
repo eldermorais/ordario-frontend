@@ -1,0 +1,574 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import {
+  CreateSncrBatchRequestDto,
+  IntegrationConfigResponseDto,
+  IntegrationEnvironment,
+  IntegrationType,
+  IntegrationsSettingsService,
+  SncrBatchResponseDto
+} from './integrations-settings.service';
+import { ToastService } from '../../core/services/toast.service';
+import { IconComponent } from '../../shared/components/icon/icon.component';
+import { PrescriptionType } from '../../models/document.models';
+
+interface IntegrationCardForm {
+  integrationType: IntegrationType;
+  title: string;
+  description: string;
+  providerOptions: Array<{ code: string; label: string }>;
+  providerCode: string;
+  enabled: boolean;
+  environment: IntegrationEnvironment;
+  termsAccepted: boolean;
+  hasSecrets: boolean;
+  lastTestStatus?: string | null;
+  lastTestMessage?: string | null;
+  publicFieldLabel: string;
+  publicFieldKey: string;
+  publicFieldValue: string;
+  secretFieldLabel: string;
+  secretFieldKey: string;
+  secretFieldValue: string;
+  secretPlaceholder: string;
+  saving: boolean;
+  testing: boolean;
+}
+
+@Component({
+  selector: 'app-integrations-settings-panel',
+  standalone: true,
+  imports: [CommonModule, FormsModule, IconComponent],
+  template: `
+    <div class="byoc-banner">
+      <app-icon [name]="'lock'" [size]="18" />
+      <div>
+        <strong>Modelo BYOC (Credenciais Próprias da Clínica)</strong>
+        <p>
+          Cada clínica conecta suas próprias contas de Assinatura ICP-Brasil, WhatsApp e NFS-e.
+          As chaves são armazenadas com criptografia <strong>AES-256-GCM</strong> e os custos de consumo dos provedores
+          são faturados diretamente para a clínica contratante.
+        </p>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <div class="settings-card"><p>Carregando integrações...</p></div>
+    } @else {
+      <div class="integrations-grid">
+        @for (card of cards(); track card.integrationType) {
+          <article class="settings-card integration-card">
+            <div class="integration-card-head">
+              <div>
+                <h3>{{ card.title }}</h3>
+                <p class="section-desc">{{ card.description }}</p>
+              </div>
+              <span class="badge" [class.status-1]="card.enabled" [class.status-3]="!card.enabled">
+                {{ card.enabled ? 'Ativa' : 'Inativa' }}
+              </span>
+            </div>
+
+            <div class="integration-form">
+              <label class="field">
+                Provedor
+                <select [(ngModel)]="card.providerCode" [name]="'prov-' + card.integrationType">
+                  @for (opt of card.providerOptions; track opt.code) {
+                    <option [value]="opt.code">{{ opt.label }}</option>
+                  }
+                </select>
+              </label>
+
+              <div class="two-cols">
+                <label class="field">
+                  Ambiente
+                  <select [(ngModel)]="card.environment" [name]="'env-' + card.integrationType">
+                    <option value="SANDBOX">Sandbox (Homologação)</option>
+                    <option value="PRODUCTION">Produção</option>
+                  </select>
+                </label>
+
+                <label class="field toggle-field">
+                  <span>Integração habilitada</span>
+                  <input type="checkbox" [(ngModel)]="card.enabled" [name]="'enabled-' + card.integrationType" />
+                </label>
+              </div>
+
+              <label class="field">
+                {{ card.publicFieldLabel }}
+                <input
+                  type="text"
+                  [(ngModel)]="card.publicFieldValue"
+                  [name]="'pub-' + card.integrationType"
+                  placeholder="Opcional em Sandbox"
+                />
+              </label>
+
+              <label class="field">
+                <span>
+                  {{ card.secretFieldLabel }}
+                  @if (card.hasSecrets) {
+                    <span class="secret-saved-pill">Credencial salva</span>
+                  }
+                </span>
+                <input
+                  type="password"
+                  [(ngModel)]="card.secretFieldValue"
+                  [name]="'sec-' + card.integrationType"
+                  [placeholder]="card.secretPlaceholder"
+                  autocomplete="new-password"
+                />
+              </label>
+
+              <label class="byoc-terms-check">
+                <input type="checkbox" [(ngModel)]="card.termsAccepted" [name]="'terms-' + card.integrationType" />
+                <span>Declaro que a clínica é titular desta conta/credencial e assume os custos do provedor (BYOC).</span>
+              </label>
+
+              @if (card.lastTestMessage) {
+                <div class="test-feedback" [class.ok]="card.lastTestStatus === 'SUCCESS'" [class.fail]="card.lastTestStatus !== 'SUCCESS'">
+                  <strong>{{ card.lastTestStatus === 'SUCCESS' ? 'Conexão OK:' : 'Atenção:' }}</strong>
+                  {{ card.lastTestMessage }}
+                </div>
+              }
+
+              <div class="card-actions">
+                <button
+                  type="button"
+                  class="button secondary compact"
+                  [disabled]="card.testing || card.saving"
+                  (click)="testCard(card)"
+                >
+                  {{ card.testing ? 'Testando...' : 'Testar conexão' }}
+                </button>
+                <button
+                  type="button"
+                  class="button primary compact"
+                  [disabled]="card.saving"
+                  (click)="saveCard(card)"
+                >
+                  {{ card.saving ? 'Salvando...' : 'Salvar configuração' }}
+                </button>
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+
+    <!-- Seção SNCR / Talonários (RDC 873/2024) -->
+    <section class="settings-card sncr-card">
+      <div class="card-header-row">
+        <div>
+          <h2>Numeração SNCR / Talonários Oficiais (RDC 873/2024)</h2>
+          <p class="section-desc">
+            Cadastre faixas de numeração autorizadas pela Vigilância Sanitária para alocação automática em Notificações A, B1, B2 e C2.
+          </p>
+        </div>
+      </div>
+
+      <form class="sncr-form" (ngSubmit)="createSncrBatch()">
+        <label class="field">
+          Tipo de Receituário
+          <select [(ngModel)]="newBatch.prescriptionType" name="sncrType">
+            <option value="NOTIFICATION_B1">Notificação B1 (Azul)</option>
+            <option value="NOTIFICATION_B2">Notificação B2 (Azul)</option>
+            <option value="NOTIFICATION_A">Notificação A (Amarela)</option>
+            <option value="SPECIAL_RETINOID_C2">Especial Retinoide C2</option>
+          </select>
+        </label>
+
+        <label class="field">
+          Série
+          <input type="text" [(ngModel)]="newBatch.series" name="sncrSeries" placeholder="Ex.: SP01" maxlength="20" />
+        </label>
+
+        <label class="field">
+          Número Inicial *
+          <input type="number" [(ngModel)]="newBatch.startNumber" name="sncrStart" min="1" required />
+        </label>
+
+        <label class="field">
+          Número Final *
+          <input type="number" [(ngModel)]="newBatch.endNumber" name="sncrEnd" min="1" required />
+        </label>
+
+        <button type="submit" class="button primary" [disabled]="creatingBatch()">
+          <app-icon [name]="'plus'" [size]="16" />
+          {{ creatingBatch() ? 'Cadastrando...' : 'Cadastrar Talonário' }}
+        </button>
+      </form>
+
+      @if (batches().length === 0) {
+        <p class="empty-note">Nenhum lote SNCR cadastrado. Sem lote ativo, o médico informa o número do talonário manualmente.</p>
+      } @else {
+        <div class="sncr-table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Receituário</th>
+                <th>Série</th>
+                <th>Faixa</th>
+                <th>Próximo</th>
+                <th>Disponíveis</th>
+                <th>Status</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (batch of batches(); track batch.id) {
+                <tr>
+                  <td><strong>{{ formatPrescriptionType(batch.prescriptionType) }}</strong></td>
+                  <td>{{ batch.series || '—' }}</td>
+                  <td>{{ batch.startNumber }} – {{ batch.endNumber }}</td>
+                  <td><code>{{ batch.nextNumber }}</code></td>
+                  <td>{{ batch.remainingCount }}</td>
+                  <td>
+                    <span class="badge" [class.status-1]="batch.active" [class.status-3]="!batch.active">
+                      {{ batch.active ? 'Ativo' : 'Inativo' }}
+                    </span>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      class="button compact"
+                      (click)="toggleBatch(batch)"
+                    >
+                      {{ batch.active ? 'Pausar' : 'Ativar' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  `,
+  styles: [`
+    .byoc-banner {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 16px;
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      color: #134e4a;
+      font-size: 13px;
+    }
+    .byoc-banner p {
+      margin: 4px 0 0;
+      line-height: 1.5;
+    }
+    .integrations-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+    .integration-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .integration-card-head h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+    .integration-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .two-cols {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+    .toggle-field {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 8px;
+    }
+    .secret-saved-pill {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .byoc-terms-check {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .test-feedback {
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    .test-feedback.ok {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .test-feedback.fail {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+    .card-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .sncr-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      align-items: end;
+      margin: 16px 0;
+    }
+    .sncr-table-wrap {
+      overflow-x: auto;
+    }
+    .empty-note {
+      color: var(--muted);
+      font-size: 13px;
+      margin: 8px 0 0;
+    }
+  `]
+})
+export class IntegrationsSettingsPanelComponent implements OnInit {
+  private readonly service = inject(IntegrationsSettingsService);
+  private readonly toast = inject(ToastService);
+
+  readonly loading = signal(false);
+  readonly cards = signal<IntegrationCardForm[]>([]);
+  readonly batches = signal<SncrBatchResponseDto[]>([]);
+  readonly creatingBatch = signal(false);
+
+  newBatch: CreateSncrBatchRequestDto = {
+    prescriptionType: 'NOTIFICATION_B1',
+    series: '',
+    startNumber: 1,
+    endNumber: 50,
+    notes: ''
+  };
+
+  ngOnInit(): void {
+    this.loadAll();
+  }
+
+  loadAll(): void {
+    this.loading.set(true);
+    this.service.listIntegrations().subscribe({
+      next: (items) => {
+        this.loading.set(false);
+        this.cards.set(items.map((item) => this.toCardForm(item)));
+      },
+      error: () => {
+        this.loading.set(false);
+        this.toast.show('Erro ao carregar configurações de integrações.');
+      }
+    });
+
+    this.service.listSncrBatches().subscribe({
+      next: (list) => this.batches.set(list),
+      error: () => {}
+    });
+  }
+
+  saveCard(card: IntegrationCardForm): void {
+    card.saving = true;
+    const publicConfig: Record<string, unknown> = {};
+    if (card.publicFieldValue.trim()) {
+      publicConfig[card.publicFieldKey] = card.publicFieldValue.trim();
+    }
+    const secrets: Record<string, string> = {};
+    if (card.secretFieldValue.trim() && !card.secretFieldValue.trim().startsWith('••••')) {
+      secrets[card.secretFieldKey] = card.secretFieldValue.trim();
+    }
+
+    this.service.upsertIntegration(card.integrationType, {
+      billingOwner: 'CLINIC_BYOC',
+      providerCode: card.providerCode,
+      enabled: card.enabled,
+      environment: card.environment,
+      publicConfig,
+      secrets,
+      termsAccepted: card.termsAccepted
+    }).subscribe({
+      next: (saved) => {
+        card.saving = false;
+        card.hasSecrets = saved.hasSecrets;
+        card.termsAccepted = saved.termsAccepted;
+        card.secretFieldValue = '';
+        card.secretPlaceholder = saved.maskedSecrets[card.secretFieldKey] || 'Informe a chave de API';
+        this.cards.update((list) => [...list]);
+        this.toast.show(`Configuração de ${card.title} salva.`);
+      },
+      error: (err) => {
+        card.saving = false;
+        this.cards.update((list) => [...list]);
+        this.toast.show(err?.error?.detail || 'Erro ao salvar configuração.');
+      }
+    });
+  }
+
+  testCard(card: IntegrationCardForm): void {
+    card.testing = true;
+    this.cards.update((list) => [...list]);
+    this.service.testIntegration(card.integrationType).subscribe({
+      next: (res) => {
+        card.testing = false;
+        card.lastTestStatus = res.status;
+        card.lastTestMessage = res.message;
+        this.cards.update((list) => [...list]);
+        this.toast.show(res.message);
+      },
+      error: (err) => {
+        card.testing = false;
+        card.lastTestStatus = 'FAILED';
+        card.lastTestMessage = err?.error?.detail || 'Falha ao testar conexão.';
+        this.cards.update((list) => [...list]);
+        this.toast.show(card.lastTestMessage || 'Falha ao testar conexão.');
+      }
+    });
+  }
+
+  createSncrBatch(): void {
+    this.creatingBatch.set(true);
+    this.service.createSncrBatch(this.newBatch).subscribe({
+      next: (created) => {
+        this.creatingBatch.set(false);
+        this.batches.update((list) => [created, ...list]);
+        this.toast.show('Talonário SNCR cadastrado com sucesso.');
+      },
+      error: (err) => {
+        this.creatingBatch.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao cadastrar talonário SNCR.');
+      }
+    });
+  }
+
+  toggleBatch(batch: SncrBatchResponseDto): void {
+    this.service.toggleSncrBatch(batch.id, !batch.active).subscribe({
+      next: (updated) => {
+        this.batches.update((list) => list.map((b) => (b.id === updated.id ? updated : b)));
+        this.toast.show(updated.active ? 'Lote SNCR ativado.' : 'Lote SNCR pausado.');
+      },
+      error: (err) => {
+        this.toast.show(err?.error?.detail || 'Erro ao atualizar lote SNCR.');
+      }
+    });
+  }
+
+  formatPrescriptionType(type: PrescriptionType): string {
+    switch (type) {
+      case 'NOTIFICATION_A':
+        return 'Notificação A';
+      case 'NOTIFICATION_B1':
+        return 'Notificação B1';
+      case 'NOTIFICATION_B2':
+        return 'Notificação B2';
+      case 'SPECIAL_RETINOID_C2':
+        return 'Lista C2 (Retinoide)';
+      default:
+        return type;
+    }
+  }
+
+  private toCardForm(dto: IntegrationConfigResponseDto): IntegrationCardForm {
+    const meta = this.cardMeta(dto.integrationType);
+    const pubVal = dto.publicConfig?.[meta.publicFieldKey];
+    const maskedVal = dto.maskedSecrets?.[meta.secretFieldKey];
+
+    return {
+      integrationType: dto.integrationType,
+      title: meta.title,
+      description: meta.description,
+      providerOptions: meta.providerOptions,
+      providerCode: dto.providerCode,
+      enabled: dto.enabled,
+      environment: dto.environment,
+      termsAccepted: dto.termsAccepted,
+      hasSecrets: dto.hasSecrets,
+      lastTestStatus: dto.lastTestStatus,
+      lastTestMessage: dto.lastTestMessage,
+      publicFieldLabel: meta.publicFieldLabel,
+      publicFieldKey: meta.publicFieldKey,
+      publicFieldValue: typeof pubVal === 'string' ? pubVal : '',
+      secretFieldLabel: meta.secretFieldLabel,
+      secretFieldKey: meta.secretFieldKey,
+      secretFieldValue: '',
+      secretPlaceholder: maskedVal || meta.defaultSecretPlaceholder,
+      saving: false,
+      testing: false
+    };
+  }
+
+  private cardMeta(type: IntegrationType) {
+    switch (type) {
+      case 'ICP_SIGNATURE':
+        return {
+          title: 'Assinatura Digital ICP-Brasil',
+          description: 'Assinatura PAdES em receitas, atestados e laudos.',
+          providerOptions: [
+            { code: 'SANDBOX_PADES', label: 'Sandbox PAdES (Homologação Local)' },
+            { code: 'BIRD_ID', label: 'Soluti BirdID (Nuvem ICP-Brasil)' },
+            { code: 'VIDAAS', label: 'Valid VidaaS (Nuvem ICP-Brasil)' }
+          ],
+          publicFieldLabel: 'Client ID / Identificador do Aplicativo',
+          publicFieldKey: 'clientId',
+          secretFieldLabel: 'Client Secret / Token',
+          secretFieldKey: 'clientSecret',
+          defaultSecretPlaceholder: 'Informe o Client Secret (opcional em Sandbox)'
+        };
+      case 'WHATSAPP':
+        return {
+          title: 'WhatsApp (Mensageria & Documentos)',
+          description: 'Lembretes, confirmações e envio de PDF/link seguro.',
+          providerOptions: [
+            { code: 'EVOLUTION_API', label: 'Evolution API (Self-hosted / Instância)' },
+            { code: 'META_CLOUD_API', label: 'Meta Cloud API (Oficial)' },
+            { code: 'Z_API', label: 'Z-API' }
+          ],
+          publicFieldLabel: 'URL Base / Phone Number ID',
+          publicFieldKey: 'baseUrl',
+          secretFieldLabel: 'API Key / Access Token',
+          secretFieldKey: 'apiKey',
+          defaultSecretPlaceholder: 'Informe a API Key ou Bearer Token'
+        };
+      case 'NFSE':
+        return {
+          title: 'Emissão Fiscal (NFS-e)',
+          description: 'Emissão automática de Nota Fiscal de Serviços.',
+          providerOptions: [
+            { code: 'FOCUS_NFE', label: 'Focus NFe' },
+            { code: 'E_NOTAS', label: 'eNotas' },
+            { code: 'PLUG_NOTAS', label: 'PlugNotas' }
+          ],
+          publicFieldLabel: 'CNPJ / Inscrição Municipal',
+          publicFieldKey: 'municipalRegistration',
+          secretFieldLabel: 'Token da API Fiscal',
+          secretFieldKey: 'apiToken',
+          defaultSecretPlaceholder: 'Informe o Token da API Fiscal'
+        };
+    }
+  }
+}

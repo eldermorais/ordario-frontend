@@ -27,8 +27,9 @@ import {
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
+import { IntegrationsSettingsPanelComponent } from './integrations-settings-panel.component';
 
-export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 'users';
+export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 'users' | 'integrations';
 
 @Component({
   selector: 'app-settings-page',
@@ -38,7 +39,8 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
     FormsModule,
     IconComponent,
     AvatarComponent,
-    DrawerComponent
+    DrawerComponent,
+    IntegrationsSettingsPanelComponent
   ],
   template: `
     <!-- Cabeçalho da Página -->
@@ -136,6 +138,16 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
         <app-icon [name]="'users'" [size]="18" />
         Operadores e Acessos
         <span class="tab-badge">{{ users().length }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="settings-tab-btn"
+        [class.active]="activeTab() === 'integrations'"
+        (click)="setTab('integrations')"
+      >
+        <app-icon [name]="'lock'" [size]="18" />
+        Integrações e SNCR
       </button>
     </div>
 
@@ -535,6 +547,10 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
           </div>
         </section>
       </div>
+    }
+
+    @if (activeTab() === 'integrations') {
+      <app-integrations-settings-panel />
     }
 
     <!-- ========================================== -->

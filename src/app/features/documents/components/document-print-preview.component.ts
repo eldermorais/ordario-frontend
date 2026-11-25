@@ -7,6 +7,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { AuthService } from '../../../core/auth/auth.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { QrCodeComponent } from '../../../shared/components/qr-code/qr-code.component';
 import { PATIENT_SEX_LABELS, PatientResponseDto, PatientSex } from '../../../models/patient.models';
 import {
   DOCUMENT_STATUS_LABELS,
@@ -28,7 +29,7 @@ interface OfficialRouteGroup {
 @Component({
   selector: 'app-document-print-preview',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent],
+  imports: [CommonModule, FormsModule, IconComponent, QrCodeComponent],
   template: `
     @if (document(); as doc) {
       <div class="document-preview-wrapper" style="max-width: 860px; margin: 0 auto;">
@@ -216,28 +217,49 @@ interface OfficialRouteGroup {
                   }
 
                   <!-- Rodapé Técnico -->
-                  <div class="document-paper-footer">
-                    <p style="margin: 0;">
-                      <strong>{{ isSigned() ? 'Registro de assinatura eletrônica concluído (homologação)' : 'Conferência documental / assinatura física ou eletrônica' }}</strong>
-                      @if (signedAt()) {
-                        · {{ signedAt() | date:'dd/MM/yyyy HH:mm' }}
-                      }
-                    </p>
-                    <p style="margin: 0;">
-                      Identificador: {{ doc.id }}
-                      @if (doc.splitGroupId) {
-                        · Grupo de desmembramento: {{ doc.splitGroupId }}
-                      }
-                    </p>
-                    @if (doc.status === 'CANCELLED') {
-                      <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
-                        Cancelado: {{ doc.cancelReason || 'Cancelamento registrado' }}
+                  <div class="document-paper-footer" style="display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;">
+                    <div style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 280px;">
+                      <p style="margin: 0;">
+                        <strong>{{ isSigned() ? 'Assinado digitalmente (PAdES / ICP-Brasil)' : 'Conferência documental / assinatura física ou eletrônica' }}</strong>
+                        @if (signedAt()) {
+                          · {{ signedAt() | date:'dd/MM/yyyy HH:mm' }}
+                        }
                       </p>
-                    }
-                    @if (doc.replacedById) {
-                      <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
-                        Substituído pelo documento ID: {{ doc.replacedById }}
+                      @if (effectiveSignerCn()) {
+                        <p style="margin: 0; font-size: 11px;">Certificado: {{ effectiveSignerCn() }}</p>
+                      }
+                      <p style="margin: 0;">
+                        Identificador: {{ doc.id }}
+                        @if (doc.splitGroupId) {
+                          · Grupo de desmembramento: {{ doc.splitGroupId }}
+                        }
                       </p>
+                      @if (doc.validationCode) {
+                        <p style="margin: 0; font-size: 11px;">
+                          Validação pública: <strong>{{ doc.validationCode }}</strong> · {{ validationPath() }}
+                        </p>
+                      }
+                      @if (doc.contentHashSha256) {
+                        <p style="margin: 0; font-size: 10px; font-family: monospace;">
+                          SHA-256: {{ doc.contentHashSha256.slice(0, 24) }}...
+                        </p>
+                      }
+                      @if (doc.status === 'CANCELLED') {
+                        <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
+                          Cancelado: {{ doc.cancelReason || 'Cancelamento registrado' }}
+                        </p>
+                      }
+                      @if (doc.replacedById) {
+                        <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
+                          Substituído pelo documento ID: {{ doc.replacedById }}
+                        </p>
+                      }
+                    </div>
+                    @if (doc.status === 'COMPLETED' && doc.validationCode) {
+                      <div style="display: flex; flex-direction: column; align-items: center; gap: 3px;">
+                        <app-qr-code [value]="validationUrl()" [size]="74" />
+                        <span style="font-size: 10px; font-family: monospace;">{{ doc.validationCode }}</span>
+                      </div>
                     }
                   </div>
                 </div>
@@ -476,24 +498,45 @@ interface OfficialRouteGroup {
                   }
                 </div>
 
-                <div class="document-paper-footer" style="border-top: 1px solid var(--line); padding-top: 18px; margin-top: 40px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px;">
-                  <p style="margin: 0;">
-                    <strong>{{ isSigned() ? 'Registro de assinatura eletrônica concluído (homologação)' : 'Sem assinatura digital' }}</strong>
-                    @if (signedAt()) {
-                      · {{ signedAt() | date:'dd/MM/yyyy HH:mm' }}
+                <div class="document-paper-footer" style="border-top: 1px solid var(--line); padding-top: 18px; margin-top: 40px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;">
+                  <div style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 280px;">
+                    <p style="margin: 0;">
+                      <strong>{{ isSigned() ? 'Assinado digitalmente (PAdES / ICP-Brasil)' : 'Sem assinatura digital' }}</strong>
+                      @if (signedAt()) {
+                        · {{ signedAt() | date:'dd/MM/yyyy HH:mm' }}
+                      }
+                    </p>
+                    @if (effectiveSignerCn()) {
+                      <p style="margin: 0; font-size: 11px;">Certificado: {{ effectiveSignerCn() }}</p>
                     }
-                  </p>
-                  <p style="margin: 0;">Autor: {{ doc.authorName }} ({{ doc.doctorRegistration || 'CRM' }})@if (doc.encounterId) { · Atendimento ID: {{ doc.encounterId }} }</p>
-                  <p style="margin: 0;">Identificador interno do documento: {{ doc.id }}</p>
-                  @if (doc.status === 'CANCELLED') {
-                    <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
-                      Cancelado: {{ doc.cancelReason || 'Cancelamento registrado' }}
-                    </p>
-                  }
-                  @if (doc.replacedById) {
-                    <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
-                      Substituído pelo documento ID: {{ doc.replacedById }}
-                    </p>
+                    <p style="margin: 0;">Autor: {{ doc.authorName }} ({{ doc.doctorRegistration || 'CRM' }})@if (doc.encounterId) { · Atendimento ID: {{ doc.encounterId }} }</p>
+                    <p style="margin: 0;">Identificador interno do documento: {{ doc.id }}</p>
+                    @if (doc.validationCode) {
+                      <p style="margin: 0; font-size: 11px;">
+                        Validação pública: <strong>{{ doc.validationCode }}</strong> · {{ validationPath() }}
+                      </p>
+                    }
+                    @if (doc.contentHashSha256) {
+                      <p style="margin: 0; font-size: 10px; font-family: monospace;">
+                        SHA-256: {{ doc.contentHashSha256.slice(0, 24) }}...
+                      </p>
+                    }
+                    @if (doc.status === 'CANCELLED') {
+                      <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
+                        Cancelado: {{ doc.cancelReason || 'Cancelamento registrado' }}
+                      </p>
+                    }
+                    @if (doc.replacedById) {
+                      <p style="margin: 4px 0 0; color: #ad3d3d; font-weight: 600;">
+                        Substituído pelo documento ID: {{ doc.replacedById }}
+                      </p>
+                    }
+                  </div>
+                  @if (doc.status === 'COMPLETED' && doc.validationCode) {
+                    <div style="display: flex; flex-direction: column; align-items: center; gap: 3px;">
+                      <app-qr-code [value]="validationUrl()" [size]="74" />
+                      <span style="font-size: 10px; font-family: monospace;">{{ doc.validationCode }}</span>
+                    </div>
                   }
                 </div>
               </div>
@@ -514,12 +557,21 @@ interface OfficialRouteGroup {
               @if (!isSigned()) {
                 <button
                   type="button"
-                  class="button"
+                  class="button primary"
                   [disabled]="isSigning()"
                   (click)="simulateSignature()"
                 >
                   <app-icon [name]="'lock'" [size]="16" />
-                  {{ isSigning() ? 'Processando assinatura...' : 'Registrar assinatura eletrônica' }}
+                  {{ isSigning() ? 'Assinando documento...' : 'Assinar Digitalmente (PAdES)' }}
+                </button>
+              } @else if (hasSignedPdf()) {
+                <button
+                  type="button"
+                  class="button secondary"
+                  (click)="downloadSignedPdf(doc)"
+                >
+                  <app-icon [name]="'download'" [size]="16" />
+                  Baixar PDF Assinado
                 </button>
               }
 
@@ -625,6 +677,23 @@ export class DocumentPrintPreviewComponent {
   readonly isSigned = signal<boolean>(false);
   readonly signedAt = signal<string | null>(null);
   readonly isSigning = signal<boolean>(false);
+  readonly localHasSignedPdf = signal<boolean>(false);
+  readonly localSignerCn = signal<string | null>(null);
+
+  readonly hasSignedPdf = computed(() => this.localHasSignedPdf() || Boolean(this.document()?.hasSignedPdf));
+  readonly effectiveSignerCn = computed(() => this.localSignerCn() || this.document()?.signerCertificateCn || null);
+
+  readonly validationPath = computed(() => {
+    const code = this.document()?.validationCode;
+    return code ? `/validar/${code}` : '';
+  });
+
+  readonly validationUrl = computed(() => {
+    const path = this.validationPath();
+    if (!path) return '';
+    const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://appclin.local';
+    return `${origin}${path}`;
+  });
 
   readonly openSendPanel = signal<boolean>(false);
   readonly recipientChecked = signal<boolean>(false);
@@ -700,8 +769,10 @@ export class DocumentPrintPreviewComponent {
   constructor() {
     effect(() => {
       const doc = this.document();
-      this.isSigned.set(false);
-      this.signedAt.set(null);
+      this.isSigned.set(doc?.signatureStatus === 'SIGNED');
+      this.signedAt.set(doc?.signedAt || null);
+      this.localHasSignedPdf.set(Boolean(doc?.hasSignedPdf));
+      this.localSignerCn.set(doc?.signerCertificateCn || null);
       this.openSendPanel.set(false);
       this.recipientChecked.set(false);
       this.isSentWhatsapp.set(false);
@@ -745,13 +816,40 @@ export class DocumentPrintPreviewComponent {
   }
 
   simulateSignature(): void {
+    const doc = this.document();
+    if (!doc) return;
     this.isSigning.set(true);
-    setTimeout(() => {
-      this.isSigning.set(false);
-      this.isSigned.set(true);
-      this.signedAt.set(new Date().toISOString());
-      this.toast.show('Assinatura simulada concluída com sucesso.');
-    }, 600);
+    this.documentsService.signDocument(doc.id).subscribe({
+      next: (signed) => {
+        this.isSigning.set(false);
+        this.isSigned.set(signed.signatureStatus === 'SIGNED');
+        this.signedAt.set(signed.signedAt || new Date().toISOString());
+        this.localHasSignedPdf.set(Boolean(signed.hasSignedPdf));
+        this.localSignerCn.set(signed.signerCertificateCn || null);
+        this.toast.show('Documento assinado digitalmente com sucesso.');
+        this.updated.emit(signed);
+      },
+      error: (err) => {
+        this.isSigning.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao assinar documento digitalmente.');
+      }
+    });
+  }
+
+  downloadSignedPdf(doc: DocumentResponseDto): void {
+    this.documentsService.downloadSignedPdf(doc.id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `documento-assinado-${doc.validationCode || doc.id}.pdf`;
+        anchor.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: (err) => {
+        this.toast.show(err?.error?.detail || 'Erro ao baixar PDF assinado.');
+      }
+    });
   }
 
   confirmSendWhatsapp(): void {

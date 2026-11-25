@@ -74,23 +74,36 @@ describe('DocumentPrintPreviewComponent', () => {
     expect(component.getStatusLabel('DRAFT')).toBe('Rascunho');
   });
 
-  it('should simulate digital signature', async () => {
-    vi.useFakeTimers();
+  it('should sign document via API and display signed state', () => {
     const fixture = TestBed.createComponent(DocumentPrintPreviewComponent);
-    fixture.componentRef.setInput('document', mockCompletedDoc);
+    fixture.componentRef.setInput('document', {
+      ...mockCompletedDoc,
+      validationCode: 'AC26-7K9P-3M4X',
+      contentHashSha256: 'a'.repeat(64)
+    });
     const component = fixture.componentInstance;
 
     expect(component.isSigned()).toBe(false);
+    const signSpy = vi.spyOn(documentsService, 'signDocument').mockReturnValue(of({
+      ...mockCompletedDoc,
+      signatureStatus: 'SIGNED',
+      signedAt: '2026-11-25T18:00:00Z',
+      signerCertificateCn: 'CN=Dr. Roberto:CRM 12345/SP (ICP-Brasil Sandbox)',
+      hasSignedPdf: true
+    }));
 
     component.simulateSignature();
-    expect(component.isSigning()).toBe(true);
 
-    vi.advanceTimersByTime(700);
-
+    expect(signSpy).toHaveBeenCalledWith('doc-1');
     expect(component.isSigning()).toBe(false);
     expect(component.isSigned()).toBe(true);
-    expect(component.signedAt()).toBeDefined();
-    vi.useRealTimers();
+    expect(component.hasSignedPdf()).toBe(true);
+    expect(component.signedAt()).toBe('2026-11-25T18:00:00Z');
+
+    fixture.detectChanges();
+    const html = fixture.nativeElement.innerHTML as string;
+    expect(html).toContain('AC26-7K9P-3M4X');
+    expect(fixture.nativeElement.querySelector('app-qr-code svg path')).toBeTruthy();
   });
 
   it('should cancel document with reason', async () => {

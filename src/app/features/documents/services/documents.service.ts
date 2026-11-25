@@ -9,7 +9,8 @@ import {
   DocumentCreateDto,
   DocumentDraftDto,
   DocumentResponseDto,
-  PrescriptionSplitRequestDto
+  PrescriptionSplitRequestDto,
+  PublicDocumentVerificationDto
 } from '../../../models/document.models';
 
 @Injectable({
@@ -83,5 +84,19 @@ export class DocumentsService {
 
   splitPrescription(dto: PrescriptionSplitRequestDto): Observable<DocumentResponseDto[]> {
     return this.http.post<DocumentResponseDto[]>('/api/documents/split-prescription', dto);
+  }
+
+  signDocument(id: string, providerCode?: string): Observable<DocumentResponseDto> {
+    return this.http.post<DocumentResponseDto>(`/api/documents/${id}/sign`, providerCode ? { providerCode } : {});
+  }
+
+  downloadSignedPdf(id: string): Observable<Blob> {
+    return this.http.get(`/api/documents/${id}/signed-pdf`, { responseType: 'blob' });
+  }
+
+  verifyPublicDocument(code: string): Observable<PublicDocumentVerificationDto> {
+    return this.http.get<PublicDocumentVerificationDto>(
+      `/api/public/documents/verify/${encodeURIComponent(code.trim().toUpperCase())}`
+    );
   }
 }

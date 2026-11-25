@@ -9,6 +9,30 @@ export type ClinicalDocumentType =
   | 'MEDICAL_REPORT'
   | 'CONSENT_TERM';
 export type ClinicalDocumentStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED' | 'REPLACED' | 'DISCARDED';
+export type SignatureStatus = 'UNSIGNED' | 'SIGNED' | 'REVOKED';
+
+export interface PublicDocumentVerificationDto {
+  found: boolean;
+  status: 'VALID' | 'CANCELLED' | 'REPLACED' | 'EXPIRED' | 'DRAFT' | 'NOT_FOUND' | string;
+  validationCode: string;
+  documentType?: ClinicalDocumentType | null;
+  prescriptionType?: PrescriptionType | null;
+  documentTitle?: string | null;
+  issuedDate?: string | null;
+  validUntil?: string | null;
+  doctorName?: string | null;
+  doctorRegistration?: string | null;
+  clinicName?: string | null;
+  unitName?: string | null;
+  patientMaskedName?: string | null;
+  signatureStatus: SignatureStatus;
+  signatureProvider?: string | null;
+  signerCertificateCn?: string | null;
+  signedAt?: string | null;
+  contentHashSha256?: string | null;
+  cancelReason?: string | null;
+  privacyNotice?: string | null;
+}
 
 export const DOCUMENT_TYPE_ORDER: ClinicalDocumentType[] = [
   'PRESCRIPTION',
@@ -325,6 +349,13 @@ export interface DocumentResponseDto {
   cancelReason?: string | null;
   version: number;
   items: DocumentItemDto[];
+  contentHashSha256?: string | null;
+  validationCode?: string | null;
+  signatureStatus?: SignatureStatus;
+  signatureProvider?: string | null;
+  signerCertificateCn?: string | null;
+  signedAt?: string | null;
+  hasSignedPdf?: boolean;
 
   // Compatibilidade transitória
   doctorId?: string;

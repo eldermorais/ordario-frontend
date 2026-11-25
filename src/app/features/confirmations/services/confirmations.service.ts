@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import {
+  AutomationRunSummaryDto,
   ConfirmationEligibilityDto,
   ConfirmationReminderDto,
   ConfirmationSettingsDto,
@@ -50,5 +51,10 @@ export class ConfirmationsService {
 
   closeRescheduleRequest(requestId: string, reason: string): Observable<RescheduleRequestDto> {
     return this.http.post<RescheduleRequestDto>(`/api/confirmations/reschedule/${requestId}/close`, { reason });
+  }
+
+  runAutomationNow(ignoreWindow = false): Observable<AutomationRunSummaryDto> {
+    const params = new HttpParams().set('ignoreWindow', String(ignoreWindow));
+    return this.http.post<AutomationRunSummaryDto>('/api/confirmations/automation/run-now', null, { params });
   }
 }

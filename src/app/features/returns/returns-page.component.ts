@@ -241,6 +241,17 @@ export const CLOSE_REASONS = {
                               </button>
                             }
 
+                            @if (task.status === 'pending' || task.status === 'scheduled') {
+                              <button
+                                type="button"
+                                class="button compact secondary"
+                                [disabled]="sendingWhatsappTaskId() === task.id"
+                                (click)="sendWhatsappInvite(task)"
+                              >
+                                {{ sendingWhatsappTaskId() === task.id ? 'Enviando...' : 'Enviar WhatsApp' }}
+                              </button>
+                            }
+
                             @if (task.linkedAppointmentId) {
                               <button
                                 type="button"
@@ -628,6 +639,7 @@ export class ReturnsPageComponent implements OnInit {
   bookingDate = '';
   bookingTime = '09:00';
   readonly isSubmittingBooking = signal<boolean>(false);
+  readonly sendingWhatsappTaskId = signal<string | null>(null);
 
   readonly canManage = computed(() => {
     const user = this.authService.currentUser();
@@ -643,6 +655,20 @@ export class ReturnsPageComponent implements OnInit {
     if (!this.canManage()) return;
     this.loadCatalog();
     this.loadTasks();
+  }
+
+  sendWhatsappInvite(task: ReturnTaskResponseDto): void {
+    this.sendingWhatsappTaskId.set(task.id);
+    this.returnsService.sendWhatsappInvite(task.id).subscribe({
+      next: (res) => {
+        this.sendingWhatsappTaskId.set(null);
+        this.toast.show(`Convite de retorno enviado para ${res.recipientPhone} (${res.providerCode}).`);
+      },
+      error: (err) => {
+        this.sendingWhatsappTaskId.set(null);
+        this.toast.show(err?.error?.detail || 'Erro ao enviar convite de retorno via WhatsApp.');
+      }
+    });
   }
 
   loadCatalog(): void {

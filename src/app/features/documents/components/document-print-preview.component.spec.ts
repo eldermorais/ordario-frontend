@@ -106,6 +106,35 @@ describe('DocumentPrintPreviewComponent', () => {
     expect(fixture.nativeElement.querySelector('app-qr-code svg path')).toBeTruthy();
   });
 
+  it('should send document via WhatsApp API and prepend to delivery history', () => {
+    const fixture = TestBed.createComponent(DocumentPrintPreviewComponent);
+    fixture.componentRef.setInput('document', mockCompletedDoc);
+    const component = fixture.componentInstance;
+
+    const sendSpy = vi.spyOn(documentsService, 'sendDocumentWhatsapp').mockReturnValue(of({
+      id: 'del-1',
+      documentId: 'doc-1',
+      patientId: 'pat-1',
+      channel: 'WHATSAPP',
+      deliveryMode: 'SECURE_LINK',
+      recipientPhone: '(11) 99999-8888',
+      providerCode: 'SANDBOX',
+      providerMessageId: 'wamid.sbx.1',
+      deliveryStatus: 'DELIVERED',
+      sentBy: 'Dr. Roberto',
+      sentAt: '2026-11-25T18:45:00Z'
+    }));
+
+    component.recipientChecked.set(true);
+    component.deliveryMode = 'SECURE_LINK';
+    component.confirmSendWhatsapp();
+
+    expect(sendSpy).toHaveBeenCalledWith('doc-1', { deliveryMode: 'SECURE_LINK' });
+    expect(component.isSentWhatsapp()).toBe(true);
+    expect(component.deliveries().length).toBe(1);
+    expect(component.deliveries()[0].deliveryStatus).toBe('DELIVERED');
+  });
+
   it('should cancel document with reason', async () => {
     const fixture = TestBed.createComponent(DocumentPrintPreviewComponent);
     fixture.componentRef.setInput('document', mockCompletedDoc);

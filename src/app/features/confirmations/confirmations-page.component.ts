@@ -13,6 +13,7 @@ import { DialogService } from '../../core/services/dialog.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
 import {
+  AutomationRunSummaryDto,
   ConfirmationEligibilityDto,
   ConfirmationReminderDto,
   ConfirmationSettingsDto
@@ -35,9 +36,28 @@ interface AppointmentWithReminder {
       <div>
         <div class="eyebrow">RECEPÇÃO E COMUNICAÇÃO</div>
         <h1>Confirmações e lembretes</h1>
-        <p>Acompanhe e simule a comunicação preventiva de consultas.</p>
+        <p>Automação de lembretes 48h/24h, webhook WhatsApp e controle manual assistido.</p>
       </div>
+      @if (canManage()) {
+        <div class="heading-actions">
+          <button
+            type="button"
+            class="button primary"
+            [disabled]="isRunningAutomation()"
+            (click)="runAutomationNow()"
+          >
+            <app-icon [name]="'send'" [size]="16" />
+            {{ isRunningAutomation() ? 'Executando...' : 'Executar automação agora' }}
+          </button>
+        </div>
+      }
     </div>
+
+    @if (lastAutomationSummary(); as summary) {
+      <div class="confirmations-notice" style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; color: #065f46;">
+        <strong>Automação WhatsApp:</strong> {{ summary.message }}
+      </div>
+    }
 
     <!-- Abas -->
     <div class="patient-tabs confirmations-tabs" role="tablist">
@@ -116,6 +136,34 @@ interface AppointmentWithReminder {
               required
             ></textarea>
           </label>
+
+          <div class="settings-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 16px;">
+            <label class="field" style="flex-direction: row; align-items: center; gap: 8px;">
+              <input type="checkbox" name="automationEnabled" [(ngModel)]="settings.automationEnabled" />
+              <span>Automação ativa (job a cada 10 min)</span>
+            </label>
+
+            <label class="field">
+              Segundo lembrete (horas)
+              <input name="secondReminderHours" type="number" min="1" max="168" [(ngModel)]="settings.secondReminderHours" />
+            </label>
+
+            <label class="field" style="flex-direction: row; align-items: center; gap: 8px;">
+              <input type="checkbox" name="autoCancelOnWebhook" [(ngModel)]="settings.autoCancelOnWebhook" />
+              <span>Cancelar consulta automaticamente via webhook</span>
+            </label>
+
+            <label class="field">
+              Token de verificação do Webhook
+              <input name="webhookVerifyToken" type="text" [(ngModel)]="settings.webhookVerifyToken" placeholder="Ex.: appclin-wh-2026" />
+            </label>
+          </div>
+
+          @if (settings.clinicId) {
+            <p class="help" style="font-size: 12px; color: var(--muted); margin-bottom: 12px;">
+              Endpoint do Webhook WhatsApp: <code>/api/webhooks/whatsapp/{{ settings.clinicId }}</code>
+            </p>
+          }
 
           <p class="help" style="font-size: 13px; color: var(--muted); margin-bottom: 16px;">
             Variáveis permitidas: {{ '{nome_paciente}' }}, {{ '{profissional}' }}, {{ '{data}' }}, {{ '{horario}' }}, {{ '{clinica}' }}, {{ '{unidade}' }}, {{ '{endereco}' }}
@@ -546,9 +594,15 @@ export class ConfirmationsPageComponent implements OnInit {
     leadHours: 48,
     windowStart: '08:00',
     windowEnd: '18:00',
-    template: 'Olá, {nome_paciente}. Lembramos sua consulta em {data}, às {horario}, com {profissional}, na {unidade} ({endereco}). Esta é uma mensagem de demonstração.'
+    template: 'Olá, {nome_paciente}. Lembramos sua consulta em {data}, às {horario}, com {profissional}, na {unidade} ({endereco}). Esta é uma mensagem de demonstração.',
+    automationEnabled: false,
+    secondReminderHours: 24,
+    webhookVerifyToken: '',
+    autoCancelOnWebhook: false
   };
   readonly isSavingSettings = signal<boolean>(false);
+  readonly isRunningAutomation = signal<boolean>(false);
+  readonly lastAutomationSummary = signal<AutomationRunSummaryDto | null>(null);
 
   // Drawer
   readonly isDrawerOpen = signal<boolean>(false);
@@ -806,6 +860,21 @@ export class ConfirmationsPageComponent implements OnInit {
         if (err?.status !== 422) {
           this.toast.show(msg);
         }
+      }
+    });
+  }
+
+  runAutomationNow(): void {
+    this.isRunningAutomation.set(true);
+    this.confirmationsService.runAutomationNow(true).subscribe({
+      next: (summary) => {
+        this.isRunningAutomation.set(false);
+        this.lastAutomationSummary.set(summary);
+        this.toast.show(summary.message);
+      },
+      error: (err) => {
+        this.isRunningAutomation.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao executar automação WhatsApp.');
       }
     });
   }

@@ -4,6 +4,20 @@ export interface ConfirmationSettingsDto {
   windowEnd: string;
   template: string;
   revision?: number;
+  automationEnabled?: boolean;
+  secondReminderHours?: number;
+  webhookVerifyToken?: string | null;
+  autoCancelOnWebhook?: boolean;
+  clinicId?: string | null;
+}
+
+export interface AutomationRunSummaryDto {
+  evaluated: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+  executedAt: string;
+  message: string;
 }
 
 export interface ConfirmationReminderDto {

@@ -10,6 +10,31 @@ export type ClinicalDocumentType =
   | 'CONSENT_TERM';
 export type ClinicalDocumentStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED' | 'REPLACED' | 'DISCARDED';
 export type SignatureStatus = 'UNSIGNED' | 'SIGNED' | 'REVOKED';
+export type DocumentDeliveryMode = 'PDF_DIRECT' | 'SECURE_LINK';
+export type DeliveryStatus = 'QUEUED' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED';
+
+export interface SendDocumentWhatsappRequestDto {
+  deliveryMode: DocumentDeliveryMode;
+  customMessage?: string | null;
+}
+
+export interface DocumentDeliveryResponseDto {
+  id: string;
+  documentId: string;
+  patientId: string;
+  channel: string;
+  deliveryMode: DocumentDeliveryMode;
+  recipientPhone: string;
+  providerCode: string;
+  providerMessageId?: string | null;
+  deliveryStatus: DeliveryStatus;
+  messagePreview?: string | null;
+  errorMessage?: string | null;
+  sentBy: string;
+  sentAt: string;
+  deliveredAt?: string | null;
+  readAt?: string | null;
+}
 
 export interface PublicDocumentVerificationDto {
   found: boolean;

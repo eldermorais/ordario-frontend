@@ -11,6 +11,9 @@ import { QrCodeComponent } from '../../../shared/components/qr-code/qr-code.comp
 import { PATIENT_SEX_LABELS, PatientResponseDto, PatientSex } from '../../../models/patient.models';
 import {
   DOCUMENT_STATUS_LABELS,
+  DeliveryStatus,
+  DocumentDeliveryMode,
+  DocumentDeliveryResponseDto,
   DocumentItemDto,
   DocumentResponseDto,
   PRESCRIPTION_TYPE_META,
@@ -581,7 +584,7 @@ interface OfficialRouteGroup {
                 (click)="openSendPanel.set(true)"
               >
                 <app-icon [name]="'send'" [size]="16" />
-                {{ isSentWhatsapp() ? 'Enviar novamente por WhatsApp' : 'Enviar por WhatsApp (homologação)' }}
+                {{ isSentWhatsapp() ? 'Enviar novamente por WhatsApp' : 'Enviar por WhatsApp' }}
               </button>
 
               <button
@@ -610,6 +613,16 @@ interface OfficialRouteGroup {
                   Olá! Há um documento clínico disponível para consulta emitido pela clínica. Em caso de dúvidas, entre em contato com a recepção.
                 </blockquote>
 
+                <div style="margin: 10px 0;">
+                  <label class="field" style="font-size: 13px;">
+                    Modo de entrega
+                    <select [(ngModel)]="deliveryMode" name="deliveryMode">
+                      <option value="SECURE_LINK">Link Seguro LGPD (/validar/{{ doc.validationCode || '...' }})</option>
+                      <option value="PDF_DIRECT">PDF Assinado Direto (anexo WhatsApp)</option>
+                    </select>
+                  </label>
+                </div>
+
                 <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 12px 0;">
                   <input type="checkbox" [ngModel]="recipientChecked()" (ngModelChange)="recipientChecked.set($event)" />
                   Conferi o destinatário e o telefone informado.
@@ -631,6 +644,26 @@ interface OfficialRouteGroup {
                   >
                     Fechar conferência
                   </button>
+                </div>
+              </div>
+            }
+
+            @if (deliveries().length > 0) {
+              <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line);">
+                <strong style="font-size: 13px;">Histórico de envios WhatsApp</strong>
+                <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
+                  @for (delivery of deliveries(); track delivery.id) {
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; padding: 8px 10px; background: #f8fafc; border: 1px solid var(--line); border-radius: 6px;">
+                      <div>
+                        <strong>{{ delivery.deliveryMode === 'PDF_DIRECT' ? 'PDF Direto' : 'Link Seguro LGPD' }}</strong>
+                        · {{ delivery.recipientPhone }} · {{ delivery.sentAt | date:'dd/MM/yyyy HH:mm' }}
+                        <span style="color: var(--muted);">({{ delivery.providerCode }})</span>
+                      </div>
+                      <span class="badge" [class.status-1]="delivery.deliveryStatus === 'DELIVERED' || delivery.deliveryStatus === 'READ'" [class.status-4]="delivery.deliveryStatus === 'FAILED'">
+                        {{ formatDeliveryStatus(delivery.deliveryStatus) }}
+                      </span>
+                    </div>
+                  }
                 </div>
               </div>
             }
@@ -699,6 +732,8 @@ export class DocumentPrintPreviewComponent {
   readonly recipientChecked = signal<boolean>(false);
   readonly isSendingWhatsapp = signal<boolean>(false);
   readonly isSentWhatsapp = signal<boolean>(false);
+  readonly deliveries = signal<DocumentDeliveryResponseDto[]>([]);
+  deliveryMode: DocumentDeliveryMode = 'SECURE_LINK';
 
   readonly isCancelling = signal<boolean>(false);
   cancelReason: string = '';
@@ -776,12 +811,24 @@ export class DocumentPrintPreviewComponent {
       this.openSendPanel.set(false);
       this.recipientChecked.set(false);
       this.isSentWhatsapp.set(false);
+      this.deliveries.set([]);
       this.cancelReason = '';
       this.recipientPatient.set(null);
 
       if (doc?.patientId && this.patientsService) {
         this.patientsService.getById(doc.patientId).subscribe({
           next: (patient) => this.recipientPatient.set(patient),
+          error: () => {}
+        });
+      }
+      if (doc?.id && doc.status === 'COMPLETED') {
+        this.documentsService.listDeliveries(doc.id).subscribe({
+          next: (list) => {
+            this.deliveries.set(list);
+            if (list.some((d) => d.deliveryStatus !== 'FAILED')) {
+              this.isSentWhatsapp.set(true);
+            }
+          },
           error: () => {}
         });
       }
@@ -853,14 +900,37 @@ export class DocumentPrintPreviewComponent {
   }
 
   confirmSendWhatsapp(): void {
-    if (!this.recipientChecked() || !this.canSendWhatsapp()) return;
+    const doc = this.document();
+    if (!doc || !this.recipientChecked() || !this.canSendWhatsapp()) return;
     this.isSendingWhatsapp.set(true);
-    setTimeout(() => {
-      this.isSendingWhatsapp.set(false);
-      this.isSentWhatsapp.set(true);
-      this.openSendPanel.set(false);
-      this.toast.show('Envio simulado por WhatsApp concluído.');
-    }, 600);
+    this.documentsService.sendDocumentWhatsapp(doc.id, { deliveryMode: this.deliveryMode }).subscribe({
+      next: (delivery) => {
+        this.isSendingWhatsapp.set(false);
+        this.isSentWhatsapp.set(true);
+        this.openSendPanel.set(false);
+        this.deliveries.update((list) => [delivery, ...list]);
+        this.toast.show('Documento enviado via WhatsApp com sucesso.');
+      },
+      error: (err) => {
+        this.isSendingWhatsapp.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao enviar documento por WhatsApp.');
+      }
+    });
+  }
+
+  formatDeliveryStatus(status: DeliveryStatus): string {
+    switch (status) {
+      case 'DELIVERED':
+        return 'ENTREGUE';
+      case 'READ':
+        return 'LIDA';
+      case 'SENT':
+        return 'ENVIADA';
+      case 'FAILED':
+        return 'FALHOU';
+      default:
+        return 'NA FILA';
+    }
   }
 
   async confirmCancelDocument(doc: DocumentResponseDto): Promise<void> {

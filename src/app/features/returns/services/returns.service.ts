@@ -53,4 +53,11 @@ export class ReturnsService {
   reopenTask(id: string, dto: ReopenReturnTaskDto): Observable<ReturnTaskResponseDto> {
     return this.http.post<ReturnTaskResponseDto>(`/api/returns/${id}/reopen`, dto).pipe(map(normalizeTask));
   }
+
+  sendWhatsappInvite(id: string): Observable<{ taskId: string; sent: boolean; providerCode: string; recipientPhone: string; message: string }> {
+    return this.http.post<{ taskId: string; sent: boolean; providerCode: string; recipientPhone: string; message: string }>(
+      `/api/returns/${id}/send-whatsapp`,
+      {}
+    );
+  }
 }

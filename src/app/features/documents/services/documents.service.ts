@@ -7,10 +7,12 @@ import {
   DocumentCancelDto,
   DocumentCompleteDto,
   DocumentCreateDto,
+  DocumentDeliveryResponseDto,
   DocumentDraftDto,
   DocumentResponseDto,
   PrescriptionSplitRequestDto,
-  PublicDocumentVerificationDto
+  PublicDocumentVerificationDto,
+  SendDocumentWhatsappRequestDto
 } from '../../../models/document.models';
 
 @Injectable({
@@ -98,5 +100,13 @@ export class DocumentsService {
     return this.http.get<PublicDocumentVerificationDto>(
       `/api/public/documents/verify/${encodeURIComponent(code.trim().toUpperCase())}`
     );
+  }
+
+  sendDocumentWhatsapp(id: string, dto: SendDocumentWhatsappRequestDto): Observable<DocumentDeliveryResponseDto> {
+    return this.http.post<DocumentDeliveryResponseDto>(`/api/documents/${id}/send-whatsapp`, dto);
+  }
+
+  listDeliveries(id: string): Observable<DocumentDeliveryResponseDto[]> {
+    return this.http.get<DocumentDeliveryResponseDto[]>(`/api/documents/${id}/deliveries`);
   }
 }

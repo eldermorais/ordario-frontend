@@ -1,0 +1,611 @@
+import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import {
+  HealthInsurerDto,
+  InsurerProcedureDto,
+  TissBatchDto,
+  TissBillingService,
+  TissDisallowanceDto,
+  TissGuideDto,
+  TissGuideType
+} from '../services/tiss-billing.service';
+import { PatientsService } from '../../patients/services/patients.service';
+import { AgendaService } from '../../agenda/services/agenda.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
+import { formatLocalDate } from '../../../shared/utils/date-utils';
+import { PatientSummaryDto } from '../../../models/patient.models';
+import { ProfessionalResponseDto } from '../../../models/catalog.models';
+
+@Component({
+  selector: 'app-tiss-billing-panel',
+  standalone: true,
+  imports: [CommonModule, FormsModule, CentsCurrencyPipe],
+  template: `
+    <div class="tiss-subtabs">
+      <button type="button" class="button compact" [class.primary]="subTab() === 'insurers'" (click)="subTab.set('insurers')">
+        Convênios & TUSS ({{ insurers().length }})
+      </button>
+      <button type="button" class="button compact" [class.primary]="subTab() === 'guides'" (click)="subTab.set('guides')">
+        Guias & Lotes XML ({{ guides().length }})
+      </button>
+      <button type="button" class="button compact" [class.primary]="subTab() === 'disallowances'" (click)="subTab.set('disallowances')">
+        Glosas e Recursos ({{ disallowances().length }})
+      </button>
+    </div>
+
+    @if (subTab() === 'insurers') {
+      <section class="patients-card" style="margin-bottom: 18px;">
+        <h2>Cadastrar Convênio / Operadora ANS</h2>
+        <form class="tiss-form-grid" (ngSubmit)="createInsurer()">
+          <label class="field">
+            Registro ANS *
+            <input type="text" [(ngModel)]="newInsurer.ansCode" name="ansCode" placeholder="Ex.: 359017" required />
+          </label>
+          <label class="field">
+            CNPJ *
+            <input type="text" [(ngModel)]="newInsurer.cnpj" name="insurerCnpj" placeholder="00.000.000/0001-00" required />
+          </label>
+          <label class="field">
+            Razão Social *
+            <input type="text" [(ngModel)]="newInsurer.corporateName" name="corporateName" required />
+          </label>
+          <label class="field">
+            Nome Fantasia *
+            <input type="text" [(ngModel)]="newInsurer.tradeName" name="tradeName" required />
+          </label>
+          <label class="field">
+            Prazo (dias)
+            <input type="number" [(ngModel)]="newInsurer.paymentTermDays" name="paymentTermDays" min="1" />
+          </label>
+          <button type="submit" class="button primary" [disabled]="savingInsurer()">
+            {{ savingInsurer() ? 'Salvando...' : 'Cadastrar Convênio' }}
+          </button>
+        </form>
+      </section>
+
+      <section class="patients-card">
+        <h2>Operadoras Cadastradas</h2>
+        @if (insurers().length === 0) {
+          <p class="empty-note">Nenhum convênio cadastrado ainda.</p>
+        } @else {
+          <div class="table-scroll">
+            <table class="patient-table">
+              <thead>
+                <tr>
+                  <th>Nome Fantasia</th>
+                  <th>Registro ANS</th>
+                  <th>CNPJ</th>
+                  <th>TISS</th>
+                  <th>Prazo</th>
+                  <th>Tabela TUSS</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (ins of insurers(); track ins.id) {
+                  <tr>
+                    <td><strong>{{ ins.tradeName }}</strong><br><small>{{ ins.corporateName }}</small></td>
+                    <td><code>{{ ins.ansCode }}</code></td>
+                    <td>{{ ins.cnpj }}</td>
+                    <td>{{ ins.tissVersion }}</td>
+                    <td>{{ ins.paymentTermDays }} dias</td>
+                    <td>
+                      <button type="button" class="button compact" (click)="selectInsurerForTuss(ins)">
+                        Ver TUSS
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (selectedInsurer(); as sel) {
+          <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line);">
+            <h3>Tabela TUSS — {{ sel.tradeName }}</h3>
+            @if (insurerProcedures().length === 0) {
+              <p class="empty-note">Nenhum procedimento TUSS negociado cadastrado para este convênio.</p>
+            } @else {
+              <div class="table-scroll">
+                <table class="patient-table">
+                  <thead>
+                    <tr>
+                      <th>Código TUSS</th>
+                      <th>Procedimento</th>
+                      <th>Valor Acordado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (proc of insurerProcedures(); track proc.id) {
+                      <tr>
+                        <td><code>{{ proc.tussCode }}</code></td>
+                        <td>{{ proc.tussDescription || proc.procedureName }}</td>
+                        <td><strong>{{ proc.agreedPriceCents | centsCurrency }}</strong></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    }
+
+    @if (subTab() === 'guides') {
+      <section class="patients-card" style="margin-bottom: 18px;">
+        <h2>Nova Guia TISS</h2>
+        <form class="tiss-form-grid" (ngSubmit)="createGuide()">
+          <label class="field">
+            Convênio *
+            <select [(ngModel)]="newGuide.healthInsurerId" name="guideInsurerId" required>
+              <option value="">Selecione...</option>
+              @for (ins of insurers(); track ins.id) {
+                <option [value]="ins.id">{{ ins.tradeName }} (ANS {{ ins.ansCode }})</option>
+              }
+            </select>
+          </label>
+          <label class="field">
+            Paciente *
+            <select [(ngModel)]="newGuide.patientId" name="guidePatientId" required>
+              <option value="">Selecione...</option>
+              @for (pat of patients(); track pat.id) {
+                <option [value]="pat.id">{{ pat.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="field">
+            Profissional *
+            <select [(ngModel)]="newGuide.doctorId" name="guideDoctorId" required>
+              <option value="">Selecione...</option>
+              @for (doc of doctors(); track doc.id) {
+                <option [value]="doc.id">{{ doc.fullName }}</option>
+              }
+            </select>
+          </label>
+          <label class="field">
+            Tipo de Guia
+            <select [(ngModel)]="newGuide.guideType" name="guideType">
+              <option value="CONSULTATION">Consulta</option>
+              <option value="SP_SADT">SP/SADT</option>
+            </select>
+          </label>
+          <label class="field">
+            Carteirinha *
+            <input type="text" [(ngModel)]="newGuide.beneficiaryCardNumber" name="cardNum" required />
+          </label>
+          <label class="field">
+            Código TUSS *
+            <input type="text" [(ngModel)]="newGuide.tussCode" name="tussCode" placeholder="10101012" required />
+          </label>
+          <label class="field">
+            Data Atendimento *
+            <input type="date" [(ngModel)]="newGuide.serviceDate" name="serviceDate" required />
+          </label>
+          <label class="field">
+            Valor Faturado (R$) *
+            <input type="number" [(ngModel)]="newGuideBilledReais" name="billedReais" min="1" step="0.01" required />
+          </label>
+          <button type="submit" class="button primary" [disabled]="savingGuide()">
+            {{ savingGuide() ? 'Emitindo...' : 'Criar Guia TISS' }}
+          </button>
+        </form>
+      </section>
+
+      <section class="patients-card" style="margin-bottom: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+          <h2 style="margin: 0;">Guias TISS</h2>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <select [(ngModel)]="batchInsurerId" name="batchInsurerId" style="min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px;">
+              <option value="">Convênio para Lote XML...</option>
+              @for (ins of insurers(); track ins.id) {
+                <option [value]="ins.id">{{ ins.tradeName }}</option>
+              }
+            </select>
+            <button type="button" class="button primary compact" [disabled]="generatingBatch() || !batchInsurerId" (click)="generateBatch()">
+              {{ generatingBatch() ? 'Gerando XML...' : 'Gerar Lote XML TISS' }}
+            </button>
+          </div>
+        </div>
+
+        @if (guides().length === 0) {
+          <p class="empty-note">Nenhuma guia TISS cadastrada.</p>
+        } @else {
+          <div class="table-scroll">
+            <table class="patient-table">
+              <thead>
+                <tr>
+                  <th>Guia</th>
+                  <th>Convênio</th>
+                  <th>Paciente</th>
+                  <th>TUSS</th>
+                  <th>Faturado</th>
+                  <th>Aprovado / Glosa</th>
+                  <th>Status</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (g of guides(); track g.id) {
+                  <tr>
+                    <td><strong>{{ g.guideNumber }}</strong><br><small>{{ g.serviceDate | date:'dd/MM/yyyy' }}</small></td>
+                    <td>{{ g.insurerName }}</td>
+                    <td>{{ g.patientName }}</td>
+                    <td><code>{{ g.tussCode }}</code></td>
+                    <td>{{ g.billedCents | centsCurrency }}</td>
+                    <td>{{ g.approvedCents | centsCurrency }} / {{ g.disallowedCents | centsCurrency }}</td>
+                    <td><span class="badge">{{ g.status }}</span></td>
+                    <td>
+                      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        @if (g.status === 'DRAFT') {
+                          <button type="button" class="button compact" (click)="markReady(g)">
+                            Pronta p/ Lote
+                          </button>
+                        }
+                        @if (g.status === 'SENT_IN_BATCH' || g.status === 'READY_FOR_BATCH') {
+                          <button type="button" class="button compact secondary" (click)="openSettlement(g)">
+                            Baixa / Glosa
+                          </button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (settlingGuide(); as sg) {
+          <div style="margin-top: 16px; padding: 16px; background: #f8fafc; border: 1px solid var(--line); border-radius: 8px;">
+            <h4 style="margin: 0 0 10px;">Registrar Baixa / Glosa — Guia {{ sg.guideNumber }}</h4>
+            <div class="tiss-form-grid">
+              <label class="field">
+                Aprovado (R$)
+                <input type="number" [(ngModel)]="settleApprovedReais" name="settleApproved" min="0" step="0.01" />
+              </label>
+              <label class="field">
+                Glosado (R$)
+                <input type="number" [(ngModel)]="settleDisallowedReais" name="settleDisallowed" min="0" step="0.01" />
+              </label>
+              <label class="field">
+                Código ANS Glosa
+                <input type="text" [(ngModel)]="settleReasonCode" name="settleReasonCode" placeholder="1801" />
+              </label>
+              <label class="field">
+                Motivo
+                <input type="text" [(ngModel)]="settleReasonDesc" name="settleReasonDesc" placeholder="Descrição da glosa" />
+              </label>
+              <div style="display: flex; gap: 8px; align-items: end;">
+                <button type="button" class="button primary compact" (click)="submitSettlement()">Confirmar Baixa</button>
+                <button type="button" class="button compact" (click)="settlingGuide.set(null)">Cancelar</button>
+              </div>
+            </div>
+          </div>
+        }
+      </section>
+
+      <section class="patients-card">
+        <h2>Lotes XML TISS (ANS 4.01.00)</h2>
+        @if (batches().length === 0) {
+          <p class="empty-note">Nenhum lote XML gerado.</p>
+        } @else {
+          <div class="table-scroll">
+            <table class="patient-table">
+              <thead>
+                <tr>
+                  <th>Lote</th>
+                  <th>Convênio</th>
+                  <th>Competência</th>
+                  <th>Guias</th>
+                  <th>Total Faturado</th>
+                  <th>Hash MD5 Epílogo</th>
+                  <th>XML</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (b of batches(); track b.id) {
+                  <tr>
+                    <td><strong>{{ b.batchNumber }}</strong></td>
+                    <td>{{ b.insurerName }}</td>
+                    <td>{{ b.competenceMonth }}</td>
+                    <td>{{ b.totalGuides }}</td>
+                    <td>{{ b.totalBilledCents | centsCurrency }}</td>
+                    <td><code style="font-size: 11px;">{{ b.epilogueHash || '—' }}</code></td>
+                    <td>
+                      @if (b.hasXml) {
+                        <button type="button" class="button compact" (click)="downloadXml(b)">
+                          Baixar XML
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    @if (subTab() === 'disallowances') {
+      <section class="patients-card">
+        <h2>Glosas e Recursos</h2>
+        @if (disallowances().length === 0) {
+          <p class="empty-note">Nenhuma glosa registrada.</p>
+        } @else {
+          <div class="table-scroll">
+            <table class="patient-table">
+              <thead>
+                <tr>
+                  <th>Guia</th>
+                  <th>Convênio / Paciente</th>
+                  <th>Cód. ANS</th>
+                  <th>Valor Glosado</th>
+                  <th>Status</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (d of disallowances(); track d.id) {
+                  <tr>
+                    <td><strong>{{ d.guideNumber }}</strong></td>
+                    <td>{{ d.insurerName }}<br><small>{{ d.patientName }}</small></td>
+                    <td><code>{{ d.ansReasonCode }}</code> · {{ d.reasonDescription }}</td>
+                    <td><strong>{{ d.disallowedCents | centsCurrency }}</strong></td>
+                    <td><span class="badge">{{ d.status }}</span></td>
+                    <td>
+                      @if (d.status === 'OPEN') {
+                        <button type="button" class="button compact primary" (click)="appeal(d)">
+                          Registrar Recurso
+                        </button>
+                      } @else {
+                        <small>{{ d.appealNote || '—' }}</small>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  `,
+  styles: [`
+    .tiss-subtabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .tiss-form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+    .empty-note {
+      color: var(--muted);
+      font-size: 13px;
+      margin: 8px 0 0;
+    }
+  `]
+})
+export class TissBillingPanelComponent implements OnInit {
+  private readonly tissService = inject(TissBillingService);
+  private readonly patientsService = inject(PatientsService, { optional: true });
+  private readonly agendaService = inject(AgendaService, { optional: true });
+  private readonly toast = inject(ToastService);
+
+  readonly unitId = input<string | null>(null);
+
+  readonly subTab = signal<'insurers' | 'guides' | 'disallowances'>('insurers');
+  readonly insurers = signal<HealthInsurerDto[]>([]);
+  readonly selectedInsurer = signal<HealthInsurerDto | null>(null);
+  readonly insurerProcedures = signal<InsurerProcedureDto[]>([]);
+  readonly guides = signal<TissGuideDto[]>([]);
+  readonly batches = signal<TissBatchDto[]>([]);
+  readonly disallowances = signal<TissDisallowanceDto[]>([]);
+  readonly patients = signal<PatientSummaryDto[]>([]);
+  readonly doctors = signal<ProfessionalResponseDto[]>([]);
+
+  readonly savingInsurer = signal(false);
+  readonly savingGuide = signal(false);
+  readonly generatingBatch = signal(false);
+  readonly settlingGuide = signal<TissGuideDto | null>(null);
+
+  newInsurer = {
+    ansCode: '',
+    cnpj: '',
+    corporateName: '',
+    tradeName: '',
+    tissVersion: '4.01.00',
+    paymentTermDays: 30
+  };
+
+  newGuide = {
+    healthInsurerId: '',
+    patientId: '',
+    doctorId: '',
+    guideType: 'CONSULTATION' as TissGuideType,
+    beneficiaryCardNumber: '',
+    tussCode: '10101012',
+    serviceDate: formatLocalDate()
+  };
+  newGuideBilledReais = 150;
+  batchInsurerId = '';
+
+  settleApprovedReais = 0;
+  settleDisallowedReais = 0;
+  settleReasonCode = '1801';
+  settleReasonDesc = 'Ausência de autorização prévia';
+
+  ngOnInit(): void {
+    this.loadAll();
+  }
+
+  loadAll(): void {
+    this.tissService.listInsurers().subscribe({
+      next: (list) => {
+        this.insurers.set(list);
+        if (!this.batchInsurerId && list.length > 0) {
+          this.batchInsurerId = list[0].id;
+        }
+      },
+      error: () => {}
+    });
+    this.tissService.listGuides().subscribe({ next: (list) => this.guides.set(list), error: () => {} });
+    this.tissService.listBatches().subscribe({ next: (list) => this.batches.set(list), error: () => {} });
+    this.tissService.listDisallowances().subscribe({ next: (list) => this.disallowances.set(list), error: () => {} });
+
+    if (this.patientsService) {
+      this.patientsService.list(0, 100).subscribe({
+        next: (res) => this.patients.set(res.content || []),
+        error: () => {}
+      });
+    }
+    if (this.agendaService) {
+      this.agendaService.getProfessionals(true).subscribe({
+        next: (docs) => this.doctors.set(docs || []),
+        error: () => {}
+      });
+    }
+  }
+
+  createInsurer(): void {
+    this.savingInsurer.set(true);
+    this.tissService.createInsurer(this.newInsurer).subscribe({
+      next: (created) => {
+        this.savingInsurer.set(false);
+        this.insurers.update((list) => [...list, created]);
+        this.batchInsurerId = created.id;
+        this.newInsurer = { ansCode: '', cnpj: '', corporateName: '', tradeName: '', tissVersion: '4.01.00', paymentTermDays: 30 };
+        this.toast.show('Convênio cadastrado com sucesso.');
+      },
+      error: (err) => {
+        this.savingInsurer.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao cadastrar convênio.');
+      }
+    });
+  }
+
+  selectInsurerForTuss(insurer: HealthInsurerDto): void {
+    this.selectedInsurer.set(insurer);
+    this.tissService.listInsurerProcedures(insurer.id).subscribe({
+      next: (list) => this.insurerProcedures.set(list),
+      error: () => this.insurerProcedures.set([])
+    });
+  }
+
+  createGuide(): void {
+    const unit = this.unitId() || '';
+    if (!unit) {
+      this.toast.show('Selecione uma unidade no topo antes de criar a guia.');
+      return;
+    }
+    this.savingGuide.set(true);
+    this.tissService.createGuide({
+      unitId: unit,
+      healthInsurerId: this.newGuide.healthInsurerId,
+      patientId: this.newGuide.patientId,
+      doctorId: this.newGuide.doctorId,
+      guideType: this.newGuide.guideType,
+      beneficiaryCardNumber: this.newGuide.beneficiaryCardNumber,
+      tussCode: this.newGuide.tussCode,
+      serviceDate: this.newGuide.serviceDate,
+      billedCents: Math.round((this.newGuideBilledReais || 0) * 100)
+    }).subscribe({
+      next: (created) => {
+        this.savingGuide.set(false);
+        this.guides.update((list) => [created, ...list]);
+        this.toast.show('Guia TISS criada com sucesso.');
+      },
+      error: (err) => {
+        this.savingGuide.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao criar guia TISS.');
+      }
+    });
+  }
+
+  markReady(guide: TissGuideDto): void {
+    this.tissService.markGuideReady(guide.id).subscribe({
+      next: (updated) => {
+        this.guides.update((list) => list.map((g) => (g.id === updated.id ? updated : g)));
+        this.toast.show('Guia marcada como pronta para lote.');
+      },
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao atualizar guia.')
+    });
+  }
+
+  generateBatch(): void {
+    if (!this.batchInsurerId) return;
+    this.generatingBatch.set(true);
+    this.tissService.generateBatch(this.batchInsurerId).subscribe({
+      next: (batch) => {
+        this.generatingBatch.set(false);
+        this.batches.update((list) => [batch, ...list]);
+        this.loadAll();
+        this.toast.show(`Lote XML ${batch.batchNumber} gerado com sucesso.`);
+      },
+      error: (err) => {
+        this.generatingBatch.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao gerar lote XML TISS.');
+      }
+    });
+  }
+
+  downloadXml(batch: TissBatchDto): void {
+    this.tissService.downloadBatchXml(batch.id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `lote-tiss-${batch.batchNumber}.xml`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: () => this.toast.show('Erro ao baixar XML do lote.')
+    });
+  }
+
+  openSettlement(guide: TissGuideDto): void {
+    this.settlingGuide.set(guide);
+    this.settleApprovedReais = guide.billedCents / 100;
+    this.settleDisallowedReais = 0;
+  }
+
+  submitSettlement(): void {
+    const sg = this.settlingGuide();
+    if (!sg) return;
+    this.tissService.settleGuide(sg.id, {
+      approvedCents: Math.round((this.settleApprovedReais || 0) * 100),
+      disallowedCents: Math.round((this.settleDisallowedReais || 0) * 100),
+      ansReasonCode: this.settleReasonCode,
+      reasonDescription: this.settleReasonDesc
+    }).subscribe({
+      next: (updated) => {
+        this.settlingGuide.set(null);
+        this.guides.update((list) => list.map((g) => (g.id === updated.id ? updated : g)));
+        this.tissService.listDisallowances().subscribe({ next: (d) => this.disallowances.set(d), error: () => {} });
+        this.toast.show('Baixa da guia registrada.');
+      },
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao registrar baixa da guia.')
+    });
+  }
+
+  appeal(dis: TissDisallowanceDto): void {
+    this.tissService.appealDisallowance(dis.id, {
+      status: 'APPEALED',
+      appealNote: 'Recurso administrativo enviado com guia autorizada anexa.'
+    }).subscribe({
+      next: (updated) => {
+        this.disallowances.update((list) => list.map((d) => (d.id === updated.id ? updated : d)));
+        this.toast.show('Recurso de glosa registrado.');
+      },
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao registrar recurso.')
+    });
+  }
+}

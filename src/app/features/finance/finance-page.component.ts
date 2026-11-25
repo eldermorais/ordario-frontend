@@ -11,6 +11,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 import { ChargeDetailModalComponent } from './components/charge-detail-modal.component';
 import { ChargeCreateDrawerComponent } from './components/charge-create-drawer.component';
 import { CashRegisterPanelComponent } from './components/cash-register-panel.component';
+import { TissBillingPanelComponent } from './components/tiss-billing-panel.component';
 import {
   CHARGE_STATUS_LABELS,
   ChargeResponseDto,
@@ -44,7 +45,8 @@ interface FinanceTableRow {
     IconComponent,
     ChargeDetailModalComponent,
     ChargeCreateDrawerComponent,
-    CashRegisterPanelComponent
+    CashRegisterPanelComponent,
+    TissBillingPanelComponent
   ],
   styles: [`
     .finance-metrics > div {
@@ -203,10 +205,21 @@ interface FinanceTableRow {
         >
           Caixa Diário
         </button>
+        <button
+          role="tab"
+          id="tab-finance-tiss"
+          [attr.aria-selected]="activeTab() === 'tiss'"
+          [class.active]="activeTab() === 'tiss'"
+          (click)="activeTab.set('tiss')"
+        >
+          Convênios & TISS
+        </button>
       </div>
 
       @if (activeTab() === 'cash-register') {
         <app-cash-register-panel [unitId]="context.selectedUnitId()" />
+      } @else if (activeTab() === 'tiss') {
+        <app-tiss-billing-panel [unitId]="context.selectedUnitId()" />
       } @else {
       <!-- Filtros Administrativos -->
       <div class="patient-list-toolbar" style="margin-bottom: 12px; align-items: flex-end; flex-wrap: wrap;">
@@ -427,7 +440,7 @@ export class FinancePageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  readonly activeTab = signal<'charges' | 'cash-register'>('charges');
+  readonly activeTab = signal<'charges' | 'cash-register' | 'tiss'>('charges');
   readonly metrics = signal<FinanceMetricsDto | null>(null);
   readonly allRows = signal<FinanceTableRow[]>([]);
   readonly filteredRows = signal<FinanceTableRow[]>([]);

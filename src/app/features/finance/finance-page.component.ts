@@ -10,6 +10,7 @@ import { CentsCurrencyPipe } from '../../shared/pipes/cents-currency.pipe';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { ChargeDetailModalComponent } from './components/charge-detail-modal.component';
 import { ChargeCreateDrawerComponent } from './components/charge-create-drawer.component';
+import { CashRegisterPanelComponent } from './components/cash-register-panel.component';
 import {
   CHARGE_STATUS_LABELS,
   ChargeResponseDto,
@@ -42,7 +43,8 @@ interface FinanceTableRow {
     CentsCurrencyPipe,
     IconComponent,
     ChargeDetailModalComponent,
-    ChargeCreateDrawerComponent
+    ChargeCreateDrawerComponent,
+    CashRegisterPanelComponent
   ],
   styles: [`
     .finance-metrics > div {
@@ -182,6 +184,30 @@ interface FinanceTableRow {
         </button>
       </div>
 
+      <div class="patient-tabs" role="tablist" aria-label="Módulos financeiros" style="margin-bottom: 20px;">
+        <button
+          role="tab"
+          id="tab-finance-charges"
+          [attr.aria-selected]="activeTab() === 'charges'"
+          [class.active]="activeTab() === 'charges'"
+          (click)="activeTab.set('charges')"
+        >
+          Cobranças
+        </button>
+        <button
+          role="tab"
+          id="tab-finance-cash-register"
+          [attr.aria-selected]="activeTab() === 'cash-register'"
+          [class.active]="activeTab() === 'cash-register'"
+          (click)="activeTab.set('cash-register')"
+        >
+          Caixa Diário
+        </button>
+      </div>
+
+      @if (activeTab() === 'cash-register') {
+        <app-cash-register-panel [unitId]="context.selectedUnitId()" />
+      } @else {
       <!-- Filtros Administrativos -->
       <div class="patient-list-toolbar" style="margin-bottom: 12px; align-items: flex-end; flex-wrap: wrap;">
         <label class="field" style="flex: 1; min-width: 180px; margin: 0;">
@@ -373,6 +399,7 @@ interface FinanceTableRow {
           </div>
         }
       </section>
+      }
     }
 
     <!-- Modais e Drawers -->
@@ -400,6 +427,7 @@ export class FinancePageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  readonly activeTab = signal<'charges' | 'cash-register'>('charges');
   readonly metrics = signal<FinanceMetricsDto | null>(null);
   readonly allRows = signal<FinanceTableRow[]>([]);
   readonly filteredRows = signal<FinanceTableRow[]>([]);

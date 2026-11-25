@@ -131,3 +131,58 @@ export interface FinanceMetricsDto {
   periodStart?: string;
   periodEnd?: string;
 }
+
+export type CashRegisterStatus = 'OPEN' | 'CLOSED';
+export type CashRegisterMovementType = 'SUPPLY' | 'WITHDRAWAL';
+
+export interface CashRegisterMovementDto {
+  id: string;
+  movementType: CashRegisterMovementType;
+  amountCents: number;
+  reason: string;
+  authorName: string;
+  occurredAt: string;
+}
+
+export interface CashRegisterResponseDto {
+  id: string;
+  unitId: string;
+  unitName: string;
+  operatorUserId: string;
+  operatorName: string;
+  status: CashRegisterStatus;
+  openingBalanceCents: number;
+  cashPaymentsCents: number;
+  pixPaymentsCents: number;
+  debitCardPaymentsCents: number;
+  creditCardPaymentsCents: number;
+  bankTransferPaymentsCents: number;
+  otherPaymentsCents: number;
+  totalPaymentsCents: number;
+  suppliesCents: number;
+  withdrawalsCents: number;
+  refundsCents: number;
+  expectedCashCents: number;
+  countedCashCents?: number | null;
+  differenceCents?: number | null;
+  closingNote?: string | null;
+  openedAt: string;
+  closedAt?: string | null;
+  movements: CashRegisterMovementDto[];
+}
+
+export interface CashRegisterOpenDto {
+  unitId?: string;
+  openingBalanceCents: number;
+}
+
+export interface CashRegisterMovementCreateDto {
+  movementType: CashRegisterMovementType;
+  amountCents: number;
+  reason: string;
+}
+
+export interface CashRegisterCloseDto {
+  countedCashCents: number;
+  closingNote?: string;
+}

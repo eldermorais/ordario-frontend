@@ -49,6 +49,8 @@ describe('FinancePageComponent', () => {
     vi.spyOn(agendaService, 'getProfessionals').mockReturnValue(of([]));
     vi.spyOn(agendaService, 'getProcedures').mockReturnValue(of([]));
     vi.spyOn(agendaService, 'listAppointments').mockReturnValue(of([]));
+    vi.spyOn(financeService, 'getCurrentCashRegister').mockReturnValue(of(null));
+    vi.spyOn(financeService, 'listCashRegisters').mockReturnValue(of([]));
   });
 
   it('should create the component and read patient query param', () => {
@@ -81,5 +83,13 @@ describe('FinancePageComponent', () => {
 
     vi.spyOn(authService, 'isDoctor').mockReturnValue(true);
     expect(component.auth.isDoctor()).toBe(true);
+  });
+
+  it('should switch between charges and cash-register tabs', () => {
+    const fixture = TestBed.createComponent(FinancePageComponent);
+    const component = fixture.componentInstance;
+    expect(component.activeTab()).toBe('charges');
+    component.activeTab.set('cash-register');
+    expect(component.activeTab()).toBe('cash-register');
   });
 });

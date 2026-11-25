@@ -2,6 +2,11 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
+  CashRegisterCloseDto,
+  CashRegisterMovementCreateDto,
+  CashRegisterOpenDto,
+  CashRegisterResponseDto,
+  CashRegisterStatus,
   ChargeCreateDto,
   ChargeResponseDto,
   ChargeStatus,
@@ -55,5 +60,30 @@ export class FinanceService {
     let params = new HttpParams();
     if (unitId) params = params.set('unitId', unitId);
     return this.http.get<FinanceMetricsDto>('/api/finance/metrics', { params });
+  }
+
+  getCurrentCashRegister(unitId?: string): Observable<CashRegisterResponseDto | null> {
+    let params = new HttpParams();
+    if (unitId) params = params.set('unitId', unitId);
+    return this.http.get<CashRegisterResponseDto | null>('/api/finance/cash-registers/current', { params });
+  }
+
+  listCashRegisters(unitId?: string, status?: CashRegisterStatus): Observable<CashRegisterResponseDto[]> {
+    let params = new HttpParams();
+    if (unitId) params = params.set('unitId', unitId);
+    if (status) params = params.set('status', status);
+    return this.http.get<CashRegisterResponseDto[]>('/api/finance/cash-registers', { params });
+  }
+
+  openCashRegister(dto: CashRegisterOpenDto): Observable<CashRegisterResponseDto> {
+    return this.http.post<CashRegisterResponseDto>('/api/finance/cash-registers/open', dto);
+  }
+
+  addCashRegisterMovement(id: string, dto: CashRegisterMovementCreateDto): Observable<CashRegisterResponseDto> {
+    return this.http.post<CashRegisterResponseDto>(`/api/finance/cash-registers/${id}/movements`, dto);
+  }
+
+  closeCashRegister(id: string, dto: CashRegisterCloseDto): Observable<CashRegisterResponseDto> {
+    return this.http.post<CashRegisterResponseDto>(`/api/finance/cash-registers/${id}/close`, dto);
   }
 }

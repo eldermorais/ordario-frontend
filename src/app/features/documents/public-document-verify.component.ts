@@ -56,7 +56,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
         } @else if (result(); as res) {
           <section class="verify-result-card" [attr.data-status]="res.status">
             <div class="verify-status-banner" [class]="statusToneClass()">
-              <app-icon [name]="res.status === 'VALID' ? 'check-circle' : 'alert-triangle'" [size]="22" />
+              <app-icon [name]="res.status === 'VALID' ? 'check' : 'alert'" [size]="22" />
               <div>
                 <div class="status-title">{{ statusHeadline() }}</div>
                 <small>Código consultado: <strong>{{ res.validationCode || codeInput }}</strong></small>
@@ -132,20 +132,26 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
   styles: [`
     .verify-shell {
       min-height: 100vh;
-      background: #f4f7f6;
-      color: #0f172a;
+      background: var(--bg);
+      color: var(--ink);
       display: flex;
       flex-direction: column;
     }
     .verify-header {
       background: #ffffff;
-      border-bottom: 1px solid #e2e8f0;
+      border-bottom: 1px solid var(--line);
       padding: 14px 24px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
       flex-wrap: wrap;
+    }
+    .verify-header a.button {
+      text-decoration: none;
+      color: var(--ink);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .verify-brand {
       display: flex;
@@ -156,12 +162,12 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
     .verify-logo {
       font-weight: 800;
       font-size: 18px;
-      color: #0f766e;
+      color: var(--primary);
       letter-spacing: -0.02em;
     }
     .verify-subtitle {
       font-size: 13px;
-      color: #64748b;
+      color: var(--muted);
     }
     .verify-main {
       width: 100%;
@@ -176,18 +182,19 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
     .verify-result-card,
     .verify-state-card {
       background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
       padding: 24px;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      box-shadow: 0 2px 3px #123c1e03;
     }
     .verify-search-card h1 {
       margin: 6px 0 8px;
       font-size: 22px;
+      color: var(--ink);
     }
     .verify-search-card p {
       margin: 0 0 16px;
-      color: #475569;
+      color: var(--muted);
       font-size: 14px;
       line-height: 1.5;
     }
@@ -198,13 +205,26 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
     }
     .verify-form input {
       flex: 1 1 240px;
-      min-height: 42px;
+      min-height: 44px;
       padding: 0 14px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
+      border: 1px solid #d3ddd6;
+      border-radius: 7px;
       font-size: 15px;
       font-family: monospace;
       text-transform: uppercase;
+      color: var(--ink);
+    }
+    .verify-form input::placeholder {
+      text-transform: none;
+      font-family: inherit;
+    }
+    @media (max-width: 600px) {
+      .verify-header {
+        padding: 12px 16px;
+      }
+      .verify-form button {
+        width: 100%;
+      }
     }
     .verify-status-banner {
       display: flex;

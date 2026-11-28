@@ -125,7 +125,7 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
               </label>
             </div>
 
-            <label class="field" for="patient-sex" style="max-width: 260px;">
+            <label class="field" for="patient-sex">
               Sexo cadastral (exigido para antimicrobianos)
               <select id="patient-sex" formControlName="sex">
                 <option value="">Não selecionado</option>
@@ -376,8 +376,8 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
           </fieldset>
         </div>
 
-        <div class="panel-footer" style="flex-wrap: wrap;">
-          <button type="button" class="button" (click)="attemptClose()">
+        <div class="panel-footer" style="flex-wrap: wrap; justify-content: stretch;">
+          <button type="button" class="button" style="flex: 1 1 120px;" (click)="attemptClose()">
             Cancelar
           </button>
           @if (!patient()) {
@@ -385,6 +385,7 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
               type="button"
               id="btn-save-and-schedule"
               class="button"
+              style="flex: 1 1 160px;"
               [disabled]="patientForm.invalid || isSubmitting()"
               (click)="onSubmit(true)"
             >
@@ -395,6 +396,7 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
           <button
             type="submit"
             class="button primary"
+            style="flex: 1 1 180px;"
             [disabled]="patientForm.invalid || isSubmitting()"
           >
             @if (isSubmitting()) {

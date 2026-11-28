@@ -85,10 +85,12 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
     </div>
 
     <!-- Navegação por Abas -->
-    <div class="settings-tabs">
+    <div class="settings-tabs" role="tablist" aria-label="Configurações da clínica">
       <button
         type="button"
+        role="tab"
         class="settings-tab-btn"
+        [attr.aria-selected]="activeTab() === 'clinic'"
         [class.active]="activeTab() === 'clinic'"
         (click)="setTab('clinic')"
       >
@@ -98,7 +100,9 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
 
       <button
         type="button"
+        role="tab"
         class="settings-tab-btn"
+        [attr.aria-selected]="activeTab() === 'units'"
         [class.active]="activeTab() === 'units'"
         (click)="setTab('units')"
       >
@@ -109,7 +113,9 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
 
       <button
         type="button"
+        role="tab"
         class="settings-tab-btn"
+        [attr.aria-selected]="activeTab() === 'professionals'"
         [class.active]="activeTab() === 'professionals'"
         (click)="setTab('professionals')"
       >
@@ -120,7 +126,9 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
 
       <button
         type="button"
+        role="tab"
         class="settings-tab-btn"
+        [attr.aria-selected]="activeTab() === 'procedures'"
         [class.active]="activeTab() === 'procedures'"
         (click)="setTab('procedures')"
       >
@@ -131,7 +139,9 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
 
       <button
         type="button"
+        role="tab"
         class="settings-tab-btn"
+        [attr.aria-selected]="activeTab() === 'users'"
         [class.active]="activeTab() === 'users'"
         (click)="setTab('users')"
       >
@@ -142,7 +152,9 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
 
       <button
         type="button"
+        role="tab"
         class="settings-tab-btn"
+        [attr.aria-selected]="activeTab() === 'integrations'"
         [class.active]="activeTab() === 'integrations'"
         (click)="setTab('integrations')"
       >
@@ -1392,15 +1404,19 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
     .heading-actions {
       display: flex;
       gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .heading-actions .button {
+      white-space: nowrap;
     }
 
     .settings-tabs {
       display: flex;
+      flex-wrap: wrap;
       gap: 0.5rem;
       margin-bottom: 1.5rem;
-      border-bottom: 1px solid var(--border-color, #e2e8f0);
-      padding-bottom: 0.5rem;
-      overflow-x: auto;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 0.75rem;
     }
 
     .settings-tab-btn {
@@ -1410,24 +1426,25 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
       padding: 0.65rem 1rem;
       font-size: 0.9rem;
       font-weight: 500;
-      color: var(--muted, #64748b);
+      color: var(--muted);
       background: transparent;
       border: 1px solid transparent;
       border-radius: 8px;
       cursor: pointer;
       transition: all 0.15s ease-in-out;
       white-space: nowrap;
+      flex: 0 0 auto;
     }
 
     .settings-tab-btn:hover {
-      background: var(--bg-hover, #f1f5f9);
-      color: var(--text-color, #0f172a);
+      background: var(--bg-hover);
+      color: var(--ink);
     }
 
     .settings-tab-btn.active {
-      background: var(--primary-light, #e0f2fe);
-      color: var(--primary, #0284c7);
-      border-color: var(--primary, #0284c7);
+      background: var(--teal);
+      color: var(--primary);
+      border-color: var(--primary);
       font-weight: 600;
     }
 
@@ -1435,13 +1452,13 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
       font-size: 0.75rem;
       padding: 0.15rem 0.5rem;
       border-radius: 999px;
-      background: var(--bg-badge, #e2e8f0);
-      color: var(--text-color, #0f172a);
+      background: #e2e9e6;
+      color: var(--ink);
       font-weight: 600;
     }
 
     .settings-tab-btn.active .tab-badge {
-      background: var(--primary, #0284c7);
+      background: var(--primary);
       color: #ffffff;
     }
 
@@ -1732,7 +1749,7 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
       gap: 1.5rem;
     }
 
-    @media (max-width: 900px) {
+    @media (max-width: 1380px) {
       .dual-catalog-grid {
         grid-template-columns: 1fr;
       }
@@ -1789,6 +1806,11 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 1rem;
+    }
+    @media (max-width: 700px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     .full-width {

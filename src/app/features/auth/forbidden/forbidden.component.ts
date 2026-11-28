@@ -10,9 +10,11 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
   imports: [CommonModule, IconComponent],
   template: `
     <div class="forbidden-page">
-      <div class="patient-state" role="alert">
-        <app-icon name="lock" [size]="48" customClass="forbidden-icon" />
-        <h2>{{ title }}</h2>
+      <div class="patient-state forbidden-state" role="alert">
+        <span class="forbidden-icon">
+          <app-icon name="lock" [size]="44" />
+        </span>
+        <h1>{{ title }}</h1>
         <p>{{ detail }}</p>
 
         <div class="forbidden-info">
@@ -33,17 +35,29 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
   `,
   styles: [`
     .forbidden-page {
-      padding: 40px 20px;
+      padding: 0;
       max-width: 600px;
-      margin: 40px auto;
+      margin: 32px auto;
       background: white;
       border: 1px solid var(--line);
       border-radius: var(--radius);
       box-shadow: 0 2px 4px #123c1e05;
     }
+    .forbidden-state {
+      min-height: auto;
+      padding: 36px 28px;
+    }
+    .forbidden-state h1 {
+      font-size: 22px;
+      font-weight: 650;
+      margin: 14px 0 0;
+      color: var(--ink);
+    }
     .forbidden-icon {
       color: #ad3d3d;
-      margin-bottom: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .forbidden-actions {
       margin-top: 24px;
@@ -61,6 +75,20 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
       font-size: 13px;
       color: #723434;
       line-height: 1.6;
+    }
+    @media (max-width: 600px) {
+      .forbidden-page {
+        margin: 16px auto;
+      }
+      .forbidden-state {
+        padding: 28px 20px;
+      }
+      .forbidden-actions {
+        width: 100%;
+      }
+      .forbidden-actions .button {
+        width: 100%;
+      }
     }
   `]
 })

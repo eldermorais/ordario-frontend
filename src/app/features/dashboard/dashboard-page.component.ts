@@ -173,7 +173,9 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
               <strong>{{ d.current.absent }}</strong>
               <small>Taxa de faltas: {{ formatPercent(d.current.absenceRate) }}</small>
               @if (d.comparison?.absenceRateDifference) {
-                <small class="dashboard-comparison bad">{{ d.comparison?.absenceRateDifference }} vs. período anterior</small>
+                <small class="dashboard-comparison" [class.bad]="!d.comparison?.absenceRateDifference?.includes('Sem base')">
+                  {{ d.comparison?.absenceRateDifference }} vs. período anterior
+                </small>
               }
             </button>
 

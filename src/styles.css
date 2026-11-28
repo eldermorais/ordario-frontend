@@ -232,15 +232,55 @@ dialog.patient-editor{width:650px}.patient-editor .panel-body{padding:24px 30px}
   .row-actions{gap:2px}
   .table-action{padding:6px 7px;font-size:13px}
 }
+.topbar-search-label-mobile{display:none;white-space:nowrap}
 @media(max-width:700px){
+  .topbar{position:static;height:auto;min-height:58px;padding:10px 14px}
   .topbar-search-trigger{padding:0 10px;max-width:140px}
-  .topbar-search-label{display:none}
+  .topbar-search-label,.topbar-search-kbd{display:none}
+  .topbar-search-label-mobile{display:inline}
   .page-heading{flex-wrap:wrap;gap:12px}
-  .page-heading>.heading-actions{width:100%}
-  .page-heading>.docs-heading-actions{justify-content:stretch}
-  .page-heading>.docs-heading-actions .field{flex:1 1 210px;min-width:0}
+  .page-heading>.heading-actions{width:100%;flex-wrap:wrap}
+  .page-heading>.heading-actions .button:has(svg){width:auto;font-size:13px;gap:8px;padding:0 14px;white-space:nowrap;flex:1 1 auto}
+  .page-heading>.docs-heading-actions{flex-direction:column;align-items:stretch}
+  .page-heading>.docs-heading-actions .field{flex:1 1 auto;min-width:0;width:100%;margin-bottom:0}
   .page-heading>.docs-heading-actions .field select{width:100%}
-  .page-heading>.docs-heading-actions .button:has(svg){width:auto;font-size:13px;gap:8px;padding:0 14px;white-space:nowrap}
+  .page-heading>.docs-heading-actions .button:has(svg){width:100%}
+  .medical-counts{grid-template-columns:1fr!important}
+  .clinical-header{position:static!important}
+}
+/* Global select vertical alignment & shell polish */
+.field select{padding:10px 36px 10px 12px;line-height:22px}
+.topbar .clinic>span,.topbar .profile strong{white-space:nowrap}
+.date-navigation h2{min-width:0}
+
+/* Etapa 3 standardization: Patients & Reception */
+.profile-title h1,.profile-title h2{font-size:23px;font-weight:650;margin:0;letter-spacing:-.5px;overflow-wrap:anywhere}
+.profile-meta{display:flex;flex-wrap:wrap;gap:4px 12px}
+.reception-counter{display:flex;flex-direction:column;justify-content:space-between}
+.queue-order select{height:44px;padding:10px 32px 10px 12px;line-height:22px}
+@media(min-width:1100px){
+  .reception-table{min-width:0}
+  .reception-table th,.reception-table td{padding:15px 10px}
+  .return-table,.confirmations-table{min-width:0}
+  .return-table th,.return-table td,.confirmations-table th,.confirmations-table td{padding:12px 10px;font-size:13px}
+  .return-actions .button{white-space:nowrap}
+  .return-filters{grid-template-columns:1.6fr minmax(190px,1fr) 1fr 1fr 1fr}
+}
+.clinical-patient-heading h1,.clinical-patient-heading h2{font-size:25px;letter-spacing:-.5px;margin:0;font-weight:650}
+.dashboard-period .segmented{width:fit-content}
+.dashboard-table{min-width:0}
+.dashboard-table th,.dashboard-table td{padding:10px 8px;font-size:13px;white-space:normal}
+.dashboard-bar-row{display:grid!important;grid-template-columns:minmax(95px,130px) 1fr auto!important;align-items:center;gap:10px}
+@media(max-width:700px){
+  .form-row,.confirm-pref-row{grid-template-columns:1fr!important}
+  .docs-filter-field{min-width:0!important;width:100%;flex:1 1 100%}
+  .patient-tabs{overflow-x:auto;gap:18px;scrollbar-width:none}
+  .patient-tabs button{white-space:nowrap;flex-shrink:0}
+  .profile-actions .button{white-space:nowrap;flex:1 1 140px}
+  .reception-counters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .reception-counter.absent{grid-column:1/-1}
+  .patient-tabs.finance-tabs{flex-wrap:wrap;gap:4px 14px;overflow-x:visible;padding:6px 16px}
+  .patient-tabs.finance-tabs button{padding:10px 0}
 }
 
 /* Native select picker cleanup (prevents Chromium HMR double arrow glitch) */

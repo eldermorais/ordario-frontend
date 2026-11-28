@@ -207,8 +207,8 @@ interface VisualEvent {
             >
               <!-- Cabeçalho das Colunas -->
               <div class="column-headers">
-                <div class="timezone" title="Fuso horário">
-                  {{ context.selectedUnit()?.timeZone || 'America/Sao_Paulo' }}
+                <div class="timezone" [title]="context.selectedUnit()?.timeZone || 'America/Sao_Paulo'">
+                  BRT (-03)
                 </div>
                 @for (col of columns(); track col.id) {
                   <div class="column-header">
@@ -426,20 +426,31 @@ export class AgendaPageComponent implements OnInit {
   });
 
   readonly dateHeaderSubtitle = computed(() => {
+    if (this.viewMode() === 'week') {
+      return 'Visão semanal';
+    }
     const d = new Date(this.selectedDate() + 'T12:00:00');
     return d.toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric' });
   });
 
+  private readonly visibleScopeAppointments = computed(() => {
+    if (this.viewMode() === 'day') {
+      return this.appointments().filter(a => a.date === this.selectedDate());
+    }
+    const weekSet = new Set(this.getWeekDays(this.selectedDate()));
+    return this.appointments().filter(a => weekSet.has(a.date));
+  });
+
   readonly daySummaryTotal = computed(() => {
-    return this.appointments().filter(a => a.date === this.selectedDate() && a.status !== 'CANCELLED').length;
+    return this.visibleScopeAppointments().filter(a => a.status !== 'CANCELLED').length;
   });
 
   readonly daySummaryConfirmed = computed(() => {
-    return this.appointments().filter(a => a.date === this.selectedDate() && a.status === 'CONFIRMED').length;
+    return this.visibleScopeAppointments().filter(a => a.status === 'CONFIRMED').length;
   });
 
   readonly daySummaryWaiting = computed(() => {
-    return this.appointments().filter(a => a.date === this.selectedDate() && a.status === 'WAITING').length;
+    return this.visibleScopeAppointments().filter(a => a.status === 'WAITING').length;
   });
 
   readonly columns = computed(() => {

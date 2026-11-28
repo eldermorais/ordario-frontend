@@ -71,7 +71,7 @@ import { PatientResponseDto } from '../../../models/patient.models';
         <header class="clinical-header">
           <div class="clinical-patient-heading">
             <div>
-              <h2>Prontuário Longitudinal: {{ patient()?.name }}</h2>
+              <h1>Prontuário Longitudinal: {{ patient()?.name }}</h1>
               @if (patient()?.socialName) {
                 <p style="margin: 2px 0 4px; color: var(--muted); font-size: 13px;">Nome social: {{ patient()?.socialName }}</p>
               }
@@ -144,7 +144,7 @@ import { PatientResponseDto } from '../../../models/patient.models';
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;">
               <h3 style="margin: 0;">Medicamentos de Uso Contínuo</h3>
               @if (isDoctor()) {
-                <button type="button" class="button compact" id="chart-add-medication" (click)="toggleMedicationForm()">
+                <button type="button" class="button compact" style="white-space: nowrap; flex-shrink: 0;" id="chart-add-medication" (click)="toggleMedicationForm()">
                   {{ showMedicationForm() ? 'Cancelar' : 'Registrar medicamento' }}
                 </button>
               }

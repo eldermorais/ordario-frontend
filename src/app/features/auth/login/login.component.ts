@@ -172,6 +172,9 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
       font-size: 12px;
       color: var(--primary);
       cursor: pointer;
+      margin-bottom: 0;
+      padding: 4px 0;
+      line-height: 1.4;
     }
   `]
 })

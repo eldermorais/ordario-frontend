@@ -357,6 +357,7 @@ export class AppointmentFormDrawerComponent {
           this.bookingForm.reset({
             unitId: currentUnit,
             doctorId: this.initialDoctorId() || '',
+            procedureId: '',
             date: this.initialDate() || formatLocalDate(),
             time: (this.initialTime() || '09:00').slice(0, 5),
             durationMinutes: 30

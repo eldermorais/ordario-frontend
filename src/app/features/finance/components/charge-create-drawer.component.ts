@@ -79,7 +79,7 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
         </label>
 
         <!-- Profissional e Procedimento (obrigatório Profissional quando avulsa) -->
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px;">
+        <div class="form-row" style="margin-bottom: 4px;">
           <label class="field">
             Profissional *
             <select id="charge-doctor" [ngModel]="selectedDoctorId" (ngModelChange)="selectedDoctorId = $event; bumpTick()" [disabled]="!!selectedAppointmentId">
@@ -101,7 +101,7 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
         </div>
 
         <!-- Valores -->
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 12px;">
+        <div class="form-row">
           <label class="field">
             Valor bruto *
             <input id="charge-gross" type="number" [ngModel]="grossAmountInput" (ngModelChange)="grossAmountInput = $event; bumpTick()" min="0.01" step="0.01" placeholder="0,00" />

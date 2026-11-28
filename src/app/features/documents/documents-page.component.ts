@@ -98,7 +98,7 @@ import { PatientSummaryDto } from '../../models/patient.models';
             />
           </label>
 
-          <label class="field" style="min-width: 180px; margin: 0;">
+          <label class="field docs-filter-field" style="min-width: 180px; margin: 0;">
             Tipo de Documento
             <select [ngModel]="filterType()" (ngModelChange)="filterType.set($event)">
               <option value="all">Todos os tipos</option>
@@ -112,7 +112,7 @@ import { PatientSummaryDto } from '../../models/patient.models';
             </select>
           </label>
 
-          <label class="field" style="min-width: 160px; margin: 0;">
+          <label class="field docs-filter-field" style="min-width: 160px; margin: 0;">
             Estado
             <select [ngModel]="filterStatus()" (ngModelChange)="filterStatus.set($event)">
               <option value="all">Todos os estados</option>
@@ -124,12 +124,12 @@ import { PatientSummaryDto } from '../../models/patient.models';
             </select>
           </label>
 
-          <label class="field" style="min-width: 140px; margin: 0;">
+          <label class="field docs-filter-field" style="min-width: 140px; margin: 0;">
             Criado a partir de
             <input type="date" [ngModel]="filterFrom()" (ngModelChange)="filterFrom.set($event)" />
           </label>
 
-          <label class="field" style="min-width: 140px; margin: 0;">
+          <label class="field docs-filter-field" style="min-width: 140px; margin: 0;">
             Criado até
             <input type="date" [ngModel]="filterTo()" (ngModelChange)="filterTo.set($event)" />
           </label>
@@ -223,7 +223,7 @@ import { PatientSummaryDto } from '../../models/patient.models';
             </p>
             <small style="color: var(--muted); font-size: 12px; display: block; line-height: 1.5;">
               Criado: {{ doc.documentDate | date:'dd/MM/yyyy' }}<br>
-              {{ doc.encounterId ? 'Atendimento: ' + doc.encounterId : 'Documento avulso (sem atendimento vinculado)' }} · {{ doc.unitName || 'Unidade Principal' }}
+              {{ doc.encounterId ? 'Atendimento: #' + doc.encounterId.slice(0, 8).toUpperCase() : 'Documento avulso (sem atendimento vinculado)' }} · {{ doc.unitName || 'Unidade Principal' }}
             </small>
 
             @if (doc.status === 'CANCELLED') {

@@ -293,7 +293,7 @@ export const CLOSE_REASONS = {
               <p>{{ formatPeriod(task) }}{{ isOverdue(task) ? ' · período sugerido ultrapassado' : '' }}</p>
             </div>
 
-            <dl class="details" style="display: grid; grid-template-columns: 140px 1fr; gap: 8px 12px; margin-bottom: 20px; font-size: 14px;">
+            <dl class="details" style="display: grid; grid-template-columns: 150px 1fr; gap: 10px 12px; align-items: baseline; margin-bottom: 20px; font-size: 14px;">
               <dt style="color: var(--muted);">Situação</dt>
               <dd>
                 <span class="return-status return-{{ task.status }}">{{ statusLabel(task.status) }}</span>
@@ -335,11 +335,12 @@ export const CLOSE_REASONS = {
                 <h3>Consultas próximas do paciente para revisão</h3>
                 @if (nearbyAppointments().length > 0) {
                   @for (a of nearbyAppointments(); track a.id) {
-                    <div class="return-existing" style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 6px;">
+                    <div class="return-existing" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; margin-bottom: 6px;">
                       <span>{{ a.date | date:'dd/MM/yyyy' }} · {{ formatTimeShort(a.time) }} · {{ a.doctorName }} · {{ a.unitName }}</span>
                       <button
                         type="button"
                         class="button compact"
+                        style="white-space: nowrap; flex-shrink: 0;"
                         [attr.data-return-link]="a.id"
                         (click)="confirmLinkAppointment(task, a)"
                       >

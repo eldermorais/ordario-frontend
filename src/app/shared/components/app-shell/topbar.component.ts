@@ -50,6 +50,7 @@ import { AvatarComponent } from '../avatar/avatar.component';
           >
             <app-icon name="search" [size]="15" />
             <span class="topbar-search-label">Buscar paciente ou ir para...</span>
+            <span class="topbar-search-label-mobile">Buscar</span>
             <kbd class="topbar-search-kbd">Ctrl+K</kbd>
           </button>
           <app-avatar [initials]="userInitials()" [color]="userColor()" size="small" />

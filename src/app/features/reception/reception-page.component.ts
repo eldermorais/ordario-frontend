@@ -366,7 +366,7 @@ import { formatLocalDate, formatTimeShort } from '../../shared/utils/date-utils'
       <footer class="patient-demo-footer">
         <span>
           <app-icon name="clock" [size]="14" />
-          Tempos atualizados a cada 15 s · {{ context.selectedUnit()?.timeZone || 'America/Sao_Paulo' }}
+          Tempos atualizados a cada 15 s · {{ formatTimeZoneLabel(context.selectedUnit()?.timeZone) }}
         </span>
       </footer>
     </section>
@@ -507,10 +507,15 @@ export class ReceptionPageComponent implements OnInit, OnDestroy {
         minute: '2-digit',
         second: '2-digit'
       });
-      this.currentClock.set(`${formatted} (${tz})`);
+      this.currentClock.set(`${formatted} (${this.formatTimeZoneLabel(tz)})`);
     } catch {
       this.currentClock.set(new Date().toLocaleTimeString('pt-BR'));
     }
+  }
+
+  formatTimeZoneLabel(tz?: string | null): string {
+    if (!tz || tz === 'America/Sao_Paulo') return 'BRT (-03)';
+    return tz;
   }
 
   loadQueueData(showSpinner = true): void {

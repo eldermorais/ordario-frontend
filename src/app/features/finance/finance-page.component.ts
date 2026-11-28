@@ -190,7 +190,7 @@ interface FinanceTableRow {
         </button>
       </div>
 
-      <div class="patient-tabs" role="tablist" aria-label="Módulos financeiros" style="margin-bottom: 20px;">
+      <div class="patient-tabs finance-tabs" role="tablist" aria-label="Módulos financeiros" style="margin-bottom: 20px;">
         <button
           role="tab"
           id="tab-finance-charges"
@@ -568,7 +568,7 @@ export class FinancePageComponent implements OnInit {
             patientId: app.patientId,
             patientName: app.patientName,
             patientPhone: app.patientPhone || '',
-            dateStr: app.date + ' · ' + app.time,
+            dateStr: this.formatBrDate(app.date) + ' · ' + (app.time || '').slice(0, 5),
             doctorName: app.doctorName,
             procedureName: app.procedureName,
             appointment: app,
@@ -590,7 +590,7 @@ export class FinancePageComponent implements OnInit {
               patientId: charge.patientId,
               patientName: charge.patientName,
               patientPhone: '',
-              dateStr: localDate || (charge.createdAt ? charge.createdAt.substring(0, 10) : ''),
+              dateStr: this.formatBrDate(localDate || (charge.createdAt ? charge.createdAt.substring(0, 10) : '')),
               doctorName: charge.doctorName || '—',
               procedureName: charge.procedureName || charge.description || 'Cobrança Avulsa',
               charge: charge
@@ -598,8 +598,12 @@ export class FinancePageComponent implements OnInit {
           }
         }
 
-        // Ordenar por data/hora
-        rows.sort((a, b) => a.dateStr.localeCompare(b.dateStr));
+        // Ordenar por data/hora (DD/MM/YYYY -> YYYY-MM-DD para comparação cronológica)
+        rows.sort((a, b) => {
+          const ka = a.appointment ? `${a.appointment.date} ${a.appointment.time}` : a.dateStr;
+          const kb = b.appointment ? `${b.appointment.date} ${b.appointment.time}` : b.dateStr;
+          return ka.localeCompare(kb);
+        });
 
         this.allRows.set(rows);
         this.applyFilters();
@@ -714,5 +718,11 @@ export class FinancePageComponent implements OnInit {
       this.selectedCharge.set(updatedCharge);
     }
     this.loadData();
+  }
+
+  private formatBrDate(isoDate: string): string {
+    if (!isoDate) return '';
+    const match = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : isoDate;
   }
 }

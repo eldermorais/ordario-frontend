@@ -88,9 +88,9 @@ interface IntegrationCardForm {
                   </select>
                 </label>
 
-                <label class="field toggle-field">
-                  <span>Integração habilitada</span>
+                <label class="check-field toggle-field">
                   <input type="checkbox" [(ngModel)]="card.enabled" [name]="'enabled-' + card.integrationType" />
+                  <span>Integração habilitada</span>
                 </label>
               </div>
 
@@ -193,7 +193,7 @@ interface IntegrationCardForm {
           <input type="number" [(ngModel)]="newBatch.endNumber" name="sncrEnd" min="1" required />
         </label>
 
-        <button type="submit" class="button primary" [disabled]="creatingBatch()">
+        <button type="submit" class="button primary" style="white-space: nowrap; min-height: 44px;" [disabled]="creatingBatch()">
           <app-icon [name]="'plus'" [size]="16" />
           {{ creatingBatch() ? 'Cadastrando...' : 'Cadastrar Talonário' }}
         </button>
@@ -268,6 +268,10 @@ interface IntegrationCardForm {
       gap: 18px;
       margin-bottom: 24px;
     }
+    .integration-card {
+      display: flex;
+      flex-direction: column;
+    }
     .integration-card-head {
       display: flex;
       justify-content: space-between;
@@ -280,21 +284,31 @@ interface IntegrationCardForm {
       font-size: 16px;
     }
     .integration-form {
+      flex: 1;
       display: flex;
       flex-direction: column;
       gap: 12px;
     }
+    .integration-form .field {
+      margin-bottom: 0;
+    }
     .two-cols {
       display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 12px;
-      align-items: end;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      align-items: center;
     }
     .toggle-field {
-      flex-direction: row;
-      align-items: center;
-      gap: 8px;
-      padding-bottom: 8px;
+      padding-bottom: 0;
+      white-space: nowrap;
+    }
+    @media (max-width: 700px) {
+      .two-cols {
+        grid-template-columns: 1fr;
+      }
+      .toggle-field {
+        padding-bottom: 0;
+      }
     }
     .secret-saved-pill {
       display: inline-block;
@@ -334,7 +348,11 @@ interface IntegrationCardForm {
       justify-content: flex-end;
       gap: 8px;
       flex-wrap: wrap;
-      margin-top: 4px;
+      margin-top: auto;
+      padding-top: 8px;
+    }
+    .card-actions .button {
+      white-space: nowrap;
     }
     .sncr-form {
       display: grid;

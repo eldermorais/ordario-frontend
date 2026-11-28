@@ -156,7 +156,9 @@ import { DialogService } from '../../core/services/dialog.service';
                     </td>
                     <td>
                       {{ patient.phone || 'Não informado' }}
-                      <small>{{ patient.phoneOwner === 'GUARDIAN' ? 'Telefone do responsável' : 'Telefone do paciente' }}</small>
+                      @if (patient.phone) {
+                        <small>{{ patient.phoneOwner === 'GUARDIAN' ? 'Telefone do responsável' : 'Telefone do paciente' }}</small>
+                      }
                     </td>
                     <td>
                       <span

@@ -90,7 +90,7 @@ import {
 
           <div class="clinical-patient-heading">
             <div>
-              <h2>{{ enc.patientName }}</h2>
+              <h1>{{ enc.patientName }}</h1>
               <p>Nascimento: {{ enc.patientDob ? (enc.patientDob | date:'dd/MM/yyyy') : 'Não informado' }} ({{ calculateAge(enc.patientDob) }} anos)</p>
             </div>
             <div>

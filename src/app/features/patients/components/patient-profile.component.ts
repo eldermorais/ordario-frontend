@@ -41,7 +41,7 @@ import { formatTimeShort } from '../../../shared/utils/date-utils';
             <app-avatar [initials]="initials()" color="teal" size="large" />
             <div>
               <div class="profile-title">
-                <h2>{{ p.socialName || p.name }}</h2>
+                <h1>{{ p.socialName || p.name }}</h1>
                 <span
                   class="patient-status"
                   [class.is-active]="p.active"
@@ -51,9 +51,9 @@ import { formatTimeShort } from '../../../shared/utils/date-utils';
                   {{ p.active ? 'Ativo' : 'Inativo' }}
                 </span>
               </div>
-              <p>
-                {{ p.dob | date:'dd/MM/yyyy' }} · {{ calculateAge(p.dob) }} anos
-                <span>· Cadastro {{ visibleCode() }}</span>
+              <p class="profile-meta">
+                <span>{{ p.dob | date:'dd/MM/yyyy' }} · {{ calculateAge(p.dob) }} anos</span>
+                <span>Cadastro {{ visibleCode() }}</span>
               </p>
               @if (p.socialName) {
                 <small>Nome civil: {{ p.name }}</small>
@@ -378,7 +378,7 @@ import { formatTimeShort } from '../../../shared/utils/date-utils';
           </div>
         } @else {
           <!-- Aba Exames e Anexos -->
-          <div id="patient-attachments-panel" style="margin-top: 20px;">
+          <div id="patient-attachments-panel" style="padding: 4px 28px 24px;">
             <section class="clinical-section">
               <div style="margin-bottom: 14px;">
                 <h3 style="margin: 0 0 4px;">Enviar exame ou documento externo</h3>
@@ -387,7 +387,7 @@ import { formatTimeShort } from '../../../shared/utils/date-utils';
                 </small>
               </div>
 
-              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end; margin-bottom: 14px;">
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; align-items: end; margin-bottom: 14px;">
                 <label class="field" for="patient-attachment-file" style="margin: 0;">
                   Arquivo *
                   <input

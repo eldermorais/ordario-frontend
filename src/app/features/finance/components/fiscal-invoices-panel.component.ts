@@ -69,7 +69,7 @@ import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
             <option value="PLUG_NOTAS">PlugNotas</option>
           </select>
         </label>
-        <button type="submit" class="button primary" [disabled]="savingSettings()">
+        <button type="submit" class="button primary" style="white-space: nowrap; min-height: 44px;" [disabled]="savingSettings()">
           {{ savingSettings() ? 'Salvando...' : 'Salvar Configuração Fiscal' }}
         </button>
       </form>
@@ -121,7 +121,7 @@ import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
                   <td><strong>{{ ch.patientName }}</strong></td>
                   <td>{{ ch.procedureName || 'Atendimento clínico' }}</td>
                   <td><strong>{{ ch.paidCents | centsCurrency }}</strong></td>
-                  <td><span class="badge">{{ ch.status }}</span></td>
+                  <td><span class="badge" [class.status-1]="ch.status === 'PAID'">{{ chargeStatusLabel(ch.status) }}</span></td>
                 </tr>
               }
             </tbody>
@@ -204,6 +204,9 @@ import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
       grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
       gap: 12px;
       align-items: end;
+    }
+    .patients-card {
+      padding: 20px;
     }
     .empty-note {
       color: var(--muted);
@@ -351,5 +354,17 @@ export class FiscalInvoicesPanelComponent implements OnInit {
       },
       error: (err) => this.toast.show(err?.error?.detail || 'Erro ao cancelar NFS-e.')
     });
+  }
+
+  chargeStatusLabel(status: string): string {
+    const map: Record<string, string> = {
+      PAID: 'Paga',
+      PARTIALLY_PAID: 'Parcial',
+      OPEN: 'Em Aberto',
+      PENDING: 'Pendente',
+      CANCELLED: 'Cancelada',
+      REFUNDED: 'Estornada'
+    };
+    return map[status] ?? status;
   }
 }

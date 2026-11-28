@@ -273,7 +273,7 @@ import {
                         <td>{{ (p.receivedAt || p.occurredAt) | date:'dd/MM/yyyy HH:mm' }}</td>
                         <td><strong>{{ p.amountCents | centsCurrency }}</strong></td>
                         <td>{{ getMethodLabel(p.method) }}</td>
-                        <td>{{ p.receivedBy || p.author || 'Operador' }}</td>
+                        <td>{{ formatActor(p.receivedBy || p.author) }}</td>
                         <td>{{ p.notes || p.note || '—' }}</td>
                       </tr>
                     }
@@ -684,5 +684,12 @@ export class ChargeDetailModalComponent {
         }
       }
     });
+  }
+
+  formatActor(actor?: string | null): string {
+    if (!actor) return 'Operador';
+    const norm = actor.trim().toLowerCase();
+    if (norm === 'system' || norm === 'sistema') return 'Sistema';
+    return actor;
   }
 }

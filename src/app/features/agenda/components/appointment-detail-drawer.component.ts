@@ -248,9 +248,9 @@ import { formatLocalDate, formatTimeShort } from '../../../shared/utils/date-uti
                   <li>
                     <strong>{{ log.action }}</strong>
                     <time>{{ (log.occurredAt || log.timestamp) | date:'dd/MM/yyyy HH:mm' }}</time>
-                    <span>Operador: {{ log.author || log.performedBy || 'Sistema' }}</span>
+                    <span>Operador: {{ formatOperator(log.author || log.performedBy) }}</span>
                     @if (log.details) {
-                      <p>{{ log.details }}</p>
+                      <p>{{ formatHistoryDetails(log.details) }}</p>
                     }
                   </li>
                 }
@@ -307,6 +307,15 @@ export class AppointmentDetailDrawerComponent {
   cancelReason = '';
   promptReason = '';
   readonly formatTimeShort = formatTimeShort;
+
+  formatOperator(author?: string | null): string {
+    if (!author || author.trim().toLowerCase() === 'system') return 'Sistema';
+    return author;
+  }
+
+  formatHistoryDetails(details: string): string {
+    return details.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1');
+  }
 
   constructor() {
     effect(() => {

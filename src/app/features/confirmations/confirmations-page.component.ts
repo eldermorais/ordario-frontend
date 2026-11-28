@@ -63,6 +63,7 @@ interface AppointmentWithReminder {
     <div class="patient-tabs confirmations-tabs" role="tablist">
       <button
         type="button"
+        role="tab"
         [class.selected]="activeTab() === 'list'"
         [attr.aria-selected]="activeTab() === 'list'"
         data-confirm-tab="list"
@@ -75,6 +76,7 @@ interface AppointmentWithReminder {
         @if (isAdmin()) {
           <button
             type="button"
+            role="tab"
             [class.selected]="activeTab() === 'settings'"
             [attr.aria-selected]="activeTab() === 'settings'"
             data-confirm-tab="settings"
@@ -93,7 +95,7 @@ interface AppointmentWithReminder {
         <p>A preparação é manual. O navegador fechado não executa envios.</p>
 
         <form id="confirmation-settings" (ngSubmit)="saveSettings()" class="panel-form">
-          <div class="settings-grid" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px;">
+          <div class="settings-grid confirm-pref-row" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px;">
             <label class="field">
               Antecedência em horas *
               <input
@@ -137,23 +139,23 @@ interface AppointmentWithReminder {
             ></textarea>
           </label>
 
-          <div class="settings-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 16px;">
-            <label class="field" style="flex-direction: row; align-items: center; gap: 8px;">
+          <div class="settings-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 16px; align-items: center;">
+            <label class="check-field">
               <input type="checkbox" name="automationEnabled" [(ngModel)]="settings.automationEnabled" />
               <span>Automação ativa (job a cada 10 min)</span>
             </label>
 
-            <label class="field">
+            <label class="field" style="margin-bottom: 0;">
               Segundo lembrete (horas)
               <input name="secondReminderHours" type="number" min="1" max="168" [(ngModel)]="settings.secondReminderHours" />
             </label>
 
-            <label class="field" style="flex-direction: row; align-items: center; gap: 8px;">
+            <label class="check-field">
               <input type="checkbox" name="autoCancelOnWebhook" [(ngModel)]="settings.autoCancelOnWebhook" />
               <span>Cancelar consulta automaticamente via webhook</span>
             </label>
 
-            <label class="field">
+            <label class="field" style="margin-bottom: 0;">
               Token de verificação do Webhook
               <input name="webhookVerifyToken" type="text" [(ngModel)]="settings.webhookVerifyToken" placeholder="Ex.: appclin-wh-2026" />
             </label>

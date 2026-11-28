@@ -198,7 +198,7 @@ import { ProfessionalResponseDto } from '../../../models/catalog.models';
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
           <h2 style="margin: 0;">Guias TISS</h2>
           <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <select [(ngModel)]="batchInsurerId" name="batchInsurerId" style="min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px;">
+            <select [(ngModel)]="batchInsurerId" name="batchInsurerId" style="min-height: 36px; min-width: 230px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px;">
               <option value="">Convênio para Lote XML...</option>
               @for (ins of insurers(); track ins.id) {
                 <option [value]="ins.id">{{ ins.tradeName }}</option>
@@ -386,6 +386,9 @@ import { ProfessionalResponseDto } from '../../../models/catalog.models';
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
       gap: 12px;
       align-items: end;
+    }
+    .patients-card {
+      padding: 20px;
     }
     .empty-note {
       color: var(--muted);

@@ -38,7 +38,7 @@ import { ProfessionalResponseDto } from '../../../models/catalog.models';
         <h2>Nova Regra de Repasse Médico</h2>
         <form class="mgr-form-grid" (ngSubmit)="createRule()">
           <label class="field">
-            Profissional (opcional = padrão clínica)
+            Profissional (padrão clínica)
             <select [(ngModel)]="newRule.doctorId" name="ruleDoctor">
               <option value="">Padrão da Clínica</option>
               @for (doc of doctors(); track doc.id) {

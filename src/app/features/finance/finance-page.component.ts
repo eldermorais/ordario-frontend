@@ -1,4 +1,4 @@
-import { Component, OnInit, effect, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -12,6 +12,7 @@ import { ChargeDetailModalComponent } from './components/charge-detail-modal.com
 import { ChargeCreateDrawerComponent } from './components/charge-create-drawer.component';
 import { CashRegisterPanelComponent } from './components/cash-register-panel.component';
 import { TissBillingPanelComponent } from './components/tiss-billing-panel.component';
+import { FiscalInvoicesPanelComponent } from './components/fiscal-invoices-panel.component';
 import {
   CHARGE_STATUS_LABELS,
   ChargeResponseDto,
@@ -46,7 +47,8 @@ interface FinanceTableRow {
     ChargeDetailModalComponent,
     ChargeCreateDrawerComponent,
     CashRegisterPanelComponent,
-    TissBillingPanelComponent
+    TissBillingPanelComponent,
+    FiscalInvoicesPanelComponent
   ],
   styles: [`
     .finance-metrics > div {
@@ -214,12 +216,23 @@ interface FinanceTableRow {
         >
           Convênios & TISS
         </button>
+        <button
+          role="tab"
+          id="tab-finance-invoices"
+          [attr.aria-selected]="activeTab() === 'invoices'"
+          [class.active]="activeTab() === 'invoices'"
+          (click)="activeTab.set('invoices')"
+        >
+          Notas Fiscais
+        </button>
       </div>
 
       @if (activeTab() === 'cash-register') {
         <app-cash-register-panel [unitId]="context.selectedUnitId()" />
       } @else if (activeTab() === 'tiss') {
         <app-tiss-billing-panel [unitId]="context.selectedUnitId()" />
+      } @else if (activeTab() === 'invoices') {
+        <app-fiscal-invoices-panel [charges]="allCharges()" />
       } @else {
       <!-- Filtros Administrativos -->
       <div class="patient-list-toolbar" style="margin-bottom: 12px; align-items: flex-end; flex-wrap: wrap;">
@@ -440,9 +453,14 @@ export class FinancePageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  readonly activeTab = signal<'charges' | 'cash-register' | 'tiss'>('charges');
+  readonly activeTab = signal<'charges' | 'cash-register' | 'tiss' | 'invoices'>('charges');
   readonly metrics = signal<FinanceMetricsDto | null>(null);
   readonly allRows = signal<FinanceTableRow[]>([]);
+  readonly allCharges = computed(() =>
+    this.allRows()
+      .map((r) => r.charge)
+      .filter((c): c is ChargeResponseDto => Boolean(c))
+  );
   readonly filteredRows = signal<FinanceTableRow[]>([]);
   readonly isLoading = signal(false);
 

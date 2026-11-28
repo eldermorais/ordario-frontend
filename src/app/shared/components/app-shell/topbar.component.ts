@@ -17,9 +17,12 @@ import { AvatarComponent } from '../avatar/avatar.component';
       <div class="clinic">
         <app-icon name="reception" [size]="20" />
         @if (isSuperAdmin()) {
-          <span style="font-weight: 600; color: var(--ink);">Plataforma Ordário · Gestão SaaS</span>
+          <span class="clinic-brand-name">Plataforma Ordário · Gestão SaaS</span>
         } @else {
-          <span style="font-weight: 600; color: var(--ink);">
+          <span
+            class="clinic-brand-name"
+            [title]="tenantTheme.brandName() !== 'Ordário' ? tenantTheme.brandName() : (context.clinic()?.name || context.clinic()?.tradeName || context.clinic()?.legalName || 'Ordário')"
+          >
             {{ tenantTheme.brandName() !== 'Ordário' ? tenantTheme.brandName() : (context.clinic()?.name || context.clinic()?.tradeName || context.clinic()?.legalName || 'Ordário') }}
           </span>
           <span class="divider"></span>

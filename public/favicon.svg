@@ -1,1 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#17665b"/><path d="M20 10v20M10 20h20" stroke="white" stroke-width="6" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="ordarioBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#197a6d" />
+      <stop offset="50%" stop-color="#17665b" />
+      <stop offset="100%" stop-color="#0e4b42" />
+    </linearGradient>
+    <linearGradient id="crossGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#d6f4ec" />
+    </linearGradient>
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#072b26" flood-opacity="0.35" />
+    </filter>
+  </defs>
+
+  <!-- Background squircle -->
+  <rect width="48" height="48" rx="13" fill="url(#ordarioBg)" />
+  <rect x="1" y="1" width="46" height="46" rx="12" stroke="#ffffff" stroke-opacity="0.15" stroke-width="1.5" />
+
+  <!-- Outer "O" ring / Clinical orbit -->
+  <circle cx="24" cy="24" r="14.5" stroke="#48b7a4" stroke-width="3" stroke-opacity="0.65" stroke-dasharray="72 20" stroke-linecap="round" />
+
+  <!-- Central Medical Cross -->
+  <g filter="url(#softGlow)">
+    <!-- Vertical bar -->
+    <rect x="21" y="14" width="6" height="20" rx="3" fill="url(#crossGlow)" />
+    <!-- Horizontal bar -->
+    <rect x="14" y="21" width="20" height="6" rx="3" fill="url(#crossGlow)" />
+    <!-- Core dot accent -->
+    <circle cx="24" cy="24" r="2" fill="#17665b" />
+  </g>
+</svg>

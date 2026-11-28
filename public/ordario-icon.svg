@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="iconBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1f8b7c" />
+      <stop offset="45%" stop-color="#17665b" />
+      <stop offset="100%" stop-color="#0a3f37" />
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5eead4" />
+      <stop offset="60%" stop-color="#2dd4bf" />
+      <stop offset="100%" stop-color="#0f766e" />
+    </linearGradient>
+    <linearGradient id="crossGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#d1fae5" />
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="16" stdDeviation="24" flood-color="#05241f" flood-opacity="0.45" />
+    </filter>
+  </defs>
+
+  <!-- Base container -->
+  <rect width="512" height="512" rx="128" fill="url(#iconBg)" filter="url(#shadow)" />
+  <rect x="8" y="8" width="496" height="496" rx="120" stroke="#ffffff" stroke-opacity="0.12" stroke-width="6" />
+
+  <!-- Harmonic "O" Ring of Care -->
+  <circle cx="256" cy="256" r="150" stroke="url(#ringGrad)" stroke-width="26" stroke-linecap="round" stroke-dasharray="720 180" />
+
+  <!-- Cross Glow & Geometry -->
+  <g filter="url(#shadow)">
+    <!-- Vertical Cross Element -->
+    <rect x="226" y="156" width="60" height="200" rx="30" fill="url(#crossGrad)" />
+    <!-- Horizontal Cross Element -->
+    <rect x="156" y="226" width="200" height="60" rx="30" fill="url(#crossGrad)" />
+    <!-- Central Node -->
+    <circle cx="256" cy="256" r="18" fill="#17665b" />
+  </g>
+</svg>

@@ -19,7 +19,7 @@ interface NavItem {
     <aside class="sidebar" [class.mobile-open]="mobileMenuOpen()">
       <a class="brand" [routerLink]="isSuperAdmin() ? '/plataforma' : '/agenda'" [attr.aria-label]="tenantTheme.brandName() + ' Início'" (click)="closeMobileMenu()">
         @if (tenantTheme.logoUrl(); as logo) {
-          <img [src]="logo" [alt]="tenantTheme.brandName()" style="max-height: 34px; max-width: 160px; object-fit: contain;" />
+          <img [src]="logo" [alt]="tenantTheme.brandName()" class="brand-logo-img" />
         } @else {
           <span class="brandmark">
             @if (tenantTheme.iconUrl(); as icon) {
@@ -28,7 +28,9 @@ interface NavItem {
               <app-icon name="plus" [size]="20" />
             }
           </span>
-          {{ tenantTheme.brandName() }}
+          <span class="brand-text" [title]="tenantTheme.brandName()">
+            {{ tenantTheme.brandName() }}
+          </span>
         }
       </a>
 
@@ -69,9 +71,9 @@ interface NavItem {
 
       <div class="sidebar-bottom">
         <span class="prototype-dot"></span>
-        <div>
-          <strong>{{ tenantTheme.brandName() }}</strong>
-          <small>{{ tenantTheme.brandSubtitle() }}</small>
+        <div class="sidebar-bottom-info">
+          <strong [title]="tenantTheme.brandName()">{{ tenantTheme.brandName() }}</strong>
+          <small [title]="tenantTheme.brandSubtitle()">{{ tenantTheme.brandSubtitle() }}</small>
           @if (tenantTheme.showPoweredBy() && tenantTheme.brandName() !== 'Ordário') {
             <small style="opacity: 0.72; font-size: 10px;">Powered by Ordário</small>
           }

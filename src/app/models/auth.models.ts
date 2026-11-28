@@ -1,4 +1,4 @@
-export type UserRole = 'ADMIN' | 'RECEPTIONIST' | 'DOCTOR';
+export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'RECEPTIONIST' | 'DOCTOR';
 
 export interface LoginRequestDto {
   email: string;
@@ -7,7 +7,7 @@ export interface LoginRequestDto {
 
 export interface UserResponseDto {
   id: string;
-  clinicId: string;
+  clinicId?: string | null;
   name: string;
   email: string;
   role: UserRole;

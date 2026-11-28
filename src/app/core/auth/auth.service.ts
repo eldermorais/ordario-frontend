@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Observable, tap } from 'rxjs';
 import { LoginRequestDto, LoginResponseDto, UserResponseDto, UserRole } from '../../models/auth.models';
+import { TenantThemeService } from '../theme/tenant-theme.service';
 
 const TOKEN_KEY = 'appclin_token';
 const USER_KEY = 'appclin_user';
@@ -22,25 +23,29 @@ function getSavedUser(): UserResponseDto | null {
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly tenantTheme = inject(TenantThemeService);
 
   readonly token = signal<string | null>(localStorage.getItem(TOKEN_KEY));
   readonly currentUser = signal<UserResponseDto | null>(getSavedUser());
 
   readonly isAuthenticated = computed(() => !!this.token());
   readonly userRole = computed(() => this.currentUser()?.role ?? null);
+  readonly isSuperAdmin = computed(() => this.currentUser()?.role === 'SUPER_ADMIN');
   readonly isAdmin = computed(() => this.currentUser()?.role === 'ADMIN');
   readonly isDoctor = computed(() => this.currentUser()?.role === 'DOCTOR');
   readonly isReceptionist = computed(() => this.currentUser()?.role === 'RECEPTIONIST');
 
   login(credentials: LoginRequestDto): Observable<LoginResponseDto> {
     return this.http.post<LoginResponseDto>('/api/auth/login', credentials).pipe(
-      tap((res) => {
-        localStorage.setItem(TOKEN_KEY, res.token);
-        localStorage.setItem(USER_KEY, JSON.stringify(res.user));
-        this.token.set(res.token);
-        this.currentUser.set(res.user);
-      })
+      tap((res) => this.completeSession(res))
     );
+  }
+
+  completeSession(res: LoginResponseDto): void {
+    localStorage.setItem(TOKEN_KEY, res.token);
+    localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+    this.token.set(res.token);
+    this.currentUser.set(res.user);
   }
 
   loadCurrentUser(): Observable<UserResponseDto> {
@@ -57,6 +62,7 @@ export class AuthService {
     localStorage.removeItem(USER_KEY);
     this.token.set(null);
     this.currentUser.set(null);
+    this.tenantTheme.resetTheme();
     this.router.navigate(['/login']);
   }
 

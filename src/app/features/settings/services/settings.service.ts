@@ -8,6 +8,8 @@ import {
   UserUpdateDto
 } from '../../../models/auth.models';
 import {
+  ClinicBrandingDto,
+  ClinicBrandingUpdateDto,
   ClinicResponseDto,
   ClinicUpdateDto,
   UnitRequestDto,
@@ -33,6 +35,39 @@ export class SettingsService {
 
   updateClinic(id: string, dto: ClinicUpdateDto): Observable<ClinicResponseDto> {
     return this.http.put<ClinicResponseDto>(`/api/clinic/${id}`, dto);
+  }
+
+  // --- Identidade Visual (White-Label) ---
+  getBranding(): Observable<ClinicBrandingDto> {
+    return this.http.get<ClinicBrandingDto>('/api/clinic/branding');
+  }
+
+  updateBranding(dto: ClinicBrandingUpdateDto): Observable<ClinicBrandingDto> {
+    return this.http.put<ClinicBrandingDto>('/api/clinic/branding', dto);
+  }
+
+  uploadBrandingLogo(file: File): Observable<ClinicBrandingDto> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<ClinicBrandingDto>('/api/clinic/branding/logo', formData);
+  }
+
+  deleteBrandingLogo(): Observable<ClinicBrandingDto> {
+    return this.http.delete<ClinicBrandingDto>('/api/clinic/branding/logo');
+  }
+
+  uploadBrandingIcon(file: File): Observable<ClinicBrandingDto> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<ClinicBrandingDto>('/api/clinic/branding/icon', formData);
+  }
+
+  deleteBrandingIcon(): Observable<ClinicBrandingDto> {
+    return this.http.delete<ClinicBrandingDto>('/api/clinic/branding/icon');
+  }
+
+  resetBranding(): Observable<ClinicBrandingDto> {
+    return this.http.post<ClinicBrandingDto>('/api/clinic/branding/reset', {});
   }
 
   // --- Usuários ---

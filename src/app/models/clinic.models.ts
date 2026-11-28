@@ -9,6 +9,27 @@ export interface AddressDto {
   zipCode?: string;
 }
 
+export interface ClinicBrandingDto {
+  clinicId: string;
+  slug: string;
+  brandName: string;
+  brandSubtitle?: string | null;
+  primaryColor: string;
+  primaryDarkColor: string;
+  logoUrl?: string | null;
+  iconUrl?: string | null;
+  showPoweredBy: boolean;
+  whiteLabelEnabled: boolean;
+}
+
+export interface ClinicBrandingUpdateDto {
+  slug?: string;
+  brandName?: string;
+  brandSubtitle?: string | null;
+  primaryColor?: string;
+  showPoweredBy?: boolean;
+}
+
 export interface ClinicResponseDto {
   id: string;
   name: string;
@@ -18,6 +39,7 @@ export interface ClinicResponseDto {
   phone?: string;
   email?: string;
   version?: number;
+  branding?: ClinicBrandingDto | null;
 }
 
 export interface ClinicUpdateDto {

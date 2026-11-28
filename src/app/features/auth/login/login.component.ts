@@ -1,23 +1,32 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../../core/auth/auth.service';
+import { LAST_SLUG_KEY, TenantThemeService } from '../../../core/theme/tenant-theme.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, IconComponent],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, IconComponent],
   template: `
     <div class="login-wrapper">
       <div class="login-card">
         <div class="login-header">
-          <div class="brand-badge">
-            <app-icon name="plus" [size]="24" />
-          </div>
-          <h1>AppClin</h1>
-          <p>Gestão Integrada de Clínicas e Consultórios</p>
+          @if (tenantTheme.logoUrl(); as logo) {
+            <img [src]="logo" [alt]="tenantTheme.brandName()" style="max-height: 52px; max-width: 220px; object-fit: contain; margin-bottom: 12px;" />
+          } @else {
+            <div class="brand-badge">
+              @if (tenantTheme.iconUrl(); as icon) {
+                <img [src]="icon" [alt]="tenantTheme.brandName()" style="width: 28px; height: 28px; object-fit: contain; border-radius: 6px;" />
+              } @else {
+                <app-icon name="plus" [size]="24" />
+              }
+            </div>
+          }
+          <h1>{{ tenantTheme.brandName() }}</h1>
+          <p>{{ tenantTheme.brandSubtitle() === 'Gestão Clínica' ? 'Gestão Integrada de Clínicas e Consultórios' : tenantTheme.brandSubtitle() }}</p>
         </div>
 
         @if (errorMessage()) {
@@ -70,6 +79,13 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
             }
           </button>
         </form>
+
+        <div style="margin-top: 18px; text-align: center; font-size: 13px; color: var(--muted);">
+          Ainda não usa o AppClin?
+          <a routerLink="/cadastro" style="color: var(--primary); font-weight: 600; text-decoration: none;">
+            Cadastre sua clínica gratuitamente
+          </a>
+        </div>
 
         <div class="demo-hints">
           <strong>Contas de Demonstração / Homologação:</strong>
@@ -178,10 +194,25 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
     }
   `]
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  readonly tenantTheme = inject(TenantThemeService);
+
+  ngOnInit(): void {
+    const slugFromQuery = this.route.snapshot.queryParams['clinic'];
+    let lastSlug: string | null = null;
+    try {
+      lastSlug = localStorage.getItem(LAST_SLUG_KEY);
+    } catch {
+      lastSlug = null;
+    }
+    const slug = slugFromQuery || lastSlug;
+    if (slug) {
+      this.tenantTheme.loadPublicBrandingBySlug(slug);
+    }
+  }
 
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
@@ -221,10 +252,10 @@ export class LoginComponent {
         const returnUrl = this.route.snapshot.queryParams['returnUrl'];
         if (returnUrl) {
           this.router.navigateByUrl(returnUrl);
+        } else if (res.user.role === 'SUPER_ADMIN') {
+          this.router.navigate(['/plataforma']);
         } else if (res.user.role === 'DOCTOR') {
           this.router.navigate(['/atendimento']);
-        } else if (res.user.role === 'ADMIN') {
-          this.router.navigate(['/agenda']);
         } else {
           this.router.navigate(['/agenda']);
         }

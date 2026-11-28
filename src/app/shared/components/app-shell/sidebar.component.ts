@@ -1,6 +1,7 @@
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { TenantThemeService } from '../../../core/theme/tenant-theme.service';
 import { IconComponent } from '../icon/icon.component';
 
 interface NavItem {
@@ -16,11 +17,19 @@ interface NavItem {
   imports: [RouterLink, RouterLinkActive, IconComponent],
   template: `
     <aside class="sidebar" [class.mobile-open]="mobileMenuOpen()">
-      <a class="brand" routerLink="/agenda" aria-label="AppClin Início" (click)="closeMobileMenu()">
-        <span class="brandmark">
-          <app-icon name="plus" [size]="20" />
-        </span>
-        AppClin
+      <a class="brand" [routerLink]="isSuperAdmin() ? '/plataforma' : '/agenda'" [attr.aria-label]="tenantTheme.brandName() + ' Início'" (click)="closeMobileMenu()">
+        @if (tenantTheme.logoUrl(); as logo) {
+          <img [src]="logo" [alt]="tenantTheme.brandName()" style="max-height: 34px; max-width: 160px; object-fit: contain;" />
+        } @else {
+          <span class="brandmark">
+            @if (tenantTheme.iconUrl(); as icon) {
+              <img [src]="icon" [alt]="tenantTheme.brandName()" style="width: 22px; height: 22px; object-fit: contain; border-radius: 4px;" />
+            } @else {
+              <app-icon name="plus" [size]="20" />
+            }
+          </span>
+          {{ tenantTheme.brandName() }}
+        }
       </a>
 
       <button
@@ -33,7 +42,7 @@ interface NavItem {
         <app-icon [name]="mobileMenuOpen() ? 'close' : 'menu'" [size]="22" />
       </button>
 
-      <div class="workspace-label">GESTÃO DA CLÍNICA</div>
+      <div class="workspace-label">{{ isSuperAdmin() ? 'PLATAFORMA SAAS' : 'GESTÃO DA CLÍNICA' }}</div>
 
       @if (mobileMenuOpen()) {
         <div class="sidebar-backdrop" (click)="closeMobileMenu()"></div>
@@ -61,8 +70,11 @@ interface NavItem {
       <div class="sidebar-bottom">
         <span class="prototype-dot"></span>
         <div>
-          <strong>AppClin</strong>
-          <small>Gestão Clínica</small>
+          <strong>{{ tenantTheme.brandName() }}</strong>
+          <small>{{ tenantTheme.brandSubtitle() }}</small>
+          @if (tenantTheme.showPoweredBy() && tenantTheme.brandName() !== 'AppClin') {
+            <small style="opacity: 0.72; font-size: 10px;">Powered by AppClin</small>
+          }
         </div>
       </div>
     </aside>
@@ -70,7 +82,9 @@ interface NavItem {
 })
 export class SidebarComponent {
   readonly auth = inject(AuthService);
+  readonly tenantTheme = inject(TenantThemeService);
   readonly mobileMenuOpen = signal<boolean>(false);
+  readonly isSuperAdmin = computed(() => this.auth.currentUser()?.role === 'SUPER_ADMIN');
 
   toggleMobileMenu(): void {
     this.mobileMenuOpen.update(open => !open);
@@ -89,6 +103,12 @@ export class SidebarComponent {
 
   readonly navItems = computed<NavItem[]>(() => {
     const role = this.auth.currentUser()?.role;
+
+    if (role === 'SUPER_ADMIN') {
+      return [
+        { label: 'Painel da Plataforma', icon: 'chart', route: '/plataforma' }
+      ];
+    }
 
     if (role === 'DOCTOR') {
       return [

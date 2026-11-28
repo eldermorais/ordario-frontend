@@ -6,6 +6,7 @@ import { PatientsService } from '../../patients/services/patients.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { AuthService } from '../../../core/auth/auth.service';
+import { TenantThemeService } from '../../../core/theme/tenant-theme.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { QrCodeComponent } from '../../../shared/components/qr-code/qr-code.component';
 import { PATIENT_SEX_LABELS, PatientResponseDto, PatientSex } from '../../../models/patient.models';
@@ -93,23 +94,28 @@ interface OfficialRouteGroup {
                   <!-- Cabeçalho Oficial -->
                   <div class="document-paper-header rx-official-header">
                     <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap;">
-                      <div style="text-align: left;">
-                        <p class="rx-official-clinic">
-                          {{ doc.clinicName || 'AppClin Clínica Médica' }} · {{ doc.unitName || 'Unidade Central' }}
-                        </p>
-                        <h1 class="rx-official-title">
-                          {{ effectiveRxType() === 'SIMPLE' ? doc.title : rxMeta().officialHeader }}
-                        </h1>
-                        @if (doc.validUntil) {
-                          <p class="rx-official-validity">
-                            Validade: até <strong>{{ doc.validUntil | date:'dd/MM/yyyy' }}</strong>
-                            @if (effectiveRxType() === 'ANTIMICROBIAL') {
-                              <span>(10 dias — RDC Anvisa nº 471/2021)</span>
-                            } @else {
-                              <span>(30 dias — Portaria SVS/MS nº 344/1998)</span>
-                            }
-                          </p>
+                      <div style="text-align: left; display: flex; align-items: flex-start; gap: 12px;">
+                        @if (tenantTheme.logoUrl(); as logo) {
+                          <img [src]="logo" [alt]="doc.clinicName || 'Logo'" style="max-height: 44px; max-width: 140px; object-fit: contain;" />
                         }
+                        <div>
+                          <p class="rx-official-clinic">
+                            {{ doc.clinicName || tenantTheme.brandName() || 'AppClin Clínica Médica' }} · {{ doc.unitName || 'Unidade Central' }}
+                          </p>
+                          <h1 class="rx-official-title">
+                            {{ effectiveRxType() === 'SIMPLE' ? doc.title : rxMeta().officialHeader }}
+                          </h1>
+                          @if (doc.validUntil) {
+                            <p class="rx-official-validity">
+                              Validade: até <strong>{{ doc.validUntil | date:'dd/MM/yyyy' }}</strong>
+                              @if (effectiveRxType() === 'ANTIMICROBIAL') {
+                                <span>(10 dias — RDC Anvisa nº 471/2021)</span>
+                              } @else {
+                                <span>(30 dias — Portaria SVS/MS nº 344/1998)</span>
+                              }
+                            </p>
+                          }
+                        </div>
                       </div>
 
                       <div class="rx-official-badges">
@@ -308,11 +314,16 @@ interface OfficialRouteGroup {
               <div class="document-print-layout">
                 <div class="document-paper-header" style="border-bottom: 2px solid var(--ink); padding-bottom: 16px; margin-bottom: 24px;">
                   <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-                    <div>
-                      <p style="margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px;">
-                        {{ doc.clinicName || 'AppClin Clínica Médica' }} · {{ doc.unitName || 'Unidade Central' }}
-                      </p>
-                      <h1 style="margin: 8px 0 0; font-size: 24px; color: var(--ink);">{{ doc.title }}</h1>
+                    <div style="display: flex; align-items: flex-start; gap: 14px;">
+                      @if (tenantTheme.logoUrl(); as logo) {
+                        <img [src]="logo" [alt]="doc.clinicName || 'Logo'" style="max-height: 44px; max-width: 140px; object-fit: contain;" />
+                      }
+                      <div>
+                        <p style="margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px;">
+                          {{ doc.clinicName || tenantTheme.brandName() || 'AppClin Clínica Médica' }} · {{ doc.unitName || 'Unidade Central' }}
+                        </p>
+                        <h1 style="margin: 8px 0 0; font-size: 24px; color: var(--ink);">{{ doc.title }}</h1>
+                      </div>
                     </div>
                     <span class="badge" [class.status-1]="doc.status === 'COMPLETED'" [class.status-4]="doc.status === 'CANCELLED'" style="font-size: 12px; font-weight: 700;">
                       {{ getStatusLabel(doc.status).toUpperCase() }}
@@ -754,6 +765,7 @@ export class DocumentPrintPreviewComponent {
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(DialogService);
   private readonly auth = inject(AuthService);
+  readonly tenantTheme = inject(TenantThemeService);
 
   readonly document = input<DocumentResponseDto | null>(null);
   readonly recipientPatient = signal<PatientResponseDto | null>(null);

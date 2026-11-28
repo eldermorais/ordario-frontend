@@ -10,6 +10,11 @@ export const routes: Routes = [
       import('./features/auth/login/login.component').then((m) => m.LoginComponent)
   },
   {
+    path: 'cadastro',
+    loadComponent: () =>
+      import('./features/auth/onboarding/clinic-onboarding.component').then((m) => m.ClinicOnboardingComponent)
+  },
+  {
     path: '403',
     loadComponent: () =>
       import('./features/auth/forbidden/forbidden.component').then((m) => m.ForbiddenComponent)
@@ -124,6 +129,12 @@ export const routes: Routes = [
     canActivate: [authGuard, roleGuard(['ADMIN'])],
     loadComponent: () =>
       import('./features/settings/settings-page.component').then((m) => m.SettingsPageComponent)
+  },
+  {
+    path: 'plataforma',
+    canActivate: [authGuard, roleGuard(['SUPER_ADMIN'])],
+    loadComponent: () =>
+      import('./features/platform/platform-tenants-page.component').then((m) => m.PlatformTenantsPageComponent)
   },
 
   // Redirecionamento Padrão

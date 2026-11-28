@@ -57,7 +57,7 @@ export class AppComponent {
 
   readonly isLoginPage = computed(() => {
     const url = this.currentUrl() || this.router.url;
-    return !this.auth.isAuthenticated() || url.includes('/login') || url.startsWith('/validar');
+    return !this.auth.isAuthenticated() || url.includes('/login') || url.startsWith('/cadastro') || url.startsWith('/validar');
   });
 
   constructor() {
@@ -70,8 +70,8 @@ export class AppComponent {
           });
         }
         
-        // Se não tiver carregado os dados da clínica (unidades, etc), carrega
-        if (!this.clinicContext.clinic()) {
+        // Se não tiver carregado os dados da clínica (unidades, etc), carrega (exceto SUPER_ADMIN)
+        if (!this.auth.isSuperAdmin() && !this.clinicContext.clinic()) {
           this.clinicContext.loadContext().subscribe({
             error: (err) => console.error('Erro ao carregar contexto clínico', err)
           });

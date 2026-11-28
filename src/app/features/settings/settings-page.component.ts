@@ -28,8 +28,9 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
 import { IntegrationsSettingsPanelComponent } from './integrations-settings-panel.component';
+import { BrandingSettingsPanelComponent } from './branding-settings-panel.component';
 
-export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 'users' | 'integrations';
+export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'procedures' | 'users' | 'integrations';
 
 @Component({
   selector: 'app-settings-page',
@@ -40,7 +41,8 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
     IconComponent,
     AvatarComponent,
     DrawerComponent,
-    IntegrationsSettingsPanelComponent
+    IntegrationsSettingsPanelComponent,
+    BrandingSettingsPanelComponent
   ],
   template: `
     <!-- Cabeçalho da Página -->
@@ -96,6 +98,18 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
       >
         <app-icon [name]="'clinic'" [size]="18" />
         Dados da Clínica
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        class="settings-tab-btn"
+        [attr.aria-selected]="activeTab() === 'branding'"
+        [class.active]="activeTab() === 'branding'"
+        (click)="setTab('branding')"
+      >
+        <app-icon [name]="'edit'" [size]="18" />
+        Identidade Visual
       </button>
 
       <button
@@ -559,6 +573,10 @@ export type SettingsTab = 'clinic' | 'units' | 'professionals' | 'procedures' | 
           </div>
         </section>
       </div>
+    }
+
+    @if (activeTab() === 'branding') {
+      <app-branding-settings-panel />
     }
 
     @if (activeTab() === 'integrations') {

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ClinicContextService } from '../../../core/context/clinic-context.service';
 import { CommandPaletteService } from '../../../core/services/command-palette.service';
+import { TenantThemeService } from '../../../core/theme/tenant-theme.service';
 import { IconComponent } from '../icon/icon.component';
 import { AvatarComponent } from '../avatar/avatar.component';
 
@@ -15,44 +16,50 @@ import { AvatarComponent } from '../avatar/avatar.component';
     <header class="topbar">
       <div class="clinic">
         <app-icon name="reception" [size]="20" />
-        <span style="font-weight: 600; color: var(--ink);">
-          {{ context.clinic()?.name || context.clinic()?.tradeName || context.clinic()?.legalName || 'AppClin' }}
-        </span>
-        <span class="divider"></span>
-        <label class="unit-context">
-          <span class="sr-only">Unidade Operacional</span>
-          <select
-            id="unit-selector"
-            aria-label="Unidade Operacional"
-            [ngModel]="context.selectedUnitId()"
-            (ngModelChange)="onUnitSelect($event)"
-          >
-            @if (!context.selectedUnitId()) {
-              <option value="" disabled>Selecione uma unidade</option>
-            }
-            @for (unit of context.units(); track unit.id) {
-              <option [value]="unit.id">
-                {{ unit.name }}{{ unit.active ? '' : ' · Inativa (histórico)' }}
-              </option>
-            }
-          </select>
-        </label>
+        @if (isSuperAdmin()) {
+          <span style="font-weight: 600; color: var(--ink);">Plataforma AppClin · Gestão SaaS</span>
+        } @else {
+          <span style="font-weight: 600; color: var(--ink);">
+            {{ tenantTheme.brandName() !== 'AppClin' ? tenantTheme.brandName() : (context.clinic()?.name || context.clinic()?.tradeName || context.clinic()?.legalName || 'AppClin') }}
+          </span>
+          <span class="divider"></span>
+          <label class="unit-context">
+            <span class="sr-only">Unidade Operacional</span>
+            <select
+              id="unit-selector"
+              aria-label="Unidade Operacional"
+              [ngModel]="context.selectedUnitId()"
+              (ngModelChange)="onUnitSelect($event)"
+            >
+              @if (!context.selectedUnitId()) {
+                <option value="" disabled>Selecione uma unidade</option>
+              }
+              @for (unit of context.units(); track unit.id) {
+                <option [value]="unit.id">
+                  {{ unit.name }}{{ unit.active ? '' : ' · Inativa (histórico)' }}
+                </option>
+              }
+            </select>
+          </label>
+        }
       </div>
 
       <div class="profile">
         @if (auth.currentUser(); as user) {
-          <button
-            type="button"
-            id="btn-open-command-palette"
-            class="topbar-search-trigger"
-            aria-label="Busca rápida e atalhos (Ctrl+K)"
-            (click)="commandPalette.open()"
-          >
-            <app-icon name="search" [size]="15" />
-            <span class="topbar-search-label">Buscar paciente ou ir para...</span>
-            <span class="topbar-search-label-mobile">Buscar</span>
-            <kbd class="topbar-search-kbd">Ctrl+K</kbd>
-          </button>
+          @if (!isSuperAdmin()) {
+            <button
+              type="button"
+              id="btn-open-command-palette"
+              class="topbar-search-trigger"
+              aria-label="Busca rápida e atalhos (Ctrl+K)"
+              (click)="commandPalette.open()"
+            >
+              <app-icon name="search" [size]="15" />
+              <span class="topbar-search-label">Buscar paciente ou ir para...</span>
+              <span class="topbar-search-label-mobile">Buscar</span>
+              <kbd class="topbar-search-kbd">Ctrl+K</kbd>
+            </button>
+          }
           <app-avatar [initials]="userInitials()" [color]="userColor()" size="small" />
           <div>
             <strong>{{ user.name }}</strong>
@@ -76,6 +83,9 @@ export class TopbarComponent {
   readonly auth = inject(AuthService);
   readonly context = inject(ClinicContextService);
   readonly commandPalette = inject(CommandPaletteService);
+  readonly tenantTheme = inject(TenantThemeService);
+
+  readonly isSuperAdmin = computed(() => this.auth.currentUser()?.role === 'SUPER_ADMIN');
 
   readonly userInitials = computed(() => {
     const rawName = (this.auth.currentUser()?.name || 'U')
@@ -98,6 +108,7 @@ export class TopbarComponent {
   readonly roleLabel = computed(() => {
     const user = this.auth.currentUser();
     const role = user?.role;
+    if (role === 'SUPER_ADMIN') return 'SuperAdmin';
     if (role === 'ADMIN') return 'Administrador';
     if (role === 'DOCTOR') {
       const prof = user?.professionalName?.trim();

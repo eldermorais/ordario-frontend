@@ -547,17 +547,17 @@ interface OfficialRouteGroup {
           }
         </div>
 
-        <!-- Seção de Ações do Autor (Oculta na Impressão) -->
-        @if (doc.status === 'COMPLETED' && canPerformAuthorActions()) {
+        <!-- Seção de Ações do Documento (Oculta na Impressão) -->
+        @if (doc.status === 'COMPLETED') {
           <section class="clinical-section document-operations no-print" style="margin-top: 20px; padding: 20px; background: white; border-radius: 8px; border: 1px solid var(--line);">
-            <h3 style="margin: 0 0 12px; font-size: 16px;">Ações do Autor</h3>
+            <h3 style="margin: 0 0 12px; font-size: 16px;">Ações e Envio do Documento</h3>
             <p style="margin: 0 0 14px; font-size: 13px; color: var(--muted);">
               {{ isSigned() ? 'Assinatura eletrônica registrada' : 'Assinatura pendente' }} ·
               {{ isSentWhatsapp() ? 'Envio registrado via WhatsApp' : 'Envio pendente' }}
             </p>
 
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-              @if (!isSigned()) {
+              @if (canPerformAuthorActions() && !isSigned()) {
                 <button
                   type="button"
                   class="button primary"
@@ -567,7 +567,7 @@ interface OfficialRouteGroup {
                   <app-icon [name]="'lock'" [size]="16" />
                   {{ isSigning() ? 'Assinando documento...' : 'Assinar Digitalmente (PAdES)' }}
                 </button>
-              } @else if (hasSignedPdf()) {
+              } @else if (isSigned() && hasSignedPdf()) {
                 <button
                   type="button"
                   class="button secondary"
@@ -581,7 +581,7 @@ interface OfficialRouteGroup {
               <button
                 type="button"
                 class="button"
-                (click)="openSendPanel.set(true)"
+                (click)="openSendPanel.set(true); openEmailPanel.set(false)"
               >
                 <app-icon [name]="'send'" [size]="16" />
                 {{ isSentWhatsapp() ? 'Enviar novamente por WhatsApp' : 'Enviar por WhatsApp' }}
@@ -590,10 +590,21 @@ interface OfficialRouteGroup {
               <button
                 type="button"
                 class="button"
-                (click)="correct.emit(doc)"
+                (click)="openSendEmail()"
               >
-                Criar versão corrigida (retificação)
+                <app-icon [name]="'send'" [size]="16" />
+                Enviar por E-mail
               </button>
+
+              @if (canPerformAuthorActions()) {
+                <button
+                  type="button"
+                  class="button"
+                  (click)="correct.emit(doc)"
+                >
+                  Criar versão corrigida (retificação)
+                </button>
+              }
             </div>
 
             @if (openSendPanel()) {
@@ -648,15 +659,57 @@ interface OfficialRouteGroup {
               </div>
             }
 
+            @if (openEmailPanel()) {
+              <div style="margin-top: 20px; padding: 16px; background: #f8faf8; border: 1px solid var(--line); border-radius: 8px;">
+                <h4 style="margin: 0 0 10px; font-size: 14px;">Enviar Documento por E-mail</h4>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px;">
+                  <label class="field" style="font-size: 13px; margin-bottom: 0;">
+                    E-mail de destino *
+                    <input
+                      type="email"
+                      [(ngModel)]="emailRecipient"
+                      name="emailRecipient"
+                      placeholder="paciente@exemplo.com"
+                    />
+                  </label>
+                  <label class="field" style="font-size: 13px; margin-bottom: 0;">
+                    Modo de entrega
+                    <select [(ngModel)]="emailDeliveryMode" name="emailDeliveryMode">
+                      <option value="PDF_DIRECT">PDF em anexo (recomendado)</option>
+                      <option value="SECURE_LINK">Link Seguro LGPD (/validar/{{ doc.validationCode || '...' }})</option>
+                    </select>
+                  </label>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                  <button
+                    type="button"
+                    class="button primary compact"
+                    [disabled]="isSendingEmail() || !emailRecipient.trim().includes('@')"
+                    (click)="confirmSendEmail()"
+                  >
+                    {{ isSendingEmail() ? 'Enviando...' : 'Confirmar envio por E-mail' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="button compact"
+                    (click)="openEmailPanel.set(false)"
+                  >
+                    Fechar
+                  </button>
+                </div>
+              </div>
+            }
+
             @if (deliveries().length > 0) {
               <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line);">
-                <strong style="font-size: 13px;">Histórico de envios WhatsApp</strong>
+                <strong style="font-size: 13px;">Histórico de envios (WhatsApp e E-mail)</strong>
                 <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px;">
                   @for (delivery of deliveries(); track delivery.id) {
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; padding: 8px 10px; background: #f8fafc; border: 1px solid var(--line); border-radius: 6px;">
                       <div>
-                        <strong>{{ delivery.deliveryMode === 'PDF_DIRECT' ? 'PDF Direto' : 'Link Seguro LGPD' }}</strong>
-                        · {{ delivery.recipientPhone }} · {{ delivery.sentAt | date:'dd/MM/yyyy HH:mm' }}
+                        <strong>{{ delivery.channel === 'EMAIL' ? 'E-mail' : 'WhatsApp' }}</strong>
+                        · {{ delivery.deliveryMode === 'PDF_DIRECT' ? 'PDF Direto' : 'Link Seguro LGPD' }}
+                        · {{ delivery.recipientEmail || delivery.recipientPhone }} · {{ delivery.sentAt | date:'dd/MM/yyyy HH:mm' }}
                         <span style="color: var(--muted);">({{ delivery.providerCode }})</span>
                       </div>
                       <span class="badge" [class.status-1]="delivery.deliveryStatus === 'DELIVERED' || delivery.deliveryStatus === 'READ'" [class.status-4]="delivery.deliveryStatus === 'FAILED'">
@@ -668,10 +721,11 @@ interface OfficialRouteGroup {
               </div>
             }
 
-            <details style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line);">
-              <summary style="font-size: 14px; font-weight: 600; cursor: pointer; color: #ad3d3d;">
-                Cancelar documento
-              </summary>
+            @if (canPerformAuthorActions()) {
+              <details style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line);">
+                <summary style="font-size: 14px; font-weight: 600; cursor: pointer; color: #ad3d3d;">
+                  Cancelar documento
+                </summary>
               <div style="margin-top: 12px;">
                 <label class="field" style="margin-bottom: 10px;">
                   Justificativa do cancelamento *
@@ -687,6 +741,7 @@ interface OfficialRouteGroup {
                 </button>
               </div>
             </details>
+            }
           </section>
         }
       </div>
@@ -729,11 +784,15 @@ export class DocumentPrintPreviewComponent {
   });
 
   readonly openSendPanel = signal<boolean>(false);
+  readonly openEmailPanel = signal<boolean>(false);
   readonly recipientChecked = signal<boolean>(false);
   readonly isSendingWhatsapp = signal<boolean>(false);
+  readonly isSendingEmail = signal<boolean>(false);
   readonly isSentWhatsapp = signal<boolean>(false);
   readonly deliveries = signal<DocumentDeliveryResponseDto[]>([]);
   deliveryMode: DocumentDeliveryMode = 'SECURE_LINK';
+  emailDeliveryMode: DocumentDeliveryMode = 'PDF_DIRECT';
+  emailRecipient = '';
 
   readonly isCancelling = signal<boolean>(false);
   cancelReason: string = '';
@@ -895,6 +954,36 @@ export class DocumentPrintPreviewComponent {
       },
       error: (err) => {
         this.toast.show(err?.error?.detail || 'Erro ao baixar PDF assinado.');
+      }
+    });
+  }
+
+  openSendEmail(): void {
+    this.openSendPanel.set(false);
+    this.openEmailPanel.set(true);
+    if (!this.emailRecipient) {
+      this.emailRecipient = this.recipientPatient()?.email?.trim() || '';
+    }
+  }
+
+  confirmSendEmail(): void {
+    const doc = this.document();
+    const email = this.emailRecipient.trim();
+    if (!doc || !email.includes('@')) return;
+    this.isSendingEmail.set(true);
+    this.documentsService.sendDocumentEmail(doc.id, {
+      deliveryMode: this.emailDeliveryMode,
+      recipientEmail: email
+    }).subscribe({
+      next: (delivery) => {
+        this.isSendingEmail.set(false);
+        this.openEmailPanel.set(false);
+        this.deliveries.update((list) => [delivery, ...list]);
+        this.toast.show('Documento enviado por e-mail com sucesso.');
+      },
+      error: (err) => {
+        this.isSendingEmail.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao enviar documento por e-mail.');
       }
     });
   }

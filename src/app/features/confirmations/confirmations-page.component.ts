@@ -159,6 +159,16 @@ interface AppointmentWithReminder {
               Token de verificação do Webhook
               <input name="webhookVerifyToken" type="text" [(ngModel)]="settings.webhookVerifyToken" placeholder="Ex.: appclin-wh-2026" />
             </label>
+
+            <label class="check-field">
+              <input type="checkbox" name="emailEnabled" [(ngModel)]="settings.emailEnabled" />
+              <span>Habilitar envio de lembretes por E-mail</span>
+            </label>
+
+            <label class="field" style="margin-bottom: 0;">
+              Assunto padrão do E-mail
+              <input name="emailSubjectTemplate" type="text" [(ngModel)]="settings.emailSubjectTemplate" placeholder="Lembrete de consulta — {clinica} ({data} às {horario})" />
+            </label>
           </div>
 
           @if (settings.clinicId) {
@@ -371,6 +381,14 @@ interface AppointmentWithReminder {
                                 (click)="prepareReminder(row)"
                               >
                                 Preparar
+                              </button>
+                              <button
+                                type="button"
+                                class="table-action"
+                                [attr.data-confirm-send-email]="row.appointment.id"
+                                (click)="sendEmailReminder(row)"
+                              >
+                                Enviar E-mail
                               </button>
                             } @else {
                               <button
@@ -738,6 +756,21 @@ export class ConfirmationsPageComponent implements OnInit {
         if (err?.status !== 422) {
           this.toast.show(msg);
         }
+      }
+    });
+  }
+
+  sendEmailReminder(row: AppointmentWithReminder): void {
+    this.isSending.set(true);
+    this.confirmationsService.sendReminderByEmail(row.appointment.id).subscribe({
+      next: () => {
+        this.isSending.set(false);
+        this.toast.show('Lembrete enviado por e-mail com sucesso.');
+        this.loadAppointments();
+      },
+      error: (err) => {
+        this.isSending.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao enviar lembrete por e-mail.');
       }
     });
   }

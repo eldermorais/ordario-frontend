@@ -9,6 +9,8 @@ export interface ConfirmationSettingsDto {
   webhookVerifyToken?: string | null;
   autoCancelOnWebhook?: boolean;
   clinicId?: string | null;
+  emailEnabled?: boolean;
+  emailSubjectTemplate?: string | null;
 }
 
 export interface AutomationRunSummaryDto {
@@ -29,7 +31,8 @@ export interface ConfirmationReminderDto {
   ruleRevision: number;
   dedupeKey: string;
   recipientName: string;
-  recipientPhone: string;
+  recipientPhone: string | null;
+  recipientEmail?: string | null;
   recipientKind: string;
   message: string;
   state: 'prepared' | 'sent' | 'failed' | 'awaiting' | 'responded' | 'stale';

@@ -106,6 +106,13 @@ export class DocumentsService {
     return this.http.post<DocumentDeliveryResponseDto>(`/api/documents/${id}/send-whatsapp`, dto);
   }
 
+  sendDocumentEmail(
+    id: string,
+    dto: { deliveryMode: 'SECURE_LINK' | 'PDF_DIRECT'; recipientEmail?: string; customMessage?: string }
+  ): Observable<DocumentDeliveryResponseDto> {
+    return this.http.post<DocumentDeliveryResponseDto>(`/api/documents/${id}/send-email`, dto);
+  }
+
   listDeliveries(id: string): Observable<DocumentDeliveryResponseDto[]> {
     return this.http.get<DocumentDeliveryResponseDto[]>(`/api/documents/${id}/deliveries`);
   }

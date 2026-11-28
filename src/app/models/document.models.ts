@@ -24,7 +24,8 @@ export interface DocumentDeliveryResponseDto {
   patientId: string;
   channel: string;
   deliveryMode: DocumentDeliveryMode;
-  recipientPhone: string;
+  recipientPhone?: string | null;
+  recipientEmail?: string | null;
   providerCode: string;
   providerMessageId?: string | null;
   deliveryStatus: DeliveryStatus;

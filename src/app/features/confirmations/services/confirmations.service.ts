@@ -45,6 +45,10 @@ export class ConfirmationsService {
     return this.http.post<ConfirmationReminderDto>(`/api/confirmations/send/${reminderId}`, dto).pipe(map(normalizeReminder));
   }
 
+  sendReminderByEmail(appointmentId: string): Observable<ConfirmationReminderDto> {
+    return this.http.post<ConfirmationReminderDto>(`/api/confirmations/send-email/${appointmentId}`, {}).pipe(map(normalizeReminder));
+  }
+
   recordResponse(reminderId: string, dto: SimulateResponseRequestDto): Observable<ConfirmationReminderDto> {
     return this.http.post<ConfirmationReminderDto>(`/api/confirmations/response/${reminderId}`, dto).pipe(map(normalizeReminder));
   }

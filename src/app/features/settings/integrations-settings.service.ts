@@ -3,7 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { PrescriptionType } from '../../models/document.models';
 
-export type IntegrationType = 'ICP_SIGNATURE' | 'WHATSAPP' | 'NFSE';
+export type IntegrationType = 'ICP_SIGNATURE' | 'WHATSAPP' | 'NFSE' | 'EMAIL';
 export type BillingOwner = 'CLINIC_BYOC' | 'PLATFORM_MANAGED';
 export type IntegrationEnvironment = 'SANDBOX' | 'PRODUCTION';
 

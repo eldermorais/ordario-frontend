@@ -32,6 +32,11 @@ interface IntegrationCardForm {
   secretFieldKey: string;
   secretFieldValue: string;
   secretPlaceholder: string;
+  fromEmail?: string;
+  smtpHost?: string;
+  smtpPort?: string;
+  smtpUsername?: string;
+  smtpStartTls?: boolean;
   saving: boolean;
   testing: boolean;
 }
@@ -46,7 +51,7 @@ interface IntegrationCardForm {
       <div>
         <strong>Modelo BYOC (Credenciais Próprias da Clínica)</strong>
         <p>
-          Cada clínica conecta suas próprias contas de Assinatura ICP-Brasil, WhatsApp e NFS-e.
+          Cada clínica conecta suas próprias contas de Assinatura ICP-Brasil, WhatsApp, E-mail e NFS-e.
           As chaves são armazenadas com criptografia <strong>AES-256-GCM</strong> e os custos de consumo dos provedores
           são faturados diretamente para a clínica contratante.
         </p>
@@ -100,9 +105,38 @@ interface IntegrationCardForm {
                   type="text"
                   [(ngModel)]="card.publicFieldValue"
                   [name]="'pub-' + card.integrationType"
-                  placeholder="Opcional em Sandbox"
+                  [placeholder]="card.integrationType === 'EMAIL' ? 'Ex.: Clínica Horizonte' : 'Opcional em Sandbox'"
                 />
               </label>
+
+              @if (card.integrationType === 'EMAIL') {
+                <label class="field">
+                  E-mail Remetente *
+                  <input
+                    type="email"
+                    [(ngModel)]="card.fromEmail"
+                    [name]="'fromEmail-' + card.integrationType"
+                    placeholder="Ex.: atendimento@clinica.com.br"
+                  />
+                </label>
+
+                @if (card.providerCode === 'SMTP') {
+                  <div class="two-cols">
+                    <label class="field">
+                      Host SMTP
+                      <input type="text" [(ngModel)]="card.smtpHost" name="emailSmtpHost" placeholder="Ex.: smtp.gmail.com" />
+                    </label>
+                    <label class="field">
+                      Porta SMTP
+                      <input type="text" [(ngModel)]="card.smtpPort" name="emailSmtpPort" placeholder="587" />
+                    </label>
+                  </div>
+                  <label class="field">
+                    Usuário SMTP
+                    <input type="text" [(ngModel)]="card.smtpUsername" name="emailSmtpUser" placeholder="E-mail ou usuário SMTP" />
+                  </label>
+                }
+              }
 
               <label class="field">
                 <span>
@@ -264,9 +298,14 @@ interface IntegrationCardForm {
     }
     .integrations-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 18px;
       margin-bottom: 24px;
+    }
+    @media (max-width: 820px) {
+      .integrations-grid {
+        grid-template-columns: 1fr;
+      }
     }
     .integration-card {
       display: flex;
@@ -424,6 +463,13 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
     if (card.publicFieldValue.trim()) {
       publicConfig[card.publicFieldKey] = card.publicFieldValue.trim();
     }
+    if (card.integrationType === 'EMAIL') {
+      if (card.fromEmail?.trim()) publicConfig['fromEmail'] = card.fromEmail.trim();
+      if (card.smtpHost?.trim()) publicConfig['smtpHost'] = card.smtpHost.trim();
+      if (card.smtpPort?.trim()) publicConfig['smtpPort'] = card.smtpPort.trim();
+      if (card.smtpUsername?.trim()) publicConfig['smtpUsername'] = card.smtpUsername.trim();
+      publicConfig['smtpStartTls'] = card.smtpStartTls ?? true;
+    }
     const secrets: Record<string, string> = {};
     if (card.secretFieldValue.trim() && !card.secretFieldValue.trim().startsWith('••••')) {
       secrets[card.secretFieldKey] = card.secretFieldValue.trim();
@@ -542,6 +588,11 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
       secretFieldKey: meta.secretFieldKey,
       secretFieldValue: '',
       secretPlaceholder: maskedVal || meta.defaultSecretPlaceholder,
+      fromEmail: typeof dto.publicConfig?.['fromEmail'] === 'string' ? String(dto.publicConfig['fromEmail']) : '',
+      smtpHost: typeof dto.publicConfig?.['smtpHost'] === 'string' ? String(dto.publicConfig['smtpHost']) : '',
+      smtpPort: typeof dto.publicConfig?.['smtpPort'] === 'string' ? String(dto.publicConfig['smtpPort']) : '587',
+      smtpUsername: typeof dto.publicConfig?.['smtpUsername'] === 'string' ? String(dto.publicConfig['smtpUsername']) : '',
+      smtpStartTls: dto.publicConfig?.['smtpStartTls'] !== false,
       saving: false,
       testing: false
     };
@@ -593,6 +644,21 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
           secretFieldLabel: 'Token da API Fiscal',
           secretFieldKey: 'apiToken',
           defaultSecretPlaceholder: 'Informe o Token da API Fiscal'
+        };
+      case 'EMAIL':
+        return {
+          title: 'E-mail (SMTP / API)',
+          description: 'Lembretes de consulta e envio de receitas/documentos por e-mail.',
+          providerOptions: [
+            { code: 'SANDBOX', label: 'Sandbox E-mail (Homologação Local)' },
+            { code: 'SMTP', label: 'SMTP Próprio (Gmail, Outlook, SES, Locaweb)' },
+            { code: 'RESEND', label: 'Resend API' }
+          ],
+          publicFieldLabel: 'Nome do Remetente',
+          publicFieldKey: 'fromName',
+          secretFieldLabel: 'Senha SMTP / API Key',
+          secretFieldKey: 'smtpPassword',
+          defaultSecretPlaceholder: 'Informe a senha SMTP (App Password) ou API Key'
         };
     }
   }

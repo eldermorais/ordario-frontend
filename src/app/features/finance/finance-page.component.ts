@@ -250,74 +250,76 @@ interface FinanceTableRow {
         <app-managerial-finance-panel [unitId]="context.selectedUnitId()" />
       } @else {
       <!-- Filtros Administrativos -->
-      <div class="patient-list-toolbar" style="margin-bottom: 12px; align-items: flex-end; flex-wrap: wrap;">
-        <label class="field" style="flex: 1; min-width: 180px; margin: 0;">
-          Buscar paciente
-          <input
-            type="text"
-            [(ngModel)]="searchPatient"
-            (input)="applyFilters()"
-            placeholder="Nome do paciente"
-          />
-        </label>
-        <label class="field" style="width: 150px; margin: 0;">
-          Médico
-          <select [(ngModel)]="filterDoctor" (change)="applyFilters()">
-            <option value="all">Todos</option>
-            @for (doc of doctors(); track doc.id) {
-              <option [value]="doc.id">{{ doc.name }}</option>
-            }
-          </select>
-        </label>
-        <label class="field" style="width: 150px; margin: 0;">
-          Procedimento
-          <select [(ngModel)]="filterProcedure" (change)="applyFilters()">
-            <option value="all">Todos</option>
-            @for (proc of procedures(); track proc.id) {
-              <option [value]="proc.name">{{ proc.name }}</option>
-            }
-          </select>
-        </label>
-        <label class="field" style="width: 140px; margin: 0;">
-          Status
-          <select [(ngModel)]="filterStatus" (change)="applyFilters()">
-            <option value="all">Todos</option>
-            <option value="PENDING">Pendente</option>
-            <option value="PARTIAL">Parcialmente paga</option>
-            <option value="PAID">Paga</option>
-            <option value="CANCELLED">Cancelada</option>
-            <option value="UNBILLED">Não cobrada</option>
-          </select>
-        </label>
-        <label class="field" style="width: 140px; margin: 0;">
-          Forma utilizada
-          <select [(ngModel)]="filterMethod" (change)="applyFilters()">
-            <option value="all">Todas</option>
-            <option value="PIX">PIX</option>
-            <option value="CREDIT_CARD">Cartão de Crédito</option>
-            <option value="DEBIT_CARD">Cartão de Débito</option>
-            <option value="CASH">Dinheiro</option>
-            <option value="BANK_TRANSFER">Transferência Bancária</option>
-          </select>
-        </label>
-        <label class="field" style="width: 135px; margin: 0;">
-          De
-          <input type="date" [(ngModel)]="startDate" (change)="loadData()" />
-        </label>
-        <label class="field" style="width: 135px; margin: 0;">
-          Até
-          <input type="date" [(ngModel)]="endDate" (change)="loadData()" />
-        </label>
-      </div>
+      <section class="finance-filter-card" aria-label="Filtros financeiros">
+        <div style="display: flex; align-items: flex-end; flex-wrap: wrap; gap: 14px; margin-bottom: 14px;">
+          <label class="field" style="flex: 1 1 200px; min-width: 180px;">
+            Buscar paciente
+            <input
+              type="text"
+              [(ngModel)]="searchPatient"
+              (input)="applyFilters()"
+              placeholder="Nome do paciente"
+            />
+          </label>
+          <label class="field" style="flex: 0 1 155px; min-width: 140px;">
+            Médico
+            <select [(ngModel)]="filterDoctor" (change)="applyFilters()">
+              <option value="all">Todos</option>
+              @for (doc of doctors(); track doc.id) {
+                <option [value]="doc.id">{{ doc.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="field" style="flex: 0 1 155px; min-width: 140px;">
+            Procedimento
+            <select [(ngModel)]="filterProcedure" (change)="applyFilters()">
+              <option value="all">Todos</option>
+              @for (proc of procedures(); track proc.id) {
+                <option [value]="proc.name">{{ proc.name }}</option>
+              }
+            </select>
+          </label>
+          <label class="field" style="flex: 0 1 145px; min-width: 135px;">
+            Status
+            <select [(ngModel)]="filterStatus" (change)="applyFilters()">
+              <option value="all">Todos</option>
+              <option value="PENDING">Pendente</option>
+              <option value="PARTIAL">Parcialmente paga</option>
+              <option value="PAID">Paga</option>
+              <option value="CANCELLED">Cancelada</option>
+              <option value="UNBILLED">Não cobrada</option>
+            </select>
+          </label>
+          <label class="field" style="flex: 0 1 150px; min-width: 135px;">
+            Forma utilizada
+            <select [(ngModel)]="filterMethod" (change)="applyFilters()">
+              <option value="all">Todas</option>
+              <option value="PIX">PIX</option>
+              <option value="CREDIT_CARD">Cartão de Crédito</option>
+              <option value="DEBIT_CARD">Cartão de Débito</option>
+              <option value="CASH">Dinheiro</option>
+              <option value="BANK_TRANSFER">Transferência Bancária</option>
+            </select>
+          </label>
+          <label class="field" style="flex: 0 1 140px; min-width: 130px;">
+            De
+            <input type="date" [(ngModel)]="startDate" (change)="loadData()" />
+          </label>
+          <label class="field" style="flex: 0 1 140px; min-width: 130px;">
+            Até
+            <input type="date" [(ngModel)]="endDate" (change)="loadData()" />
+          </label>
+        </div>
 
-      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 24px; flex-wrap: wrap;">
-        <button type="button" class="button" (click)="clearFilters()">
-          Limpar filtros
-        </button>
-        <span style="font-size: 12px; color: var(--muted); margin-left: 6px;">
-          Filtros aplicados automaticamente · Datas consideram a data da consulta.
-        </span>
-      </div>
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+          <button type="button" class="button" (click)="clearFilters()">
+            Limpar filtros
+          </button>
+          <span style="font-size: 12px; color: var(--muted);">
+            Filtros aplicados automaticamente · Datas consideram a data da consulta.
+          </span>
+        </div>
+      </section>
 
       <!-- Métricas Consolidadas -->
       <p style="font-size: 12px; color: var(--muted);">Totais gerais da clínica ou unidade selecionada, sem aplicar os filtros da lista. Recebidos inclui pagamentos parciais.</p>

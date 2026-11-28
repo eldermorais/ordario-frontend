@@ -362,6 +362,14 @@ import { ProfessionalResponseDto } from '../../../models/catalog.models';
       gap: 12px;
       align-items: end;
     }
+    .mgr-form-grid .field {
+      margin-bottom: 0;
+    }
+    .mgr-form-grid > button {
+      height: 44px;
+      min-height: 44px;
+      white-space: nowrap;
+    }
     .patients-card {
       padding: 20px;
     }

@@ -361,6 +361,13 @@ interface IntegrationCardForm {
       align-items: end;
       margin: 16px 0;
     }
+    .sncr-form .field {
+      margin-bottom: 0;
+    }
+    .sncr-form > button {
+      height: 44px;
+      min-height: 44px;
+    }
     .sncr-table-wrap {
       overflow-x: auto;
     }

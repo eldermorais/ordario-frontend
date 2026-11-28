@@ -271,6 +271,13 @@ dialog.patient-editor{width:650px}.patient-editor .panel-body{padding:24px 30px}
 .dashboard-table{min-width:0}
 .dashboard-table th,.dashboard-table td{padding:10px 8px;font-size:13px;white-space:normal}
 .dashboard-bar-row{display:grid!important;grid-template-columns:minmax(95px,130px) 1fr auto!important;align-items:center;gap:10px}
+
+/* Standardized page-level tabs, white filter cards & button alignment */
+.patient-tabs.finance-tabs,.patient-tabs.confirmations-tabs{padding-inline:0}
+.reception-controls,.confirmations-filters,.return-filters,.medical-filters,.dashboard-filters,.finance-filter-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:0 2px 3px #123c1e03;margin-bottom:20px}
+.reception-controls .field,.confirmations-filters .field,.return-filters .field,.medical-filters .field,.dashboard-filters .field,.finance-filter-card .field{margin-bottom:0}
+.reception-controls .button,.confirmations-filters .button,.return-filters .button,.medical-filters .button,.dashboard-filters .button,.finance-filter-card .button{height:44px;min-height:44px}
+.return-filters,.medical-filters{align-items:end}
 @media(max-width:700px){
   .form-row,.confirm-pref-row{grid-template-columns:1fr!important}
   .docs-filter-field{min-width:0!important;width:100%;flex:1 1 100%}

@@ -387,6 +387,14 @@ import { ProfessionalResponseDto } from '../../../models/catalog.models';
       gap: 12px;
       align-items: end;
     }
+    .tiss-form-grid .field {
+      margin-bottom: 0;
+    }
+    .tiss-form-grid > button {
+      height: 44px;
+      min-height: 44px;
+      white-space: nowrap;
+    }
     .patients-card {
       padding: 20px;
     }

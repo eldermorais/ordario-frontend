@@ -205,6 +205,14 @@ import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
       gap: 12px;
       align-items: end;
     }
+    .nfse-form-grid .field {
+      margin-bottom: 0;
+    }
+    .nfse-form-grid > button {
+      height: 44px;
+      min-height: 44px;
+      white-space: nowrap;
+    }
     .patients-card {
       padding: 20px;
     }

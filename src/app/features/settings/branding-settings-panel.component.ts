@@ -22,7 +22,7 @@ interface ColorPreset {
 }
 
 const CLINICAL_PRESETS: ColorPreset[] = [
-  { name: 'Verde AppClin', hex: '#17665b' },
+  { name: 'Verde Ordário', hex: '#17665b' },
   { name: 'Azul Médico', hex: '#1d4ed8' },
   { name: 'Petróleo Clínico', hex: '#0f766e' },
   { name: 'Índigo Saúde', hex: '#4338ca' },
@@ -105,7 +105,7 @@ const CLINICAL_PRESETS: ColorPreset[] = [
               <label class="check-field" style="margin-top: 18px;">
                 <input type="checkbox" name="showPoweredBy" [ngModel]="showPoweredBy()" (ngModelChange)="showPoweredBy.set($event)" />
                 <span>
-                  Exibir assinatura discreta "Powered by AppClin" no rodapé da barra lateral
+                  Exibir assinatura discreta "Powered by Ordário" no rodapé da barra lateral
                 </span>
               </label>
             </section>
@@ -158,7 +158,7 @@ const CLINICAL_PRESETS: ColorPreset[] = [
                     @if (currentBranding()?.iconUrl; as iconUrl) {
                       <img [src]="iconUrl" alt="Ícone da clínica" class="asset-preview-icon" />
                     } @else {
-                      <span class="asset-placeholder">Ícone padrão AppClin</span>
+                      <span class="asset-placeholder">Ícone padrão Ordário</span>
                     }
                   </div>
                   <div class="asset-actions">
@@ -238,7 +238,7 @@ const CLINICAL_PRESETS: ColorPreset[] = [
 
               <div class="branding-footer-actions">
                 <button type="button" class="button" (click)="confirmReset()" [disabled]="isSaving()">
-                  Restaurar padrão AppClin
+                  Restaurar padrão Ordário
                 </button>
                 <button
                   type="button"
@@ -268,7 +268,7 @@ const CLINICAL_PRESETS: ColorPreset[] = [
                       <img [src]="logo" alt="Preview Logo" style="max-height: 20px; max-width: 96px; object-fit: contain;" />
                     } @else {
                       <span class="live-brandmark" [style.background]="previewPrimary()">+</span>
-                      <strong [style.color]="previewPrimary()">{{ brandName() || 'AppClin' }}</strong>
+                      <strong [style.color]="previewPrimary()">{{ brandName() || 'Ordário' }}</strong>
                     }
                   </div>
                   <div class="live-nav-active" [style.color]="previewPrimary()" [style.background]="previewSoftSurface()">
@@ -280,7 +280,7 @@ const CLINICAL_PRESETS: ColorPreset[] = [
 
                 <div class="live-main">
                   <div class="live-topbar">
-                    <strong>{{ brandName() || 'AppClin' }}</strong>
+                    <strong>{{ brandName() || 'Ordário' }}</strong>
                     <span class="live-pill" [style.background]="previewPrimary()">Unidade Matriz</span>
                   </div>
                   <div class="live-a4-card">
@@ -289,7 +289,7 @@ const CLINICAL_PRESETS: ColorPreset[] = [
                         <img [src]="logo" alt="A4 Logo" style="max-height: 22px; max-width: 72px; object-fit: contain;" />
                       }
                       <div>
-                        <small>{{ brandName() || 'AppClin' }}</small>
+                        <small>{{ brandName() || 'Ordário' }}</small>
                         <strong>Receituário Médico</strong>
                       </div>
                     </div>
@@ -665,7 +665,7 @@ export class BrandingSettingsPanelComponent implements OnInit {
 
   loginLinkPreview(): string {
     const cleanSlug = (this.slug() || 'sua-clinica').trim().toLowerCase();
-    const origin = typeof window !== 'undefined' && window.location ? window.location.origin : 'https://appclin.com';
+    const origin = typeof window !== 'undefined' && window.location ? window.location.origin : 'https://ordario.com.br';
     return `${origin}/login?clinic=${cleanSlug}`;
   }
 
@@ -785,8 +785,8 @@ export class BrandingSettingsPanelComponent implements OnInit {
 
   async confirmReset(): Promise<void> {
     const confirmed = await this.dialog.confirm({
-      title: 'Restaurar padrão AppClin?',
-      message: 'Isso removerá logotipo, ícone e cor personalizada, voltando ao visual padrão do AppClin.',
+      title: 'Restaurar padrão Ordário?',
+      message: 'Isso removerá logotipo, ícone e cor personalizada, voltando ao visual padrão do Ordário.',
       confirmText: 'Restaurar padrão',
       cancelText: 'Cancelar',
       danger: true
@@ -799,7 +799,7 @@ export class BrandingSettingsPanelComponent implements OnInit {
         this.applyDtoToForm(dto);
         this.clinicContext.updateClinicBranding(dto);
         this.isSaving.set(false);
-        this.toast.success('Identidade visual restaurada para o padrão AppClin.');
+        this.toast.success('Identidade visual restaurada para o padrão Ordário.');
       },
       error: () => {
         this.isSaving.set(false);

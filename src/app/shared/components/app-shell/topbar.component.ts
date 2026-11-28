@@ -17,10 +17,10 @@ import { AvatarComponent } from '../avatar/avatar.component';
       <div class="clinic">
         <app-icon name="reception" [size]="20" />
         @if (isSuperAdmin()) {
-          <span style="font-weight: 600; color: var(--ink);">Plataforma AppClin · Gestão SaaS</span>
+          <span style="font-weight: 600; color: var(--ink);">Plataforma Ordário · Gestão SaaS</span>
         } @else {
           <span style="font-weight: 600; color: var(--ink);">
-            {{ tenantTheme.brandName() !== 'AppClin' ? tenantTheme.brandName() : (context.clinic()?.name || context.clinic()?.tradeName || context.clinic()?.legalName || 'AppClin') }}
+            {{ tenantTheme.brandName() !== 'Ordário' ? tenantTheme.brandName() : (context.clinic()?.name || context.clinic()?.tradeName || context.clinic()?.legalName || 'Ordário') }}
           </span>
           <span class="divider"></span>
           <label class="unit-context">

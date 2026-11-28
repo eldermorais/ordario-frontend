@@ -791,7 +791,7 @@ export class DocumentPrintPreviewComponent {
   readonly validationUrl = computed(() => {
     const path = this.validationPath();
     if (!path) return '';
-    const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://appclin.local';
+    const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : 'https://ordario.com.br';
     return `${origin}${path}`;
   });
 

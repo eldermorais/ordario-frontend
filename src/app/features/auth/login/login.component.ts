@@ -81,7 +81,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
         </form>
 
         <div style="margin-top: 18px; text-align: center; font-size: 13px; color: var(--muted);">
-          Ainda não usa o AppClin?
+          Ainda não usa o Ordário?
           <a routerLink="/cadastro" style="color: var(--primary); font-weight: 600; text-decoration: none;">
             Cadastre sua clínica gratuitamente
           </a>

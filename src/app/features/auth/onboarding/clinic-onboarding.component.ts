@@ -16,7 +16,7 @@ interface ColorPreset {
 }
 
 const ONBOARDING_PRESETS: ColorPreset[] = [
-  { name: 'Verde AppClin', hex: '#17665b' },
+  { name: 'Verde Ordário', hex: '#17665b' },
   { name: 'Azul Médico', hex: '#1d4ed8' },
   { name: 'Petróleo', hex: '#0f766e' },
   { name: 'Índigo', hex: '#4338ca' },
@@ -35,7 +35,7 @@ const ONBOARDING_PRESETS: ColorPreset[] = [
           <div class="brand-badge" [style.background]="primaryColor()">
             <app-icon name="plus" [size]="24" />
           </div>
-          <h1>Crie sua conta no AppClin</h1>
+          <h1>Crie sua conta no Ordário</h1>
           <p>Teste grátis por 14 dias com agenda, prontuário eletrônico, receitas e financeiro integrados.</p>
         </div>
 
@@ -264,7 +264,7 @@ const ONBOARDING_PRESETS: ColorPreset[] = [
                 (ngModelChange)="acceptedTerms.set($event)"
               />
               <span>
-                Declaro estar ciente dos Termos de Uso e Política de Privacidade (LGPD) do AppClin.
+                Declaro estar ciente dos Termos de Uso e Política de Privacidade (LGPD) do Ordário.
               </span>
             </label>
 

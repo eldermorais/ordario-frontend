@@ -33,7 +33,7 @@ describe('TenantThemeService', () => {
     expect(deriveDarkColor('#17665b')).toMatch(/^#[0-9a-f]{6}$/);
   });
 
-  it('deve aplicar variáveis CSS e resetar para padrão AppClin', () => {
+  it('deve aplicar variáveis CSS e resetar para padrão Ordário', () => {
     service.applyBranding({
       clinicId: '1',
       slug: 'vida-prime',
@@ -52,7 +52,7 @@ describe('TenantThemeService', () => {
     expect(document.title).toContain('Vida Prime');
 
     service.resetTheme();
-    expect(service.brandName()).toBe('AppClin');
+    expect(service.brandName()).toBe('Ordário');
     expect(document.documentElement.style.getPropertyValue('--primary')).toBe(DEFAULT_PRIMARY_COLOR);
   });
 

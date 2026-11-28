@@ -3,14 +3,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { ClinicBrandingDto } from '../../models/clinic.models';
 
-export const DEFAULT_BRAND_NAME = 'AppClin';
+export const DEFAULT_BRAND_NAME = 'Ordário';
 export const DEFAULT_BRAND_SUBTITLE = 'Gestão Clínica';
 export const DEFAULT_PRIMARY_COLOR = '#17665b';
 export const DEFAULT_PRIMARY_DARK_COLOR = '#105247';
 export const DEFAULT_BG_HOVER = '#eaf3ee';
 export const DEFAULT_TEAL_SURFACE = '#eaf6f1';
 export const MIN_WCAG_AA_CONTRAST = 4.5;
-export const LAST_SLUG_KEY = 'appclin_last_slug';
+export const LAST_SLUG_KEY = 'ordario_last_slug';
 
 const HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
 
@@ -99,7 +99,7 @@ export class TenantThemeService {
     this.http.get<ClinicBrandingDto>(`/api/public/branding/${encodeURIComponent(clean)}`).subscribe({
       next: (dto) => this.applyBranding(dto),
       error: () => {
-        // Falha silenciosa mantendo tema padrão AppClin
+        // Falha silenciosa mantendo tema padrão Ordário
       }
     });
   }

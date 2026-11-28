@@ -4,7 +4,7 @@ import { Observable, forkJoin, tap } from 'rxjs';
 import { ClinicBrandingDto, ClinicResponseDto, UnitResponseDto } from '../../models/clinic.models';
 import { TenantThemeService } from '../theme/tenant-theme.service';
 
-const SELECTED_UNIT_KEY = 'appclin_selected_unit';
+const SELECTED_UNIT_KEY = 'ordario_selected_unit';
 
 @Injectable({
   providedIn: 'root'
@@ -15,7 +15,7 @@ export class ClinicContextService {
 
   readonly clinic = signal<ClinicResponseDto | null>(null);
   readonly units = signal<UnitResponseDto[]>([]);
-  readonly selectedUnitId = signal<string>(localStorage.getItem(SELECTED_UNIT_KEY) || '');
+  readonly selectedUnitId = signal<string>(localStorage.getItem(SELECTED_UNIT_KEY) || localStorage.getItem('appclin_selected_unit') || '');
 
   readonly activeUnits = computed(() => this.units().filter(u => u.active));
   readonly currentClinic = computed(() => this.clinic());

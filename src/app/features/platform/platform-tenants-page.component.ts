@@ -215,7 +215,7 @@ import { PlatformService } from './services/platform.service';
 
         <label class="check-field" style="margin-bottom: 22px;">
           <input type="checkbox" [ngModel]="editShowPoweredBy()" (ngModelChange)="editShowPoweredBy.set($event)" />
-          <span>Exibir "Powered by AppClin" no rodapé da barra lateral</span>
+          <span>Exibir "Powered by Ordário" no rodapé da barra lateral</span>
         </label>
 
         <div class="operational-history">

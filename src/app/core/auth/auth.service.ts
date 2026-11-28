@@ -5,12 +5,12 @@ import { Observable, tap } from 'rxjs';
 import { LoginRequestDto, LoginResponseDto, UserResponseDto, UserRole } from '../../models/auth.models';
 import { TenantThemeService } from '../theme/tenant-theme.service';
 
-const TOKEN_KEY = 'appclin_token';
-const USER_KEY = 'appclin_user';
+const TOKEN_KEY = 'ordario_token';
+const USER_KEY = 'ordario_user';
 
 function getSavedUser(): UserResponseDto | null {
   try {
-    const saved = localStorage.getItem(USER_KEY);
+    const saved = localStorage.getItem(USER_KEY) || localStorage.getItem('appclin_user');
     return saved ? JSON.parse(saved) : null;
   } catch {
     return null;
@@ -25,7 +25,7 @@ export class AuthService {
   private readonly router = inject(Router);
   private readonly tenantTheme = inject(TenantThemeService);
 
-  readonly token = signal<string | null>(localStorage.getItem(TOKEN_KEY));
+  readonly token = signal<string | null>(localStorage.getItem(TOKEN_KEY) || localStorage.getItem('appclin_token'));
   readonly currentUser = signal<UserResponseDto | null>(getSavedUser());
 
   readonly isAuthenticated = computed(() => !!this.token());
@@ -60,6 +60,8 @@ export class AuthService {
   logout(): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+    localStorage.removeItem('appclin_token');
+    localStorage.removeItem('appclin_user');
     this.token.set(null);
     this.currentUser.set(null);
     this.tenantTheme.resetTheme();

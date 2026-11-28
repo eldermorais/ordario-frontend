@@ -72,8 +72,8 @@ interface NavItem {
         <div>
           <strong>{{ tenantTheme.brandName() }}</strong>
           <small>{{ tenantTheme.brandSubtitle() }}</small>
-          @if (tenantTheme.showPoweredBy() && tenantTheme.brandName() !== 'AppClin') {
-            <small style="opacity: 0.72; font-size: 10px;">Powered by AppClin</small>
+          @if (tenantTheme.showPoweredBy() && tenantTheme.brandName() !== 'Ordário') {
+            <small style="opacity: 0.72; font-size: 10px;">Powered by Ordário</small>
           }
         </div>
       </div>

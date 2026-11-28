@@ -13,6 +13,7 @@ import { ChargeCreateDrawerComponent } from './components/charge-create-drawer.c
 import { CashRegisterPanelComponent } from './components/cash-register-panel.component';
 import { TissBillingPanelComponent } from './components/tiss-billing-panel.component';
 import { FiscalInvoicesPanelComponent } from './components/fiscal-invoices-panel.component';
+import { ManagerialFinancePanelComponent } from './components/managerial-finance-panel.component';
 import {
   CHARGE_STATUS_LABELS,
   ChargeResponseDto,
@@ -48,7 +49,8 @@ interface FinanceTableRow {
     ChargeCreateDrawerComponent,
     CashRegisterPanelComponent,
     TissBillingPanelComponent,
-    FiscalInvoicesPanelComponent
+    FiscalInvoicesPanelComponent,
+    ManagerialFinancePanelComponent
   ],
   styles: [`
     .finance-metrics > div {
@@ -225,6 +227,17 @@ interface FinanceTableRow {
         >
           Notas Fiscais
         </button>
+        @if (auth.isAdmin()) {
+          <button
+            role="tab"
+            id="tab-finance-managerial"
+            [attr.aria-selected]="activeTab() === 'managerial'"
+            [class.active]="activeTab() === 'managerial'"
+            (click)="activeTab.set('managerial')"
+          >
+            Gestão & DRE
+          </button>
+        }
       </div>
 
       @if (activeTab() === 'cash-register') {
@@ -233,6 +246,8 @@ interface FinanceTableRow {
         <app-tiss-billing-panel [unitId]="context.selectedUnitId()" />
       } @else if (activeTab() === 'invoices') {
         <app-fiscal-invoices-panel [charges]="allCharges()" />
+      } @else if (activeTab() === 'managerial' && auth.isAdmin()) {
+        <app-managerial-finance-panel [unitId]="context.selectedUnitId()" />
       } @else {
       <!-- Filtros Administrativos -->
       <div class="patient-list-toolbar" style="margin-bottom: 12px; align-items: flex-end; flex-wrap: wrap;">
@@ -453,7 +468,7 @@ export class FinancePageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
-  readonly activeTab = signal<'charges' | 'cash-register' | 'tiss' | 'invoices'>('charges');
+  readonly activeTab = signal<'charges' | 'cash-register' | 'tiss' | 'invoices' | 'managerial'>('charges');
   readonly metrics = signal<FinanceMetricsDto | null>(null);
   readonly allRows = signal<FinanceTableRow[]>([]);
   readonly allCharges = computed(() =>

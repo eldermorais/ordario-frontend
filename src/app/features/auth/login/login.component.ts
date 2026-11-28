@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, isDevMode, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -87,31 +87,33 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
           </a>
         </div>
 
-        <div class="demo-hints">
-          <strong>Contas de Demonstração / Homologação:</strong>
-          <ul>
-            <li>
-              <button type="button" class="text-btn" (click)="fillDemo('admin@horizonte.com', 'Clinica@2026')">
-                Administrador do Sistema (ADMIN) · admin&#64;horizonte.com
-              </button>
-            </li>
-            <li>
-              <button type="button" class="text-btn" (click)="fillDemo('recepcao@horizonte.com', 'Clinica@2026')">
-                Flávia Recepção (RECEPÇÃO) · recepcao&#64;horizonte.com
-              </button>
-            </li>
-            <li>
-              <button type="button" class="text-btn" (click)="fillDemo('helena@horizonte.com', 'Clinica@2026')">
-                Dra. Helena Ramos (MÉDICA) · helena&#64;horizonte.com
-              </button>
-            </li>
-            <li>
-              <button type="button" class="text-btn" (click)="fillDemo('rafael@horizonte.com', 'Clinica@2026')">
-                Dr. Rafael Albuquerque (MÉDICO) · rafael&#64;horizonte.com
-              </button>
-            </li>
-          </ul>
-        </div>
+        @if (showDemoHints) {
+          <div class="demo-hints">
+            <strong>Contas de Demonstração / Homologação:</strong>
+            <ul>
+              <li>
+                <button type="button" class="text-btn" (click)="fillDemo('admin@horizonte.com', 'Clinica@2026')">
+                  Administrador do Sistema (ADMIN) · admin&#64;horizonte.com
+                </button>
+              </li>
+              <li>
+                <button type="button" class="text-btn" (click)="fillDemo('recepcao@horizonte.com', 'Clinica@2026')">
+                  Flávia Recepção (RECEPÇÃO) · recepcao&#64;horizonte.com
+                </button>
+              </li>
+              <li>
+                <button type="button" class="text-btn" (click)="fillDemo('helena@horizonte.com', 'Clinica@2026')">
+                  Dra. Helena Ramos (MÉDICA) · helena&#64;horizonte.com
+                </button>
+              </li>
+              <li>
+                <button type="button" class="text-btn" (click)="fillDemo('rafael@horizonte.com', 'Clinica@2026')">
+                  Dr. Rafael Albuquerque (MÉDICO) · rafael&#64;horizonte.com
+                </button>
+              </li>
+            </ul>
+          </div>
+        }
       </div>
     </div>
   `,
@@ -214,6 +216,7 @@ export class LoginComponent implements OnInit {
     }
   }
 
+  readonly showDemoHints = isDevMode();
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
 

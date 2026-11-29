@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { TopbarComponent } from './topbar.component';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ClinicContextService } from '../../../core/context/clinic-context.service';
@@ -28,6 +29,7 @@ describe('TopbarComponent', () => {
     await TestBed.configureTestingModule({
       imports: [TopbarComponent],
       providers: [
+        provideRouter([]),
         {
           provide: AuthService,
           useValue: {

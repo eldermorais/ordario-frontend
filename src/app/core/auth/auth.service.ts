@@ -57,6 +57,22 @@ export class AuthService {
     );
   }
 
+  updateProfile(name: string): Observable<UserResponseDto> {
+    return this.http.put<UserResponseDto>('/api/auth/profile', { name }).pipe(
+      tap((user) => {
+        localStorage.setItem(USER_KEY, JSON.stringify(user));
+        this.currentUser.set(user);
+      })
+    );
+  }
+
+  changePassword(currentPassword: string, newPassword: string): Observable<void> {
+    return this.http.post<void>('/api/auth/change-password', {
+      currentPassword,
+      newPassword
+    });
+  }
+
   logout(): void {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);

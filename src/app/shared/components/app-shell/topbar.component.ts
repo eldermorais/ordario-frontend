@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ClinicContextService } from '../../../core/context/clinic-context.service';
 import { CommandPaletteService } from '../../../core/services/command-palette.service';
@@ -11,7 +12,7 @@ import { AvatarComponent } from '../avatar/avatar.component';
 @Component({
   selector: 'app-topbar',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent, AvatarComponent],
+  imports: [CommonModule, FormsModule, RouterLink, IconComponent, AvatarComponent],
   template: `
     <header class="topbar">
       <div class="clinic">
@@ -63,11 +64,18 @@ import { AvatarComponent } from '../avatar/avatar.component';
               <kbd class="topbar-search-kbd">Ctrl+K</kbd>
             </button>
           }
-          <app-avatar [initials]="userInitials()" [color]="userColor()" size="small" />
-          <div>
-            <strong>{{ user.name }}</strong>
-            <small>{{ roleLabel() }}</small>
-          </div>
+          <a
+            routerLink="/perfil"
+            class="profile-link"
+            title="Meu Perfil e Alterar Senha"
+            aria-label="Abrir Meu Perfil"
+          >
+            <app-avatar [initials]="userInitials()" [color]="userColor()" size="small" />
+            <div>
+              <strong>{{ user.name }}</strong>
+              <small>{{ roleLabel() }}</small>
+            </div>
+          </a>
           <button
             type="button"
             class="button compact"

@@ -136,6 +136,12 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/platform/platform-tenants-page.component').then((m) => m.PlatformTenantsPageComponent)
   },
+  {
+    path: 'perfil',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/profile/profile-page.component').then((m) => m.ProfilePageComponent)
+  },
 
   // Redirecionamento Padrão
   {

@@ -78,39 +78,110 @@ interface IntegrationCardForm {
             </div>
 
             <div class="integration-form">
-              <label class="field">
-                Provedor
-                <select [(ngModel)]="card.providerCode" [name]="'prov-' + card.integrationType">
-                  @for (opt of card.providerOptions; track opt.code) {
-                    <option [value]="opt.code">{{ opt.label }}</option>
-                  }
-                </select>
-              </label>
+              @if (card.integrationType === 'WHATSAPP') {
+                <div class="wa-mode-grid" role="radiogroup" aria-label="Modo de envio WhatsApp">
+                  <button
+                    type="button"
+                    class="wa-mode-option"
+                    [class.is-selected]="whatsappMode(card) === 'ORDARIO_MANAGED'"
+                    (click)="selectWhatsappMode(card, 'ORDARIO_MANAGED')"
+                  >
+                    <div class="wa-mode-top">
+                      <strong>Ordário Oficial</strong>
+                      <span class="wa-pill wa-pill-pro">Plano Pro · Plug &amp; Play</span>
+                    </div>
+                    <small>Envio automático via API Oficial da Meta gerenciada pelo Ordário. Sem cadastro externo.</small>
+                  </button>
 
-              <div class="two-cols">
+                  <button
+                    type="button"
+                    class="wa-mode-option"
+                    [class.is-selected]="whatsappMode(card) === 'WA_ME'"
+                    (click)="selectWhatsappMode(card, 'WA_ME')"
+                  >
+                    <div class="wa-mode-top">
+                      <strong>1-Clique (wa.me)</strong>
+                      <span class="wa-pill wa-pill-free">Grátis · Zero Config</span>
+                    </div>
+                    <small>Abre o WhatsApp da clínica já preenchido com a mensagem e o link seguro.</small>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="wa-mode-option"
+                    [class.is-selected]="whatsappMode(card) === 'BYOC'"
+                    (click)="selectWhatsappMode(card, 'BYOC')"
+                  >
+                    <div class="wa-mode-top">
+                      <strong>API Própria (BYOC)</strong>
+                      <span class="wa-pill">Avançado</span>
+                    </div>
+                    <small>Conecte sua própria conta Meta Cloud API (HSM), Evolution API ou Z-API.</small>
+                  </button>
+                </div>
+
+                @if (whatsappMode(card) === 'ORDARIO_MANAGED') {
+                  <div class="wa-managed-box">
+                    <strong>Modo Plug &amp; Play ativado — zero configuração externa</strong>
+                    <ul>
+                      <li>Número oficial verificado do Ordário (Meta Cloud API)</li>
+                      <li>3 Templates HSM pré-aprovados (Confirmação, Receitas e Retornos)</li>
+                      <li>Franquia inclusa: 300 disparos/mês (Pro) · 1.000/mês (Enterprise)</li>
+                    </ul>
+                  </div>
+
+                  <label class="check-field toggle-field">
+                    <input type="checkbox" [(ngModel)]="card.enabled" [name]="'enabled-' + card.integrationType" />
+                    <span>Envio automático gerenciado habilitado</span>
+                  </label>
+                } @else if (whatsappMode(card) === 'WA_ME') {
+                  <div class="wa-simple-box">
+                    <strong>Modo WhatsApp Web 1-Clique pronto para uso</strong>
+                    <p>Não exige token, conta Meta ou cadastro externo. Ao clicar em enviar receita ou retorno, o WhatsApp abre com a mensagem pronta.</p>
+                  </div>
+
+                  <label class="check-field toggle-field">
+                    <input type="checkbox" [(ngModel)]="card.enabled" [name]="'enabled-' + card.integrationType" />
+                    <span>Integração habilitada</span>
+                  </label>
+                }
+              }
+
+              @if (!isZeroConfigWhatsapp(card)) {
                 <label class="field">
-                  Ambiente
-                  <select [(ngModel)]="card.environment" [name]="'env-' + card.integrationType">
-                    <option value="SANDBOX">Sandbox (Homologação)</option>
-                    <option value="PRODUCTION">Produção</option>
+                  Provedor
+                  <select [(ngModel)]="card.providerCode" [name]="'prov-' + card.integrationType">
+                    @for (opt of card.providerOptions; track opt.code) {
+                      <option [value]="opt.code">{{ opt.label }}</option>
+                    }
                   </select>
                 </label>
 
-                <label class="check-field toggle-field">
-                  <input type="checkbox" [(ngModel)]="card.enabled" [name]="'enabled-' + card.integrationType" />
-                  <span>Integração habilitada</span>
-                </label>
-              </div>
+                <div class="two-cols">
+                  <label class="field">
+                    Ambiente
+                    <select [(ngModel)]="card.environment" [name]="'env-' + card.integrationType">
+                      <option value="SANDBOX">Sandbox (Homologação)</option>
+                      <option value="PRODUCTION">Produção</option>
+                    </select>
+                  </label>
 
-              <label class="field">
-                {{ card.publicFieldLabel }}
-                <input
-                  type="text"
-                  [(ngModel)]="card.publicFieldValue"
-                  [name]="'pub-' + card.integrationType"
-                  [placeholder]="card.integrationType === 'EMAIL' ? 'Ex.: Clínica Horizonte' : 'Opcional em Sandbox'"
-                />
-              </label>
+                  <label class="check-field toggle-field">
+                    <input type="checkbox" [(ngModel)]="card.enabled" [name]="'enabled-' + card.integrationType" />
+                    <span>Integração habilitada</span>
+                  </label>
+                </div>
+
+                <label class="field">
+                  {{ card.publicFieldLabel }}
+                  <input
+                    type="text"
+                    [(ngModel)]="card.publicFieldValue"
+                    [name]="'pub-' + card.integrationType"
+                    [placeholder]="card.integrationType === 'EMAIL' ? 'Ex.: Clínica Horizonte' : 'Opcional em Sandbox'"
+                  />
+                </label>
+              }
 
               @if (card.integrationType === 'EMAIL') {
                 <label class="field">
@@ -141,11 +212,7 @@ interface IntegrationCardForm {
                 }
               }
 
-              @if (card.integrationType === 'WHATSAPP') {
-                <p class="empty-note" style="margin: 0 0 8px;">
-                  Sem API externa configurada? O sistema usa automaticamente o modo <strong>WhatsApp Web 1-Clique (wa.me)</strong> sem custo.
-                </p>
-
+              @if (card.integrationType === 'WHATSAPP' && !isZeroConfigWhatsapp(card)) {
                 @if (card.providerCode === 'META_CLOUD_API' || card.providerCode === 'META_CLOUD') {
                   <label class="field">
                     Template HSM de Documentos/Receitas (opcional)
@@ -179,26 +246,28 @@ interface IntegrationCardForm {
                 }
               }
 
-              <label class="field">
-                <span>
-                  {{ card.secretFieldLabel }}
-                  @if (card.hasSecrets) {
-                    <span class="secret-saved-pill">Credencial salva</span>
-                  }
-                </span>
-                <input
-                  type="password"
-                  [(ngModel)]="card.secretFieldValue"
-                  [name]="'sec-' + card.integrationType"
-                  [placeholder]="card.secretPlaceholder"
-                  autocomplete="new-password"
-                />
-              </label>
+              @if (!isZeroConfigWhatsapp(card)) {
+                <label class="field">
+                  <span>
+                    {{ card.secretFieldLabel }}
+                    @if (card.hasSecrets) {
+                      <span class="secret-saved-pill">Credencial salva</span>
+                    }
+                  </span>
+                  <input
+                    type="password"
+                    [(ngModel)]="card.secretFieldValue"
+                    [name]="'sec-' + card.integrationType"
+                    [placeholder]="card.secretPlaceholder"
+                    autocomplete="new-password"
+                  />
+                </label>
 
-              <label class="byoc-terms-check">
-                <input type="checkbox" [(ngModel)]="card.termsAccepted" [name]="'terms-' + card.integrationType" />
-                <span>Declaro que a clínica é titular desta conta/credencial e assume os custos do provedor (BYOC).</span>
-              </label>
+                <label class="byoc-terms-check">
+                  <input type="checkbox" [(ngModel)]="card.termsAccepted" [name]="'terms-' + card.integrationType" />
+                  <span>Declaro que a clínica é titular desta conta/credencial e assume os custos do provedor (BYOC).</span>
+                </label>
+              }
 
               @if (card.lastTestMessage) {
                 <div class="test-feedback" [class.ok]="card.lastTestStatus === 'SUCCESS'" [class.fail]="card.lastTestStatus !== 'SUCCESS'">
@@ -408,6 +477,105 @@ interface IntegrationCardForm {
       color: var(--muted);
       line-height: 1.4;
     }
+    .wa-mode-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    @media (max-width: 640px) {
+      .wa-mode-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .wa-mode-option {
+      text-align: left;
+      border: 1px solid var(--line);
+      background: #fff;
+      border-radius: 10px;
+      padding: 10px 11px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .wa-mode-option:hover {
+      border-color: var(--primary);
+    }
+    .wa-mode-option.is-selected {
+      border: 2px solid var(--primary);
+      background: #f0f9f6;
+      box-shadow: 0 2px 8px rgba(23, 102, 91, 0.1);
+    }
+    .wa-mode-top {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+    }
+    .wa-mode-top strong {
+      font-size: 13px;
+      color: var(--ink);
+    }
+    .wa-mode-option small {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .wa-pill {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #eef2f1;
+      color: var(--muted);
+    }
+    .wa-pill-pro {
+      background: #d1fae5;
+      color: #065f46;
+    }
+    .wa-pill-free {
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+    .wa-managed-box {
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 12px;
+      color: #065f46;
+    }
+    .wa-managed-box strong {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    .wa-managed-box ul {
+      margin: 0;
+      padding-left: 18px;
+      line-height: 1.5;
+    }
+    .wa-simple-box {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 12px;
+      color: var(--ink);
+    }
+    .wa-simple-box strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+    .wa-simple-box p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.45;
+    }
     .test-feedback {
       padding: 8px 10px;
       border-radius: 6px;
@@ -498,10 +666,35 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
     });
   }
 
+  whatsappMode(card: IntegrationCardForm): 'ORDARIO_MANAGED' | 'WA_ME' | 'BYOC' {
+    if (card.providerCode === 'ORDARIO_MANAGED') return 'ORDARIO_MANAGED';
+    if (card.providerCode === 'WA_ME') return 'WA_ME';
+    return 'BYOC';
+  }
+
+  selectWhatsappMode(card: IntegrationCardForm, mode: 'ORDARIO_MANAGED' | 'WA_ME' | 'BYOC'): void {
+    if (mode === 'ORDARIO_MANAGED') {
+      card.providerCode = 'ORDARIO_MANAGED';
+      card.environment = 'PRODUCTION';
+      card.enabled = true;
+    } else if (mode === 'WA_ME') {
+      card.providerCode = 'WA_ME';
+      card.enabled = true;
+    } else if (card.providerCode === 'ORDARIO_MANAGED' || card.providerCode === 'WA_ME') {
+      card.providerCode = 'META_CLOUD_API';
+    }
+    this.cards.update((list) => [...list]);
+  }
+
+  isZeroConfigWhatsapp(card: IntegrationCardForm): boolean {
+    return card.integrationType === 'WHATSAPP'
+      && (card.providerCode === 'ORDARIO_MANAGED' || card.providerCode === 'WA_ME');
+  }
+
   saveCard(card: IntegrationCardForm): void {
     card.saving = true;
     const publicConfig: Record<string, unknown> = {};
-    if (card.publicFieldValue.trim()) {
+    if (!this.isZeroConfigWhatsapp(card) && card.publicFieldValue.trim()) {
       publicConfig[card.publicFieldKey] = card.publicFieldValue.trim();
     }
     if (card.integrationType === 'EMAIL') {
@@ -511,18 +704,22 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
       if (card.smtpUsername?.trim()) publicConfig['smtpUsername'] = card.smtpUsername.trim();
       publicConfig['smtpStartTls'] = card.smtpStartTls ?? true;
     }
-    if (card.integrationType === 'WHATSAPP') {
+    if (card.integrationType === 'WHATSAPP' && !this.isZeroConfigWhatsapp(card)) {
       if (card.templateDocument?.trim()) publicConfig['templateDocument'] = card.templateDocument.trim();
       if (card.templateConfirmation?.trim()) publicConfig['templateConfirmation'] = card.templateConfirmation.trim();
       if (card.templateReturn?.trim()) publicConfig['templateReturn'] = card.templateReturn.trim();
     }
     const secrets: Record<string, string> = {};
-    if (card.secretFieldValue.trim() && !card.secretFieldValue.trim().startsWith('••••')) {
+    if (!this.isZeroConfigWhatsapp(card) && card.secretFieldValue.trim() && !card.secretFieldValue.trim().startsWith('••••')) {
       secrets[card.secretFieldKey] = card.secretFieldValue.trim();
     }
 
+    const billingOwner = card.integrationType === 'WHATSAPP' && card.providerCode === 'ORDARIO_MANAGED'
+      ? 'PLATFORM_MANAGED'
+      : 'CLINIC_BYOC';
+
     this.service.upsertIntegration(card.integrationType, {
-      billingOwner: 'CLINIC_BYOC',
+      billingOwner,
       providerCode: card.providerCode,
       enabled: card.enabled,
       environment: card.environment,
@@ -669,9 +866,8 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
           title: 'WhatsApp (Mensageria & Documentos)',
           description: 'Lembretes, confirmações e envio de PDF/link seguro.',
           providerOptions: [
-            { code: 'WA_ME', label: 'WhatsApp Web 1-Clique (Sem configuração — padrão)' },
-            { code: 'EVOLUTION_API', label: 'Evolution API (Self-hosted / Instância)' },
             { code: 'META_CLOUD_API', label: 'Meta Cloud API (Oficial + Templates HSM)' },
+            { code: 'EVOLUTION_API', label: 'Evolution API (Self-hosted / Instância)' },
             { code: 'Z_API', label: 'Z-API' }
           ],
           publicFieldLabel: 'URL Base / Phone Number ID',

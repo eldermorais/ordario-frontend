@@ -35,6 +35,7 @@ export interface DocumentDeliveryResponseDto {
   sentAt: string;
   deliveredAt?: string | null;
   readAt?: string | null;
+  whatsappUrl?: string | null;
 }
 
 export interface PublicDocumentVerificationDto {

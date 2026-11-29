@@ -37,6 +37,9 @@ interface IntegrationCardForm {
   smtpPort?: string;
   smtpUsername?: string;
   smtpStartTls?: boolean;
+  templateDocument?: string;
+  templateConfirmation?: string;
+  templateReturn?: string;
   saving: boolean;
   testing: boolean;
 }
@@ -135,6 +138,44 @@ interface IntegrationCardForm {
                     Usuário SMTP
                     <input type="text" [(ngModel)]="card.smtpUsername" name="emailSmtpUser" placeholder="E-mail ou usuário SMTP" />
                   </label>
+                }
+              }
+
+              @if (card.integrationType === 'WHATSAPP') {
+                <p class="empty-note" style="margin: 0 0 8px;">
+                  Sem API externa configurada? O sistema usa automaticamente o modo <strong>WhatsApp Web 1-Clique (wa.me)</strong> sem custo.
+                </p>
+
+                @if (card.providerCode === 'META_CLOUD_API' || card.providerCode === 'META_CLOUD') {
+                  <label class="field">
+                    Template HSM de Documentos/Receitas (opcional)
+                    <input
+                      type="text"
+                      [(ngModel)]="card.templateDocument"
+                      name="waTemplateDoc"
+                      placeholder="Ex.: ordario_envio_documento"
+                    />
+                  </label>
+                  <div class="two-cols">
+                    <label class="field">
+                      Template HSM Confirmação
+                      <input
+                        type="text"
+                        [(ngModel)]="card.templateConfirmation"
+                        name="waTemplateConf"
+                        placeholder="Ex.: ordario_confirmacao_consulta"
+                      />
+                    </label>
+                    <label class="field">
+                      Template HSM Retornos
+                      <input
+                        type="text"
+                        [(ngModel)]="card.templateReturn"
+                        name="waTemplateRet"
+                        placeholder="Ex.: ordario_lembrete_retorno"
+                      />
+                    </label>
+                  </div>
                 }
               }
 
@@ -470,6 +511,11 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
       if (card.smtpUsername?.trim()) publicConfig['smtpUsername'] = card.smtpUsername.trim();
       publicConfig['smtpStartTls'] = card.smtpStartTls ?? true;
     }
+    if (card.integrationType === 'WHATSAPP') {
+      if (card.templateDocument?.trim()) publicConfig['templateDocument'] = card.templateDocument.trim();
+      if (card.templateConfirmation?.trim()) publicConfig['templateConfirmation'] = card.templateConfirmation.trim();
+      if (card.templateReturn?.trim()) publicConfig['templateReturn'] = card.templateReturn.trim();
+    }
     const secrets: Record<string, string> = {};
     if (card.secretFieldValue.trim() && !card.secretFieldValue.trim().startsWith('••••')) {
       secrets[card.secretFieldKey] = card.secretFieldValue.trim();
@@ -593,6 +639,9 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
       smtpPort: typeof dto.publicConfig?.['smtpPort'] === 'string' ? String(dto.publicConfig['smtpPort']) : '587',
       smtpUsername: typeof dto.publicConfig?.['smtpUsername'] === 'string' ? String(dto.publicConfig['smtpUsername']) : '',
       smtpStartTls: dto.publicConfig?.['smtpStartTls'] !== false,
+      templateDocument: typeof dto.publicConfig?.['templateDocument'] === 'string' ? String(dto.publicConfig['templateDocument']) : '',
+      templateConfirmation: typeof dto.publicConfig?.['templateConfirmation'] === 'string' ? String(dto.publicConfig['templateConfirmation']) : '',
+      templateReturn: typeof dto.publicConfig?.['templateReturn'] === 'string' ? String(dto.publicConfig['templateReturn']) : '',
       saving: false,
       testing: false
     };
@@ -620,8 +669,9 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
           title: 'WhatsApp (Mensageria & Documentos)',
           description: 'Lembretes, confirmações e envio de PDF/link seguro.',
           providerOptions: [
+            { code: 'WA_ME', label: 'WhatsApp Web 1-Clique (Sem configuração — padrão)' },
             { code: 'EVOLUTION_API', label: 'Evolution API (Self-hosted / Instância)' },
-            { code: 'META_CLOUD_API', label: 'Meta Cloud API (Oficial)' },
+            { code: 'META_CLOUD_API', label: 'Meta Cloud API (Oficial + Templates HSM)' },
             { code: 'Z_API', label: 'Z-API' }
           ],
           publicFieldLabel: 'URL Base / Phone Number ID',

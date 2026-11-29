@@ -663,7 +663,14 @@ export class ReturnsPageComponent implements OnInit {
     this.returnsService.sendWhatsappInvite(task.id).subscribe({
       next: (res) => {
         this.sendingWhatsappTaskId.set(null);
-        this.toast.show(`Convite de retorno enviado para ${res.recipientPhone} (${res.providerCode}).`);
+        if (res.whatsappUrl && (res.providerCode === 'WA_ME' || res.providerCode === 'SANDBOX')) {
+          if (typeof window !== 'undefined') {
+            window.open(res.whatsappUrl, '_blank', 'noopener,noreferrer');
+          }
+          this.toast.show('Abrindo WhatsApp com o convite pronto para envio!');
+        } else {
+          this.toast.show(`Convite de retorno enviado para ${res.recipientPhone} (${res.providerCode}).`);
+        }
       },
       error: (err) => {
         this.sendingWhatsappTaskId.set(null);

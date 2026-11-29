@@ -54,8 +54,8 @@ export class ReturnsService {
     return this.http.post<ReturnTaskResponseDto>(`/api/returns/${id}/reopen`, dto).pipe(map(normalizeTask));
   }
 
-  sendWhatsappInvite(id: string): Observable<{ taskId: string; sent: boolean; providerCode: string; recipientPhone: string; message: string }> {
-    return this.http.post<{ taskId: string; sent: boolean; providerCode: string; recipientPhone: string; message: string }>(
+  sendWhatsappInvite(id: string): Observable<{ taskId: string; sent: boolean; providerCode: string; recipientPhone: string; message: string; whatsappUrl?: string | null }> {
+    return this.http.post<{ taskId: string; sent: boolean; providerCode: string; recipientPhone: string; message: string; whatsappUrl?: string | null }>(
       `/api/returns/${id}/send-whatsapp`,
       {}
     );

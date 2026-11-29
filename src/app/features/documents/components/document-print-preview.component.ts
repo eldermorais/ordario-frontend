@@ -1010,7 +1010,14 @@ export class DocumentPrintPreviewComponent {
         this.isSentWhatsapp.set(true);
         this.openSendPanel.set(false);
         this.deliveries.update((list) => [delivery, ...list]);
-        this.toast.show('Documento enviado via WhatsApp com sucesso.');
+        if (delivery.whatsappUrl && (delivery.providerCode === 'WA_ME' || delivery.providerCode === 'SANDBOX')) {
+          if (typeof window !== 'undefined') {
+            window.open(delivery.whatsappUrl, '_blank', 'noopener,noreferrer');
+          }
+          this.toast.show('WhatsApp aberto com o documento pronto para envio!');
+        } else {
+          this.toast.show('Documento enviado via WhatsApp com sucesso.');
+        }
       },
       error: (err) => {
         this.isSendingWhatsapp.set(false);

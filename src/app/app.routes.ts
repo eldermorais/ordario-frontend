@@ -10,6 +10,16 @@ export const routes: Routes = [
       import('./features/auth/login/login.component').then((m) => m.LoginComponent)
   },
   {
+    path: 'esqueci-senha',
+    loadComponent: () =>
+      import('./features/auth/forgot-password/forgot-password.component').then((m) => m.ForgotPasswordComponent)
+  },
+  {
+    path: 'redefinir-senha/:token',
+    loadComponent: () =>
+      import('./features/auth/reset-password/reset-password.component').then((m) => m.ResetPasswordComponent)
+  },
+  {
     path: 'cadastro',
     loadComponent: () =>
       import('./features/auth/onboarding/clinic-onboarding.component').then((m) => m.ClinicOnboardingComponent)

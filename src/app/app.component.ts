@@ -57,7 +57,13 @@ export class AppComponent {
 
   readonly isLoginPage = computed(() => {
     const url = this.currentUrl() || this.router.url;
-    return !this.auth.isAuthenticated() || url.includes('/login') || url.startsWith('/cadastro') || url.startsWith('/validar') || url.startsWith('/documento/');
+    return !this.auth.isAuthenticated()
+      || url.includes('/login')
+      || url.startsWith('/esqueci-senha')
+      || url.startsWith('/redefinir-senha/')
+      || url.startsWith('/cadastro')
+      || url.startsWith('/validar')
+      || url.startsWith('/documento/');
   });
 
   constructor() {

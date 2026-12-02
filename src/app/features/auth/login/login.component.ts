@@ -78,6 +78,12 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
               Acessar Sistema
             }
           </button>
+
+          <div style="margin-top: 12px; text-align: right; font-size: 13px;">
+            <a routerLink="/esqueci-senha" style="color: var(--primary); font-weight: 600; text-decoration: none;">
+              Esqueci minha senha
+            </a>
+          </div>
         </form>
 
         <div style="margin-top: 18px; text-align: center; font-size: 13px; color: var(--muted);">

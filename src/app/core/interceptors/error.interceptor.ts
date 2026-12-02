@@ -48,6 +48,8 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         if (problem?.detail) {
           toastService.error(`Regra de negócio: ${problem.detail}`);
         }
+      } else if (error.status === 429) {
+        toastService.error(problem?.detail || 'Muitas tentativas em sequência. Aguarde alguns instantes e tente novamente.');
       } else if (error.status === 500) {
         toastService.error(problem?.detail || 'Erro interno no servidor. Tente novamente mais tarde.');
       }

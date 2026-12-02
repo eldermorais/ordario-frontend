@@ -99,4 +99,105 @@ describe('IntegrationsSettingsPanelComponent', () => {
     expect(component.batches().length).toBe(1);
     expect(component.batches()[0].series).toBe('SP01');
   });
+
+  it('should handle WhatsApp self-service QR Code flow, managed quota and test message', () => {
+    vi.spyOn(service, 'listIntegrations').mockReturnValue(of([
+      {
+        integrationType: 'WHATSAPP',
+        billingOwner: 'PLATFORM_MANAGED',
+        providerCode: 'ORDARIO_MANAGED',
+        enabled: true,
+        environment: 'PRODUCTION',
+        publicConfig: { displayName: 'Clínica Teste' },
+        hasSecrets: false,
+        maskedSecrets: {},
+        termsAccepted: false,
+        configured: true
+      }
+    ]));
+    vi.spyOn(service, 'listSncrBatches').mockReturnValue(of([]));
+    vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
+      providerCode: 'ORDARIO_MANAGED',
+      enabled: true,
+      environment: 'PRODUCTION',
+      planCode: 'PRO',
+      quota: { usedThisMonth: 5, monthlyLimit: 300, remaining: 295, usageMonth: '2026-12', percentUsed: 2 },
+      qrSession: {
+        instanceName: 'ordario_123',
+        connectionState: 'DISCONNECTED',
+        simulatedMode: true,
+        webhookConfigured: false
+      },
+      metaPlatformConfigured: false,
+      evolutionPlatformConfigured: false,
+      displayName: 'Clínica Teste',
+      receptionWhatsapp: '(11) 3000-1000'
+    }));
+
+    const connectSpy = vi.spyOn(service, 'connectWhatsappQr').mockReturnValue(of({
+      providerCode: 'ORDARIO_QR',
+      enabled: true,
+      environment: 'PRODUCTION',
+      planCode: 'PRO',
+      quota: { usedThisMonth: 5, monthlyLimit: 300, remaining: 295, usageMonth: '2026-12', percentUsed: 2 },
+      qrSession: {
+        instanceName: 'ordario_123',
+        connectionState: 'QRCODE',
+        qrCodeDataUrl: 'data:image/svg+xml;base64,abc',
+        simulatedMode: true,
+        webhookConfigured: true
+      },
+      metaPlatformConfigured: false,
+      evolutionPlatformConfigured: false
+    }));
+
+    const scanSpy = vi.spyOn(service, 'simulateWhatsappQrScan').mockReturnValue(of({
+      providerCode: 'ORDARIO_QR',
+      enabled: true,
+      environment: 'PRODUCTION',
+      planCode: 'PRO',
+      quota: { usedThisMonth: 5, monthlyLimit: 300, remaining: 295, usageMonth: '2026-12', percentUsed: 2 },
+      qrSession: {
+        instanceName: 'ordario_123',
+        connectionState: 'CONNECTED',
+        connectedPhone: '(11) 99999-0000',
+        simulatedMode: true,
+        webhookConfigured: true
+      },
+      metaPlatformConfigured: false,
+      evolutionPlatformConfigured: false
+    }));
+
+    const testMsgSpy = vi.spyOn(service, 'sendWhatsappTestMessage').mockReturnValue(of({
+      ok: true,
+      providerCode: 'ORDARIO_MANAGED',
+      status: 'DELIVERED',
+      message: 'Mensagem de teste enviada.',
+      testedAt: '2026-12-01T16:00:00Z',
+      quota: { usedThisMonth: 6, monthlyLimit: 300, remaining: 294, usageMonth: '2026-12', percentUsed: 2 }
+    }));
+
+    const fixture = TestBed.createComponent(IntegrationsSettingsPanelComponent);
+    fixture.detectChanges();
+
+    const component = fixture.componentInstance;
+    expect(component.waStatus()?.quota.usedThisMonth).toBe(5);
+
+    component.testPhone.set('(11) 99999-8888');
+    component.sendWhatsappTestMessage();
+    expect(testMsgSpy).toHaveBeenCalledWith({ phone: '(11) 99999-8888' });
+    expect(component.waStatus()?.quota.usedThisMonth).toBe(6);
+
+    const waCard = component.cards()[0];
+    component.selectWhatsappMode(waCard, 'ORDARIO_QR');
+    expect(component.whatsappMode(waCard)).toBe('ORDARIO_QR');
+
+    component.connectWhatsappQr();
+    expect(connectSpy).toHaveBeenCalled();
+    expect(component.waStatus()?.qrSession.connectionState).toBe('QRCODE');
+
+    component.simulateWhatsappQrScan();
+    expect(scanSpy).toHaveBeenCalled();
+    expect(component.waStatus()?.qrSession.connectionState).toBe('CONNECTED');
+  });
 });

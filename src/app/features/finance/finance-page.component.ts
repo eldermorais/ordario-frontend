@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FinanceService } from './services/finance.service';
+import { FiscalInvoicesService } from './services/fiscal-invoices.service';
 import { AgendaService } from '../agenda/services/agenda.service';
 import { ClinicContextService } from '../../core/context/clinic-context.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -218,15 +219,17 @@ interface FinanceTableRow {
         >
           Convênios & TISS
         </button>
-        <button
-          role="tab"
-          id="tab-finance-invoices"
-          [attr.aria-selected]="activeTab() === 'invoices'"
-          [class.active]="activeTab() === 'invoices'"
-          (click)="activeTab.set('invoices')"
-        >
-          Notas Fiscais
-        </button>
+        @if (nfseEnabled()) {
+          <button
+            role="tab"
+            id="tab-finance-invoices"
+            [attr.aria-selected]="activeTab() === 'invoices'"
+            [class.active]="activeTab() === 'invoices'"
+            (click)="activeTab.set('invoices')"
+          >
+            Notas Fiscais
+          </button>
+        }
         @if (auth.isAdmin()) {
           <button
             role="tab"
@@ -244,7 +247,7 @@ interface FinanceTableRow {
         <app-cash-register-panel [unitId]="context.selectedUnitId()" />
       } @else if (activeTab() === 'tiss') {
         <app-tiss-billing-panel [unitId]="context.selectedUnitId()" />
-      } @else if (activeTab() === 'invoices') {
+      } @else if (activeTab() === 'invoices' && nfseEnabled()) {
         <app-fiscal-invoices-panel [charges]="allCharges()" />
       } @else if (activeTab() === 'managerial' && auth.isAdmin()) {
         <app-managerial-finance-panel [unitId]="context.selectedUnitId()" />
@@ -464,12 +467,14 @@ interface FinanceTableRow {
 })
 export class FinancePageComponent implements OnInit {
   private readonly financeService = inject(FinanceService);
+  private readonly fiscalInvoicesService = inject(FiscalInvoicesService);
   private readonly agendaService = inject(AgendaService);
   readonly context = inject(ClinicContextService);
   readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  readonly nfseEnabled = signal(false);
   readonly activeTab = signal<'charges' | 'cash-register' | 'tiss' | 'invoices' | 'managerial'>('charges');
   readonly metrics = signal<FinanceMetricsDto | null>(null);
   readonly allRows = signal<FinanceTableRow[]>([]);
@@ -513,6 +518,10 @@ export class FinancePageComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadCatalogFilters();
+    this.fiscalInvoicesService.getSettings().subscribe({
+      next: (s) => this.nfseEnabled.set(Boolean(s?.nfseIntegrationEnabled)),
+      error: () => this.nfseEnabled.set(false)
+    });
 
     // Ler ?patient= da rota se vier do botão na ficha do paciente
     this.route.queryParams.subscribe((params) => {

@@ -203,9 +203,9 @@ interface AppointmentWithReminder {
       <section class="confirmations-notice" style="display: flex; gap: 10px; align-items: center; background: #f0f7f4; border: 1px solid #c2e2d5; border-radius: 8px; padding: 12px; margin-bottom: 16px;">
         <app-icon name="info" [size]="20" />
         <div>
-          <strong>Mensageria simulada</strong>
+          <strong>Envio integrado via WhatsApp e E-mail</strong>
           <p style="margin: 2px 0 0; font-size: 13px; color: var(--muted);">
-            Nenhuma mensagem real é enviada. “Envio concluído” significa apenas que o evento fictício foi gravado.
+            Os disparos usam a integração configurada em <strong>Configurações → Integrações</strong>. Respostas do paciente (1, 2 ou 3) atualizam o status da consulta automaticamente via webhook.
           </p>
         </div>
       </section>
@@ -377,6 +377,15 @@ interface AppointmentWithReminder {
                               <button
                                 type="button"
                                 class="table-action"
+                                [attr.data-confirm-send-whatsapp]="row.appointment.id"
+                                [disabled]="isSending()"
+                                (click)="sendWhatsappReminder(row)"
+                              >
+                                Enviar WhatsApp
+                              </button>
+                              <button
+                                type="button"
+                                class="table-action"
                                 [attr.data-confirm-prepare]="row.appointment.id"
                                 (click)="prepareReminder(row)"
                               >
@@ -399,6 +408,18 @@ interface AppointmentWithReminder {
                               >
                                 Detalhes
                               </button>
+
+                              @if (row.reminder.state === 'prepared' || row.reminder.state === 'failed') {
+                                <button
+                                  type="button"
+                                  class="table-action"
+                                  [attr.data-confirm-send-whatsapp]="row.appointment.id"
+                                  [disabled]="isSending()"
+                                  (click)="sendWhatsappReminder(row)"
+                                >
+                                  Enviar WhatsApp
+                                </button>
+                              }
 
                               @if (row.reminder.state === 'failed') {
                                 <button
@@ -756,6 +777,21 @@ export class ConfirmationsPageComponent implements OnInit {
         if (err?.status !== 422) {
           this.toast.show(msg);
         }
+      }
+    });
+  }
+
+  sendWhatsappReminder(row: AppointmentWithReminder): void {
+    this.isSending.set(true);
+    this.confirmationsService.sendReminderByWhatsApp(row.appointment.id).subscribe({
+      next: () => {
+        this.isSending.set(false);
+        this.toast.show('Pedido de confirmação enviado por WhatsApp com sucesso.');
+        this.loadAppointments();
+      },
+      error: (err) => {
+        this.isSending.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao enviar confirmação por WhatsApp.');
       }
     });
   }

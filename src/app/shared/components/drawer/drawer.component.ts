@@ -65,7 +65,9 @@ import { DialogService } from '../../../core/services/dialog.service';
       flex-direction: column;
       flex: 1;
       min-height: 0;
-      overflow: hidden;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
     }
   `]
 })

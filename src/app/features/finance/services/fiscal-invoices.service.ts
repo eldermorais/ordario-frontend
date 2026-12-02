@@ -9,12 +9,16 @@ export interface FiscalSettingsDto {
   municipalRegistration: string;
   serviceListCode: string;
   cnaeCode?: string | null;
+  cityIbgeCode?: string | null;
+  simplesNacional?: boolean;
   issRatePercent: number;
   environment: string;
   providerName: string;
   nextRpsNumber: number;
   rpsSeries: string;
   configured: boolean;
+  nfseIntegrationEnabled?: boolean;
+  integrationProviderCode?: string | null;
 }
 
 export interface UpsertFiscalSettingsDto {
@@ -22,6 +26,8 @@ export interface UpsertFiscalSettingsDto {
   municipalRegistration: string;
   serviceListCode: string;
   cnaeCode?: string | null;
+  cityIbgeCode?: string | null;
+  simplesNacional?: boolean;
   issRatePercent: number;
   environment: string;
   providerName: string;
@@ -46,6 +52,8 @@ export interface FiscalInvoiceDto {
   takerDocument: string;
   serviceDescription: string;
   providerReference?: string | null;
+  pdfUrl?: string | null;
+  xmlUrl?: string | null;
   errorMessage?: string | null;
   issuedAt?: string | null;
   cancelledAt?: string | null;

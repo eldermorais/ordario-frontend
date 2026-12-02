@@ -46,12 +46,23 @@ import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
           <input type="text" [(ngModel)]="settingsForm.cnaeCode" name="fiscalCnae" placeholder="8630-5/03" />
         </label>
         <label class="field">
+          Código IBGE Município
+          <input type="text" [(ngModel)]="settingsForm.cityIbgeCode" name="fiscalIbge" placeholder="Ex.: 2507507" maxlength="10" />
+        </label>
+        <label class="field">
           Alíquota ISS (%) *
           <input type="number" [(ngModel)]="settingsForm.issRatePercent" name="fiscalIss" min="0" max="10" step="0.01" required />
         </label>
         <label class="field">
           Série RPS *
           <input type="text" [(ngModel)]="settingsForm.rpsSeries" name="fiscalSeries" maxlength="10" required />
+        </label>
+        <label class="field">
+          Simples Nacional
+          <select [(ngModel)]="settingsForm.simplesNacional" name="fiscalSimples">
+            <option [ngValue]="true">Sim (Optante)</option>
+            <option [ngValue]="false">Não</option>
+          </select>
         </label>
         <label class="field">
           Ambiente
@@ -166,6 +177,12 @@ import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
                   </td>
                   <td>
                     <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                      @if (inv.pdfUrl) {
+                        <a class="button compact" [href]="inv.pdfUrl" target="_blank" rel="noopener">PDF (DANFSe)</a>
+                      }
+                      @if (inv.xmlUrl) {
+                        <a class="button compact" [href]="inv.xmlUrl" target="_blank" rel="noopener">XML</a>
+                      }
                       @if (inv.status === 'PROCESSING') {
                         <button type="button" class="button compact" (click)="syncInvoice(inv)">Sincronizar</button>
                       }
@@ -243,6 +260,8 @@ export class FiscalInvoicesPanelComponent implements OnInit {
     municipalRegistration: '',
     serviceListCode: '04.01',
     cnaeCode: '',
+    cityIbgeCode: '',
+    simplesNacional: true,
     issRatePercent: 2.0,
     environment: 'HOMOLOGATION',
     providerName: 'SANDBOX',
@@ -276,6 +295,8 @@ export class FiscalInvoicesPanelComponent implements OnInit {
           municipalRegistration: s.municipalRegistration || '',
           serviceListCode: s.serviceListCode || '04.01',
           cnaeCode: s.cnaeCode || '',
+          cityIbgeCode: s.cityIbgeCode || '',
+          simplesNacional: s.simplesNacional ?? true,
           issRatePercent: s.issRatePercent ?? 2.0,
           environment: s.environment || 'HOMOLOGATION',
           providerName: s.providerName || 'SANDBOX',

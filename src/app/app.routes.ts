@@ -29,6 +29,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/documents/public-document-verify.component').then((m) => m.PublicDocumentVerifyComponent)
   },
+  {
+    path: 'documento/:token',
+    loadComponent: () =>
+      import('./features/documents/public-secure-document-page.component').then((m) => m.PublicSecureDocumentPageComponent)
+  },
 
   // Rotas Autenticadas
   {

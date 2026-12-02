@@ -41,6 +41,54 @@ export interface IntegrationTestResultDto {
   testedAt: string;
 }
 
+export interface WhatsAppQuotaDto {
+  usedThisMonth: number;
+  monthlyLimit: number;
+  remaining: number;
+  usageMonth: string;
+  percentUsed: number;
+}
+
+export interface WhatsAppQrSessionDto {
+  instanceName: string;
+  connectionState: 'DISCONNECTED' | 'QRCODE' | 'CONNECTED' | string;
+  connectedPhone?: string | null;
+  profileName?: string | null;
+  qrCodeDataUrl?: string | null;
+  simulatedMode: boolean;
+  webhookConfigured: boolean;
+  lastUpdatedAt?: string | null;
+}
+
+export interface WhatsAppSelfServiceStatusDto {
+  providerCode: string;
+  enabled: boolean;
+  environment: IntegrationEnvironment;
+  planCode: string;
+  quota: WhatsAppQuotaDto;
+  qrSession: WhatsAppQrSessionDto;
+  metaPlatformConfigured: boolean;
+  evolutionPlatformConfigured: boolean;
+  displayName?: string | null;
+  receptionWhatsapp?: string | null;
+}
+
+export interface WhatsAppTestMessageRequestDto {
+  phone: string;
+  message?: string;
+}
+
+export interface WhatsAppTestMessageResultDto {
+  ok: boolean;
+  providerCode: string;
+  status: string;
+  message: string;
+  providerMessageId?: string | null;
+  whatsappUrl?: string | null;
+  testedAt: string;
+  quota?: WhatsAppQuotaDto | null;
+}
+
 export interface SncrBatchResponseDto {
   id: string;
   prescriptionType: PrescriptionType;
@@ -81,6 +129,26 @@ export class IntegrationsSettingsService {
 
   testIntegration(type: IntegrationType): Observable<IntegrationTestResultDto> {
     return this.http.post<IntegrationTestResultDto>(`/api/settings/integrations/${type}/test`, {});
+  }
+
+  getWhatsappStatus(): Observable<WhatsAppSelfServiceStatusDto> {
+    return this.http.get<WhatsAppSelfServiceStatusDto>('/api/settings/integrations/whatsapp/status');
+  }
+
+  connectWhatsappQr(): Observable<WhatsAppSelfServiceStatusDto> {
+    return this.http.post<WhatsAppSelfServiceStatusDto>('/api/settings/integrations/whatsapp/qr/connect', {});
+  }
+
+  simulateWhatsappQrScan(): Observable<WhatsAppSelfServiceStatusDto> {
+    return this.http.post<WhatsAppSelfServiceStatusDto>('/api/settings/integrations/whatsapp/qr/simulate-scan', {});
+  }
+
+  disconnectWhatsappQr(): Observable<WhatsAppSelfServiceStatusDto> {
+    return this.http.post<WhatsAppSelfServiceStatusDto>('/api/settings/integrations/whatsapp/qr/disconnect', {});
+  }
+
+  sendWhatsappTestMessage(dto: WhatsAppTestMessageRequestDto): Observable<WhatsAppTestMessageResultDto> {
+    return this.http.post<WhatsAppTestMessageResultDto>('/api/settings/integrations/whatsapp/test-message', dto);
   }
 
   listSncrBatches(): Observable<SncrBatchResponseDto[]> {

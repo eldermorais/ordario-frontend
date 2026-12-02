@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -7,7 +7,9 @@ import {
   IntegrationEnvironment,
   IntegrationType,
   IntegrationsSettingsService,
-  SncrBatchResponseDto
+  SncrBatchResponseDto,
+  WhatsAppSelfServiceStatusDto,
+  WhatsAppTestMessageResultDto
 } from './integrations-settings.service';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
@@ -40,6 +42,9 @@ interface IntegrationCardForm {
   templateDocument?: string;
   templateConfirmation?: string;
   templateReturn?: string;
+  displayName?: string;
+  receptionWhatsapp?: string;
+  instanceName?: string;
   saving: boolean;
   testing: boolean;
 }
@@ -96,6 +101,19 @@ interface IntegrationCardForm {
                   <button
                     type="button"
                     class="wa-mode-option"
+                    [class.is-selected]="whatsappMode(card) === 'ORDARIO_QR'"
+                    (click)="selectWhatsappMode(card, 'ORDARIO_QR')"
+                  >
+                    <div class="wa-mode-top">
+                      <strong>Meu Número (QR Code)</strong>
+                      <span class="wa-pill wa-pill-qr">Número Próprio · Fácil</span>
+                    </div>
+                    <small>Escaneie o QR Code com o celular da clínica. Webhook configurado automaticamente.</small>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="wa-mode-option"
                     [class.is-selected]="whatsappMode(card) === 'WA_ME'"
                     (click)="selectWhatsappMode(card, 'WA_ME')"
                   >
@@ -126,14 +144,166 @@ interface IntegrationCardForm {
                     <ul>
                       <li>Número oficial verificado do Ordário (Meta Cloud API)</li>
                       <li>3 Templates HSM pré-aprovados (Confirmação, Receitas e Retornos)</li>
-                      <li>Franquia inclusa: 300 disparos/mês (Pro) · 1.000/mês (Enterprise)</li>
+                      <li>
+                        Franquia mensal ({{ waStatus()?.planCode || 'PRO' }}):
+                        {{ waStatus()?.quota?.monthlyLimit ?? 300 }} disparos/mês
+                      </li>
                     </ul>
+
+                    @if (waStatus()?.quota; as quota) {
+                      <div class="wa-quota-wrap">
+                        <div class="wa-quota-header">
+                          <span>Consumo em {{ quota.usageMonth }}</span>
+                          <strong>{{ quota.usedThisMonth }} / {{ quota.monthlyLimit }} disparos ({{ quota.percentUsed }}%)</strong>
+                        </div>
+                        <div class="wa-quota-bar">
+                          <div
+                            class="wa-quota-fill"
+                            [class.is-warn]="quota.percentUsed >= 80 && quota.percentUsed < 100"
+                            [class.is-full]="quota.percentUsed >= 100"
+                            [style.width.%]="quota.percentUsed"
+                          ></div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+
+                  <div class="two-cols">
+                    <label class="field">
+                      Nome de exibição da clínica
+                      <input
+                        type="text"
+                        [(ngModel)]="card.displayName"
+                        name="waDisplayName"
+                        placeholder="Ex.: Clínica Horizonte"
+                      />
+                    </label>
+                    <label class="field">
+                      WhatsApp da recepção (opcional)
+                      <input
+                        type="text"
+                        [(ngModel)]="card.receptionWhatsapp"
+                        name="waReceptionPhone"
+                        placeholder="(11) 99999-8888"
+                      />
+                    </label>
                   </div>
 
                   <label class="check-field toggle-field">
                     <input type="checkbox" [(ngModel)]="card.enabled" [name]="'enabled-' + card.integrationType" />
                     <span>Envio automático gerenciado habilitado</span>
                   </label>
+                } @else if (whatsappMode(card) === 'ORDARIO_QR') {
+                  <div class="wa-qr-box">
+                    <div class="wa-qr-head">
+                      <div>
+                        <strong>WhatsApp da Clínica via QR Code</strong>
+                        <p>Conecte o número da recepção sem precisar de conta Meta Developers.</p>
+                      </div>
+                      <span
+                        class="badge"
+                        [class.status-1]="waStatus()?.qrSession?.connectionState === 'CONNECTED'"
+                        [class.status-2]="waStatus()?.qrSession?.connectionState === 'QRCODE'"
+                        [class.status-3]="!waStatus()?.qrSession || waStatus()?.qrSession?.connectionState === 'DISCONNECTED'"
+                      >
+                        {{ formatQrState(waStatus()?.qrSession?.connectionState) }}
+                      </span>
+                    </div>
+
+                    @if (waStatus()?.qrSession?.connectionState === 'CONNECTED') {
+                      <div class="wa-qr-connected">
+                        <div>
+                          <strong>Conectado: {{ waStatus()?.qrSession?.connectedPhone || waStatus()?.qrSession?.instanceName }}</strong>
+                          <small>
+                            Instância <code>{{ waStatus()?.qrSession?.instanceName }}</code>
+                            @if (waStatus()?.qrSession?.webhookConfigured) {
+                              · Webhook automático ativo
+                            }
+                          </small>
+                        </div>
+                        <button
+                          type="button"
+                          class="button secondary compact"
+                          [disabled]="qrBusy()"
+                          (click)="disconnectWhatsappQr()"
+                        >
+                          {{ qrBusy() ? 'Desconectando...' : 'Desconectar' }}
+                        </button>
+                      </div>
+                    } @else if (waStatus()?.qrSession?.connectionState === 'QRCODE' && waStatus()?.qrSession?.qrCodeDataUrl) {
+                      <div class="wa-qr-scan-area">
+                        <img
+                          class="wa-qr-img"
+                          [src]="waStatus()!.qrSession.qrCodeDataUrl!"
+                          alt="QR Code WhatsApp"
+                        />
+                        <div class="wa-qr-steps">
+                          @if (waStatus()?.qrSession?.simulatedMode) {
+                            <span class="wa-pill wa-pill-free">Modo Homologação Local</span>
+                          }
+                          <ol>
+                            <li>Abra o WhatsApp no celular da clínica</li>
+                            <li>Toque em <strong>Dispositivos conectados → Conectar dispositivo</strong></li>
+                            <li>Aponte a câmera para este QR Code</li>
+                          </ol>
+                          <div class="wa-qr-actions">
+                            <button
+                              type="button"
+                              class="button secondary compact"
+                              [disabled]="qrBusy()"
+                              (click)="refreshWhatsappStatus()"
+                            >
+                              Atualizar status
+                            </button>
+                            @if (waStatus()?.qrSession?.simulatedMode) {
+                              <button
+                                type="button"
+                                class="button primary compact"
+                                [disabled]="qrBusy()"
+                                (click)="simulateWhatsappQrScan()"
+                              >
+                                {{ qrBusy() ? 'Conectando...' : 'Simular leitura do QR Code' }}
+                              </button>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    } @else if (waStatus()?.qrSession?.connectionState === 'QRCODE') {
+                      <div class="wa-qr-empty">
+                        <p>Gerando QR Code na Evolution API... Aguarde alguns segundos ou clique em Atualizar status.</p>
+                        <div class="wa-qr-actions">
+                          <button
+                            type="button"
+                            class="button secondary compact"
+                            [disabled]="qrBusy()"
+                            (click)="refreshWhatsappStatus()"
+                          >
+                            Atualizar status
+                          </button>
+                          <button
+                            type="button"
+                            class="button primary compact"
+                            [disabled]="qrBusy()"
+                            (click)="connectWhatsappQr()"
+                          >
+                            {{ qrBusy() ? 'Gerando...' : 'Gerar novamente' }}
+                          </button>
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="wa-qr-empty">
+                        <p>Clique abaixo para provisionar sua instância e gerar o QR Code automaticamente.</p>
+                        <button
+                          type="button"
+                          class="button primary compact"
+                          [disabled]="qrBusy()"
+                          (click)="connectWhatsappQr()"
+                        >
+                          {{ qrBusy() ? 'Gerando QR Code...' : 'Gerar QR Code e Conectar' }}
+                        </button>
+                      </div>
+                    }
+                  </div>
                 } @else if (whatsappMode(card) === 'WA_ME') {
                   <div class="wa-simple-box">
                     <strong>Modo WhatsApp Web 1-Clique pronto para uso</strong>
@@ -147,52 +317,112 @@ interface IntegrationCardForm {
                 }
               }
 
+              @if (card.integrationType === 'WHATSAPP' && (whatsappMode(card) === 'ORDARIO_MANAGED' || (whatsappMode(card) === 'ORDARIO_QR' && waStatus()?.qrSession?.connectionState === 'CONNECTED'))) {
+                <div class="wa-test-send-box">
+                  <label class="field">
+                    Testar disparo real agora (WhatsApp destino)
+                    <div class="wa-test-send-row">
+                      <input
+                        type="text"
+                        [ngModel]="testPhone()"
+                        (ngModelChange)="testPhone.set($event)"
+                        name="waTestPhone"
+                        placeholder="(11) 99999-8888"
+                        autocomplete="off"
+                      />
+                      <button
+                        type="button"
+                        class="button secondary compact"
+                        [disabled]="sendingTest()"
+                        (click)="sendWhatsappTestMessage()"
+                      >
+                        {{ sendingTest() ? 'Enviando...' : 'Enviar teste agora' }}
+                      </button>
+                    </div>
+                  </label>
+                  @if (testMessageFeedback(); as fb) {
+                    <div class="test-feedback" [class.ok]="fb.ok" [class.fail]="!fb.ok">
+                      <strong>{{ fb.ok ? 'Sucesso:' : 'Falha:' }}</strong>
+                      {{ fb.message }}
+                    </div>
+                  }
+                </div>
+              }
+
               @if (!isZeroConfigWhatsapp(card)) {
                 <label class="field">
                   Provedor
-                  <select [(ngModel)]="card.providerCode" [name]="'prov-' + card.integrationType">
+                  <select [(ngModel)]="card.providerCode" (ngModelChange)="onProviderChanged(card)" [name]="'prov-' + card.integrationType">
                     @for (opt of card.providerOptions; track opt.code) {
                       <option [value]="opt.code">{{ opt.label }}</option>
                     }
                   </select>
                 </label>
 
-                <div class="two-cols">
-                  <label class="field">
-                    Ambiente
-                    <select [(ngModel)]="card.environment" [name]="'env-' + card.integrationType">
-                      <option value="SANDBOX">Sandbox (Homologação)</option>
-                      <option value="PRODUCTION">Produção</option>
-                    </select>
-                  </label>
+                @if (card.integrationType === 'ICP_SIGNATURE' && card.providerCode === 'A1_PFX') {
+                  <div class="wa-simple-box">
+                    <strong>Certificado A1 individual por médico</strong>
+                    <p>Cada médico cadastra seu próprio arquivo <code>.pfx</code> / <code>.p12</code> e senha em <strong>Meu Perfil → Assinatura Digital</strong>. Nenhuma credencial da clínica é necessária.</p>
+                  </div>
+                } @else if (card.integrationType === 'ICP_SIGNATURE' && card.providerCode === 'SANDBOX_PADES') {
+                  <div class="wa-simple-box">
+                    <strong>Modo Homologação Local (Sandbox PAdES)</strong>
+                    <p>Emite assinaturas simuladas para testes locais sem certificado digital pago.</p>
+                  </div>
+                } @else if (card.integrationType === 'EMAIL' && card.providerCode === 'SANDBOX') {
+                  <div class="wa-simple-box">
+                    <strong>Modo Homologação Local (Sandbox E-mail)</strong>
+                    <p>Registra os disparos apenas para testes locais sem precisar de servidor SMTP ou API Key externa.</p>
+                  </div>
+                }
 
+                @if (showsEnvironment(card)) {
+                  <div class="two-cols">
+                    <label class="field">
+                      Ambiente
+                      <select [(ngModel)]="card.environment" [name]="'env-' + card.integrationType">
+                        <option value="SANDBOX">Sandbox (Homologação)</option>
+                        <option value="PRODUCTION">Produção</option>
+                      </select>
+                    </label>
+
+                    <label class="check-field toggle-field">
+                      <input type="checkbox" [(ngModel)]="card.enabled" [name]="'enabled-' + card.integrationType" />
+                      <span>Integração habilitada</span>
+                    </label>
+                  </div>
+                } @else {
                   <label class="check-field toggle-field">
                     <input type="checkbox" [(ngModel)]="card.enabled" [name]="'enabled-' + card.integrationType" />
                     <span>Integração habilitada</span>
                   </label>
-                </div>
+                }
 
-                <label class="field">
-                  {{ card.publicFieldLabel }}
-                  <input
-                    type="text"
-                    [(ngModel)]="card.publicFieldValue"
-                    [name]="'pub-' + card.integrationType"
-                    [placeholder]="card.integrationType === 'EMAIL' ? 'Ex.: Clínica Horizonte' : 'Opcional em Sandbox'"
-                  />
-                </label>
+                @if (showsPublicField(card)) {
+                  <label class="field">
+                    {{ dynamicPublicFieldLabel(card) }}
+                    <input
+                      type="text"
+                      [(ngModel)]="card.publicFieldValue"
+                      [name]="'pub-' + card.integrationType"
+                      [placeholder]="dynamicPublicFieldPlaceholder(card)"
+                    />
+                  </label>
+                }
               }
 
               @if (card.integrationType === 'EMAIL') {
-                <label class="field">
-                  E-mail Remetente *
-                  <input
-                    type="email"
-                    [(ngModel)]="card.fromEmail"
-                    [name]="'fromEmail-' + card.integrationType"
-                    placeholder="Ex.: atendimento@clinica.com.br"
-                  />
-                </label>
+                @if (card.providerCode !== 'SANDBOX') {
+                  <label class="field">
+                    E-mail Remetente *
+                    <input
+                      type="email"
+                      [(ngModel)]="card.fromEmail"
+                      [name]="'fromEmail-' + card.integrationType"
+                      placeholder="Ex.: atendimento@clinica.com.br"
+                    />
+                  </label>
+                }
 
                 @if (card.providerCode === 'SMTP') {
                   <div class="two-cols">
@@ -243,13 +473,23 @@ interface IntegrationCardForm {
                       />
                     </label>
                   </div>
+                } @else if (card.providerCode === 'EVOLUTION_API') {
+                  <label class="field">
+                    Nome da Instância (Evolution API)
+                    <input
+                      type="text"
+                      [(ngModel)]="card.instanceName"
+                      name="waInstanceName"
+                      placeholder="Ex.: clinica-horizonte"
+                    />
+                  </label>
                 }
               }
 
-              @if (!isZeroConfigWhatsapp(card)) {
+              @if (showsSecretField(card)) {
                 <label class="field">
                   <span>
-                    {{ card.secretFieldLabel }}
+                    {{ dynamicSecretFieldLabel(card) }}
                     @if (card.hasSecrets) {
                       <span class="secret-saved-pill">Credencial salva</span>
                     }
@@ -269,7 +509,7 @@ interface IntegrationCardForm {
                 </label>
               }
 
-              @if (card.lastTestMessage) {
+              @if (card.lastTestMessage && (card.integrationType !== 'WHATSAPP' || !testMessageFeedback())) {
                 <div class="test-feedback" [class.ok]="card.lastTestStatus === 'SUCCESS'" [class.fail]="card.lastTestStatus !== 'SUCCESS'">
                   <strong>{{ card.lastTestStatus === 'SUCCESS' ? 'Conexão OK:' : 'Atenção:' }}</strong>
                   {{ card.lastTestMessage }}
@@ -479,7 +719,7 @@ interface IntegrationCardForm {
     }
     .wa-mode-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
       margin-bottom: 6px;
     }
@@ -539,6 +779,136 @@ interface IntegrationCardForm {
     .wa-pill-free {
       background: #e0f2fe;
       color: #0369a1;
+    }
+    .wa-pill-qr {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .wa-quota-wrap {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #6ee7b7;
+    }
+    .wa-quota-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+    .wa-quota-bar {
+      width: 100%;
+      height: 8px;
+      background: #d1fae5;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .wa-quota-fill {
+      height: 100%;
+      background: #059669;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .wa-quota-fill.is-warn {
+      background: #d97706;
+    }
+    .wa-quota-fill.is-full {
+      background: #dc2626;
+    }
+    .wa-qr-box {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .wa-qr-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .wa-qr-head strong {
+      display: block;
+      font-size: 13px;
+    }
+    .wa-qr-head p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .wa-qr-connected {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      flex-wrap: wrap;
+    }
+    .wa-qr-connected strong {
+      display: block;
+      font-size: 13px;
+      color: #065f46;
+    }
+    .wa-qr-connected small {
+      font-size: 11px;
+      color: #047857;
+    }
+    .wa-qr-scan-area {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .wa-qr-img {
+      width: 170px;
+      height: 170px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #fff;
+      padding: 6px;
+    }
+    .wa-qr-steps {
+      flex: 1;
+      min-width: 190px;
+      font-size: 12px;
+    }
+    .wa-qr-steps ol {
+      margin: 8px 0 10px;
+      padding-left: 18px;
+      line-height: 1.5;
+      color: var(--ink);
+    }
+    .wa-qr-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .wa-qr-empty p {
+      margin: 0 0 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .wa-test-send-box {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .wa-test-send-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .wa-test-send-row input {
+      flex: 1;
     }
     .wa-managed-box {
       background: #ecfdf5;
@@ -626,7 +996,7 @@ interface IntegrationCardForm {
     }
   `]
 })
-export class IntegrationsSettingsPanelComponent implements OnInit {
+export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
   private readonly service = inject(IntegrationsSettingsService);
   private readonly toast = inject(ToastService);
 
@@ -634,6 +1004,13 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
   readonly cards = signal<IntegrationCardForm[]>([]);
   readonly batches = signal<SncrBatchResponseDto[]>([]);
   readonly creatingBatch = signal(false);
+  readonly waStatus = signal<WhatsAppSelfServiceStatusDto | null>(null);
+  readonly qrBusy = signal(false);
+  readonly testPhone = signal('');
+  readonly sendingTest = signal(false);
+  readonly testMessageFeedback = signal<WhatsAppTestMessageResultDto | null>(null);
+
+  private qrPollTimer: ReturnType<typeof setInterval> | null = null;
 
   newBatch: CreateSncrBatchRequestDto = {
     prescriptionType: 'NOTIFICATION_B1',
@@ -645,6 +1022,10 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadAll();
+  }
+
+  ngOnDestroy(): void {
+    this.stopQrPolling();
   }
 
   loadAll(): void {
@@ -660,27 +1041,46 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
       }
     });
 
+    this.refreshWhatsappStatus();
+
     this.service.listSncrBatches().subscribe({
       next: (list) => this.batches.set(list),
       error: () => {}
     });
   }
 
-  whatsappMode(card: IntegrationCardForm): 'ORDARIO_MANAGED' | 'WA_ME' | 'BYOC' {
+  refreshWhatsappStatus(): void {
+    this.service.getWhatsappStatus().subscribe({
+      next: (status) => {
+        this.waStatus.set(status);
+        this.applyWhatsappStatusToCard(status);
+        this.syncQrPolling(status);
+      },
+      error: () => {}
+    });
+  }
+
+  whatsappMode(card: IntegrationCardForm): 'ORDARIO_MANAGED' | 'ORDARIO_QR' | 'WA_ME' | 'BYOC' {
     if (card.providerCode === 'ORDARIO_MANAGED') return 'ORDARIO_MANAGED';
+    if (card.providerCode === 'ORDARIO_QR') return 'ORDARIO_QR';
     if (card.providerCode === 'WA_ME') return 'WA_ME';
     return 'BYOC';
   }
 
-  selectWhatsappMode(card: IntegrationCardForm, mode: 'ORDARIO_MANAGED' | 'WA_ME' | 'BYOC'): void {
+  selectWhatsappMode(card: IntegrationCardForm, mode: 'ORDARIO_MANAGED' | 'ORDARIO_QR' | 'WA_ME' | 'BYOC'): void {
+    this.testMessageFeedback.set(null);
     if (mode === 'ORDARIO_MANAGED') {
       card.providerCode = 'ORDARIO_MANAGED';
       card.environment = 'PRODUCTION';
       card.enabled = true;
+    } else if (mode === 'ORDARIO_QR') {
+      card.providerCode = 'ORDARIO_QR';
+      card.environment = 'PRODUCTION';
+      card.enabled = this.waStatus()?.qrSession?.connectionState === 'CONNECTED';
     } else if (mode === 'WA_ME') {
       card.providerCode = 'WA_ME';
       card.enabled = true;
-    } else if (card.providerCode === 'ORDARIO_MANAGED' || card.providerCode === 'WA_ME') {
+    } else if (card.providerCode === 'ORDARIO_MANAGED' || card.providerCode === 'ORDARIO_QR' || card.providerCode === 'WA_ME') {
       card.providerCode = 'META_CLOUD_API';
     }
     this.cards.update((list) => [...list]);
@@ -688,53 +1088,310 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
 
   isZeroConfigWhatsapp(card: IntegrationCardForm): boolean {
     return card.integrationType === 'WHATSAPP'
-      && (card.providerCode === 'ORDARIO_MANAGED' || card.providerCode === 'WA_ME');
+      && (card.providerCode === 'ORDARIO_MANAGED'
+        || card.providerCode === 'ORDARIO_QR'
+        || card.providerCode === 'WA_ME');
+  }
+
+  showsEnvironment(card: IntegrationCardForm): boolean {
+    if (this.isZeroConfigWhatsapp(card)) return false;
+    if (card.integrationType === 'ICP_SIGNATURE'
+      && (card.providerCode === 'A1_PFX' || card.providerCode === 'SANDBOX_PADES')) {
+      return false;
+    }
+    if (card.integrationType === 'EMAIL' && card.providerCode === 'SANDBOX') {
+      return false;
+    }
+    return true;
+  }
+
+  showsPublicField(card: IntegrationCardForm): boolean {
+    if (this.isZeroConfigWhatsapp(card)) return false;
+    if (card.integrationType === 'ICP_SIGNATURE'
+      && (card.providerCode === 'A1_PFX' || card.providerCode === 'SANDBOX_PADES')) {
+      return false;
+    }
+    if (card.integrationType === 'EMAIL' && card.providerCode === 'SANDBOX') {
+      return false;
+    }
+    return true;
+  }
+
+  showsSecretField(card: IntegrationCardForm): boolean {
+    if (this.isZeroConfigWhatsapp(card)) return false;
+    if (card.integrationType === 'ICP_SIGNATURE'
+      && (card.providerCode === 'A1_PFX' || card.providerCode === 'SANDBOX_PADES')) {
+      return false;
+    }
+    if (card.integrationType === 'EMAIL' && card.providerCode === 'SANDBOX') {
+      return false;
+    }
+    return true;
+  }
+
+  dynamicPublicFieldLabel(card: IntegrationCardForm): string {
+    if (card.integrationType === 'WHATSAPP') {
+      if (card.providerCode === 'META_CLOUD_API' || card.providerCode === 'META_CLOUD') {
+        return 'Phone Number ID (Meta)';
+      }
+      if (card.providerCode === 'EVOLUTION_API') {
+        return 'URL Base da Evolution API';
+      }
+      if (card.providerCode === 'Z_API') {
+        return 'URL Base / Instância Z-API';
+      }
+    }
+    return card.publicFieldLabel;
+  }
+
+  dynamicPublicFieldPlaceholder(card: IntegrationCardForm): string {
+    if (card.integrationType === 'EMAIL') return 'Ex.: Clínica Horizonte';
+    if (card.integrationType === 'NFSE') return 'Ex.: 123456-7';
+    if (card.integrationType === 'WHATSAPP') {
+      if (card.providerCode === 'META_CLOUD_API' || card.providerCode === 'META_CLOUD') return 'Ex.: 104928374651234';
+      return 'Ex.: https://api.seudominio.com.br';
+    }
+    if (card.integrationType === 'ICP_SIGNATURE') return 'Informe o Client ID da aplicação';
+    return 'Informe o identificador';
+  }
+
+  dynamicSecretFieldLabel(card: IntegrationCardForm): string {
+    if (card.integrationType === 'EMAIL') {
+      return card.providerCode === 'RESEND' ? 'API Key (Resend)' : 'Senha SMTP / App Password';
+    }
+    return card.secretFieldLabel;
+  }
+
+  effectiveSecretKey(card: IntegrationCardForm): string {
+    if (card.integrationType === 'EMAIL') {
+      return card.providerCode === 'RESEND' ? 'apiKey' : 'smtpPassword';
+    }
+    return card.secretFieldKey;
+  }
+
+  onProviderChanged(card: IntegrationCardForm): void {
+    card.lastTestStatus = null;
+    card.lastTestMessage = null;
+    if (card.integrationType === 'ICP_SIGNATURE' && card.providerCode === 'A1_PFX') {
+      card.environment = 'PRODUCTION';
+    } else if ((card.integrationType === 'ICP_SIGNATURE' && card.providerCode === 'SANDBOX_PADES')
+      || (card.integrationType === 'EMAIL' && card.providerCode === 'SANDBOX')) {
+      card.environment = 'SANDBOX';
+    }
+    this.cards.update((list) => [...list]);
+  }
+
+  formatQrState(state?: string | null): string {
+    switch (state) {
+      case 'CONNECTED':
+        return 'Conectado';
+      case 'QRCODE':
+        return 'Aguardando leitura';
+      default:
+        return 'Desconectado';
+    }
+  }
+
+  connectWhatsappQr(): void {
+    this.qrBusy.set(true);
+    this.testMessageFeedback.set(null);
+    this.clearWhatsappLastTestFeedback();
+    this.service.connectWhatsappQr().subscribe({
+      next: (status) => {
+        this.qrBusy.set(false);
+        this.waStatus.set(status);
+        this.applyWhatsappStatusToCard(status);
+        this.syncQrPolling(status);
+        this.toast.show('QR Code gerado. Escaneie com o WhatsApp da clínica.');
+      },
+      error: (err) => {
+        this.qrBusy.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao gerar QR Code.');
+      }
+    });
+  }
+
+  simulateWhatsappQrScan(): void {
+    this.qrBusy.set(true);
+    this.service.simulateWhatsappQrScan().subscribe({
+      next: (status) => {
+        this.qrBusy.set(false);
+        this.waStatus.set(status);
+        this.applyWhatsappStatusToCard(status);
+        this.stopQrPolling();
+        this.toast.show('WhatsApp conectado em modo homologação!');
+      },
+      error: (err) => {
+        this.qrBusy.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao simular leitura do QR Code.');
+      }
+    });
+  }
+
+  disconnectWhatsappQr(): void {
+    this.qrBusy.set(true);
+    this.testMessageFeedback.set(null);
+    this.clearWhatsappLastTestFeedback();
+    this.service.disconnectWhatsappQr().subscribe({
+      next: (status) => {
+        this.qrBusy.set(false);
+        this.waStatus.set(status);
+        this.applyWhatsappStatusToCard(status);
+        this.stopQrPolling();
+        this.toast.show('Sessão QR Code desconectada.');
+      },
+      error: (err) => {
+        this.qrBusy.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao desconectar sessão.');
+      }
+    });
+  }
+
+  sendWhatsappTestMessage(): void {
+    const phone = this.testPhone().trim();
+    if (!phone) {
+      this.toast.show('Informe um número de WhatsApp para enviar o teste.');
+      return;
+    }
+    this.sendingTest.set(true);
+    this.testMessageFeedback.set(null);
+    this.service.sendWhatsappTestMessage({ phone }).subscribe({
+      next: (res) => {
+        this.sendingTest.set(false);
+        this.testMessageFeedback.set(res);
+        this.updateWhatsappLastTestFeedback(res.ok ? 'SUCCESS' : 'FAILED', res.message);
+        if (res.quota) {
+          this.waStatus.update((prev) => (prev ? { ...prev, quota: res.quota! } : prev));
+        }
+        this.toast.show(res.message);
+      },
+      error: (err) => {
+        this.sendingTest.set(false);
+        const msg = err?.error?.detail || 'Falha ao enviar mensagem de teste.';
+        this.updateWhatsappLastTestFeedback('FAILED', msg);
+        this.testMessageFeedback.set({
+          ok: false,
+          providerCode: 'WHATSAPP',
+          status: 'FAILED',
+          message: msg,
+          testedAt: new Date().toISOString()
+        });
+        this.toast.show(msg);
+      }
+    });
+  }
+
+  private clearWhatsappLastTestFeedback(): void {
+    this.cards.update((list) =>
+      list.map((c) => (c.integrationType === 'WHATSAPP' ? { ...c, lastTestStatus: null, lastTestMessage: null } : c))
+    );
+  }
+
+  private updateWhatsappLastTestFeedback(status: string, message: string): void {
+    this.cards.update((list) =>
+      list.map((c) => (c.integrationType === 'WHATSAPP' ? { ...c, lastTestStatus: status, lastTestMessage: message } : c))
+    );
+  }
+
+  private applyWhatsappStatusToCard(status: WhatsAppSelfServiceStatusDto): void {
+    this.cards.update((list) =>
+      list.map((c) => {
+        if (c.integrationType !== 'WHATSAPP') return c;
+        return {
+          ...c,
+          displayName: c.displayName || status.displayName || '',
+          receptionWhatsapp: c.receptionWhatsapp || status.receptionWhatsapp || '',
+          enabled: status.providerCode === c.providerCode ? status.enabled : c.enabled
+        };
+      })
+    );
+  }
+
+  private syncQrPolling(status: WhatsAppSelfServiceStatusDto): void {
+    if (status.qrSession?.connectionState === 'QRCODE' && !status.qrSession.simulatedMode) {
+      if (!this.qrPollTimer) {
+        this.qrPollTimer = setInterval(() => this.refreshWhatsappStatus(), 5000);
+      }
+    } else {
+      this.stopQrPolling();
+    }
+  }
+
+  private stopQrPolling(): void {
+    if (this.qrPollTimer) {
+      clearInterval(this.qrPollTimer);
+      this.qrPollTimer = null;
+    }
   }
 
   saveCard(card: IntegrationCardForm): void {
     card.saving = true;
     const publicConfig: Record<string, unknown> = {};
-    if (!this.isZeroConfigWhatsapp(card) && card.publicFieldValue.trim()) {
+    if (this.showsPublicField(card) && card.publicFieldValue.trim()) {
       publicConfig[card.publicFieldKey] = card.publicFieldValue.trim();
     }
-    if (card.integrationType === 'EMAIL') {
+    if (card.integrationType === 'EMAIL' && card.providerCode !== 'SANDBOX') {
       if (card.fromEmail?.trim()) publicConfig['fromEmail'] = card.fromEmail.trim();
-      if (card.smtpHost?.trim()) publicConfig['smtpHost'] = card.smtpHost.trim();
-      if (card.smtpPort?.trim()) publicConfig['smtpPort'] = card.smtpPort.trim();
-      if (card.smtpUsername?.trim()) publicConfig['smtpUsername'] = card.smtpUsername.trim();
-      publicConfig['smtpStartTls'] = card.smtpStartTls ?? true;
+      if (card.providerCode === 'SMTP') {
+        if (card.smtpHost?.trim()) publicConfig['smtpHost'] = card.smtpHost.trim();
+        if (card.smtpPort?.trim()) publicConfig['smtpPort'] = card.smtpPort.trim();
+        if (card.smtpUsername?.trim()) publicConfig['smtpUsername'] = card.smtpUsername.trim();
+        publicConfig['smtpStartTls'] = card.smtpStartTls ?? true;
+      }
     }
-    if (card.integrationType === 'WHATSAPP' && !this.isZeroConfigWhatsapp(card)) {
-      if (card.templateDocument?.trim()) publicConfig['templateDocument'] = card.templateDocument.trim();
-      if (card.templateConfirmation?.trim()) publicConfig['templateConfirmation'] = card.templateConfirmation.trim();
-      if (card.templateReturn?.trim()) publicConfig['templateReturn'] = card.templateReturn.trim();
+    if (card.integrationType === 'WHATSAPP') {
+      if (card.providerCode === 'ORDARIO_MANAGED') {
+        if (card.displayName?.trim()) publicConfig['displayName'] = card.displayName.trim();
+        if (card.receptionWhatsapp?.trim()) publicConfig['receptionWhatsapp'] = card.receptionWhatsapp.trim();
+      } else if (!this.isZeroConfigWhatsapp(card)) {
+        if (card.providerCode === 'META_CLOUD_API' || card.providerCode === 'META_CLOUD') {
+          if (card.templateDocument?.trim()) publicConfig['templateDocument'] = card.templateDocument.trim();
+          if (card.templateConfirmation?.trim()) publicConfig['templateConfirmation'] = card.templateConfirmation.trim();
+          if (card.templateReturn?.trim()) publicConfig['templateReturn'] = card.templateReturn.trim();
+        } else if (card.providerCode === 'EVOLUTION_API') {
+          if (card.instanceName?.trim()) publicConfig['instanceName'] = card.instanceName.trim();
+        }
+      }
     }
     const secrets: Record<string, string> = {};
-    if (!this.isZeroConfigWhatsapp(card) && card.secretFieldValue.trim() && !card.secretFieldValue.trim().startsWith('••••')) {
-      secrets[card.secretFieldKey] = card.secretFieldValue.trim();
+    const secretKey = this.effectiveSecretKey(card);
+    if (this.showsSecretField(card) && card.secretFieldValue.trim() && !card.secretFieldValue.trim().startsWith('••••')) {
+      secrets[secretKey] = card.secretFieldValue.trim();
     }
 
-    const billingOwner = card.integrationType === 'WHATSAPP' && card.providerCode === 'ORDARIO_MANAGED'
+    const billingOwner = card.integrationType === 'WHATSAPP'
+      && (card.providerCode === 'ORDARIO_MANAGED' || card.providerCode === 'ORDARIO_QR')
       ? 'PLATFORM_MANAGED'
       : 'CLINIC_BYOC';
+
+    const environment: IntegrationEnvironment = (card.integrationType === 'ICP_SIGNATURE' && card.providerCode === 'A1_PFX')
+      ? 'PRODUCTION'
+      : ((card.integrationType === 'ICP_SIGNATURE' && card.providerCode === 'SANDBOX_PADES')
+        || (card.integrationType === 'EMAIL' && card.providerCode === 'SANDBOX'))
+        ? 'SANDBOX'
+        : card.environment;
 
     this.service.upsertIntegration(card.integrationType, {
       billingOwner,
       providerCode: card.providerCode,
       enabled: card.enabled,
-      environment: card.environment,
+      environment,
       publicConfig,
       secrets,
       termsAccepted: card.termsAccepted
     }).subscribe({
       next: (saved) => {
         card.saving = false;
+        card.environment = saved.environment;
         card.hasSecrets = saved.hasSecrets;
         card.termsAccepted = saved.termsAccepted;
         card.secretFieldValue = '';
-        card.secretPlaceholder = saved.maskedSecrets[card.secretFieldKey] || 'Informe a chave de API';
+        card.secretPlaceholder = saved.maskedSecrets[secretKey] || card.secretPlaceholder;
         this.cards.update((list) => [...list]);
         this.toast.show(`Configuração de ${card.title} salva.`);
+        if (card.integrationType === 'WHATSAPP') {
+          this.refreshWhatsappStatus();
+        }
       },
       error: (err) => {
         card.saving = false;
@@ -839,6 +1496,9 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
       templateDocument: typeof dto.publicConfig?.['templateDocument'] === 'string' ? String(dto.publicConfig['templateDocument']) : '',
       templateConfirmation: typeof dto.publicConfig?.['templateConfirmation'] === 'string' ? String(dto.publicConfig['templateConfirmation']) : '',
       templateReturn: typeof dto.publicConfig?.['templateReturn'] === 'string' ? String(dto.publicConfig['templateReturn']) : '',
+      displayName: typeof dto.publicConfig?.['displayName'] === 'string' ? String(dto.publicConfig['displayName']) : '',
+      receptionWhatsapp: typeof dto.publicConfig?.['receptionWhatsapp'] === 'string' ? String(dto.publicConfig['receptionWhatsapp']) : '',
+      instanceName: typeof dto.publicConfig?.['instanceName'] === 'string' ? String(dto.publicConfig['instanceName']) : '',
       saving: false,
       testing: false
     };
@@ -851,9 +1511,11 @@ export class IntegrationsSettingsPanelComponent implements OnInit {
           title: 'Assinatura Digital ICP-Brasil',
           description: 'Assinatura PAdES em receitas, atestados e laudos.',
           providerOptions: [
-            { code: 'SANDBOX_PADES', label: 'Sandbox PAdES (Homologação Local)' },
+            { code: 'A1_PFX', label: 'Certificado A1 por Médico (.pfx / .p12)' },
+            { code: 'VIDAAS', label: 'Valid VIDaaS (Nuvem ICP-Brasil)' },
             { code: 'BIRD_ID', label: 'Soluti BirdID (Nuvem ICP-Brasil)' },
-            { code: 'VIDAAS', label: 'Valid VidaaS (Nuvem ICP-Brasil)' }
+            { code: 'SAFE_ID', label: 'Safeweb SafeID (Nuvem ICP-Brasil)' },
+            { code: 'SANDBOX_PADES', label: 'Sandbox PAdES (Homologação Local)' }
           ],
           publicFieldLabel: 'Client ID / Identificador do Aplicativo',
           publicFieldKey: 'clientId',

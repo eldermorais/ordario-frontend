@@ -841,7 +841,7 @@ const ALLERGY_STOPWORDS = new Set([
                 <div>
                   <div class="rx-a4-head">
                     <div>
-                      <strong>{{ effectiveDocument?.clinicName || 'AppClin Clínica Médica' }}</strong>
+                      <strong>{{ effectiveDocument?.clinicName || 'Ordário Clínica Médica' }}</strong>
                       <small>{{ effectiveDocument?.unitName || 'Receituário Médico Digital' }}</small>
                     </div>
                     <div style="text-align: right;">
@@ -1426,7 +1426,7 @@ const ALLERGY_STOPWORDS = new Set([
                 <div>
                   <div class="rx-a4-head">
                     <div>
-                      <strong>{{ effectiveDocument?.clinicName || 'AppClin Clínica Médica' }}</strong>
+                      <strong>{{ effectiveDocument?.clinicName || 'Ordário Clínica Médica' }}</strong>
                       <small>{{ effectiveDocument?.unitName || 'Documento Clínico Digital' }}</small>
                     </div>
                     <div style="text-align: right;">

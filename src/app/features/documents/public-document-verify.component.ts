@@ -14,7 +14,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
     <div class="verify-shell">
       <header class="verify-header">
         <div class="verify-brand">
-          <span class="verify-logo">AppClin</span>
+          <span class="verify-logo">Ordário</span>
           <span class="verify-subtitle">Portal Público de Autenticidade Documental</span>
         </div>
         <a routerLink="/login" class="button compact">Acesso da Clínica</a>

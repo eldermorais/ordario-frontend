@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, isDevMode, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -157,7 +157,7 @@ interface AppointmentWithReminder {
 
             <label class="field" style="margin-bottom: 0;">
               Token de verificação do Webhook
-              <input name="webhookVerifyToken" type="text" [(ngModel)]="settings.webhookVerifyToken" placeholder="Ex.: appclin-wh-2026" />
+              <input name="webhookVerifyToken" type="text" [(ngModel)]="settings.webhookVerifyToken" placeholder="Ex.: ordario-wh-2026" />
             </label>
 
             <label class="check-field">
@@ -469,7 +469,7 @@ interface AppointmentWithReminder {
         <app-drawer
           [isOpen]="isDrawerOpen()"
           [title]="row.appointment.patientName"
-          kicker="MENSAGEM DE DEMONSTRAÇÃO"
+          kicker="DETALHES DO LEMBRETE"
           width="540px"
           (closed)="closeDrawer()"
         >
@@ -519,7 +519,7 @@ interface AppointmentWithReminder {
               Fechar
             </button>
 
-            @if (canManage() && row.reminder && (row.reminder.state === 'prepared' || row.reminder.state === 'failed')) {
+            @if (isDev && canManage() && row.reminder && (row.reminder.state === 'prepared' || row.reminder.state === 'failed')) {
               <label class="field compact-field" style="margin: 0; display: flex; align-items: center; gap: 6px;">
                 <span style="font-size: 13px;">Resultado:</span>
                 <select [(ngModel)]="sendResultMode" id="send-result" style="padding: 4px 8px;">
@@ -546,20 +546,20 @@ interface AppointmentWithReminder {
                 id="open-response"
                 (click)="openResponseModal(row)"
               >
-                Simular resposta do paciente
+                Registrar resposta do paciente
               </button>
             }
           </div>
         </app-drawer>
       }
 
-      <!-- Modal de Simulação de Resposta -->
+      <!-- Modal de Registro Manual de Resposta -->
       @if (isResponseModalOpen() && responseRow()) {
         <div class="modal-backdrop" (click)="closeResponseModal()">
           <div class="modal-container" (click)="$event.stopPropagation()" style="max-width: 480px; width: 100%;">
             <header class="modal-header">
-              <span class="eyebrow">RESPOSTA DE DEMONSTRAÇÃO</span>
-              <h3>Simular resposta do paciente</h3>
+              <span class="eyebrow">REGISTRO MANUAL DE RESPOSTA</span>
+              <h3>Registrar resposta do paciente</h3>
             </header>
 
             <form id="response-form" class="panel-form" (ngSubmit)="submitResponse()">
@@ -595,7 +595,7 @@ interface AppointmentWithReminder {
                   Voltar
                 </button>
                 <button type="submit" class="button primary" [disabled]="isSubmittingResponse()">
-                  Registrar resposta simulada
+                  Registrar resposta
                 </button>
               </div>
             </form>
@@ -606,6 +606,7 @@ interface AppointmentWithReminder {
   `
 })
 export class ConfirmationsPageComponent implements OnInit {
+  readonly isDev = isDevMode();
   readonly statusLabels = APPOINTMENT_STATUS_LABELS;
   readonly formatTimeShort = formatTimeShort;
   private readonly confirmationsService = inject(ConfirmationsService);
@@ -635,7 +636,7 @@ export class ConfirmationsPageComponent implements OnInit {
     leadHours: 48,
     windowStart: '08:00',
     windowEnd: '18:00',
-    template: 'Olá, {nome_paciente}. Lembramos sua consulta em {data}, às {horario}, com {profissional}, na {unidade} ({endereco}). Esta é uma mensagem de demonstração.',
+    template: 'Olá, {nome_paciente}. Lembramos sua consulta em {data}, às {horario}, com {profissional}, na {unidade} ({endereco}). Responda 1 para Confirmar, 2 para Remarcar ou 3 para Cancelar.',
     automationEnabled: false,
     secondReminderHours: 24,
     webhookVerifyToken: '',

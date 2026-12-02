@@ -74,10 +74,7 @@ import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
         <label class="field">
           Provedor
           <select [(ngModel)]="settingsForm.providerName" name="fiscalProvider">
-            <option value="SANDBOX">Sandbox AppClin</option>
             <option value="FOCUS_NFE">Focus NFe</option>
-            <option value="E_NOTAS">eNotas</option>
-            <option value="PLUG_NOTAS">PlugNotas</option>
           </select>
         </label>
         <button type="submit" class="button primary" style="white-space: nowrap; min-height: 44px;" [disabled]="savingSettings()">

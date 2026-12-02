@@ -270,7 +270,7 @@ interface IntegrationCardForm {
                       </div>
                     } @else if (waStatus()?.qrSession?.connectionState === 'QRCODE') {
                       <div class="wa-qr-empty">
-                        <p>Gerando QR Code na Evolution API... Aguarde alguns segundos ou clique em Atualizar status.</p>
+                        <p>Gerando QR Code do WhatsApp... Aguarde alguns segundos ou clique em Atualizar status.</p>
                         <div class="wa-qr-actions">
                           <button
                             type="button"
@@ -1543,9 +1543,7 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
           title: 'Emissão Fiscal (NFS-e)',
           description: 'Emissão automática de Nota Fiscal de Serviços.',
           providerOptions: [
-            { code: 'FOCUS_NFE', label: 'Focus NFe' },
-            { code: 'E_NOTAS', label: 'eNotas' },
-            { code: 'PLUG_NOTAS', label: 'PlugNotas' }
+            { code: 'FOCUS_NFE', label: 'Focus NFe' }
           ],
           publicFieldLabel: 'CNPJ / Inscrição Municipal',
           publicFieldKey: 'municipalRegistration',

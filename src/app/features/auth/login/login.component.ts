@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, isDevMode, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -42,7 +42,7 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
               id="login-email"
               type="email"
               formControlName="email"
-              placeholder="seu.email@horizonte.com"
+              placeholder="seu.email@clinica.com.br"
               autocomplete="email"
               [attr.aria-invalid]="isFieldInvalid('email')"
             />
@@ -86,34 +86,6 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
             Cadastre sua clínica gratuitamente
           </a>
         </div>
-
-        @if (showDemoHints) {
-          <div class="demo-hints">
-            <strong>Contas de Demonstração / Homologação:</strong>
-            <ul>
-              <li>
-                <button type="button" class="text-btn" (click)="fillDemo('admin@horizonte.com', 'Clinica@2026')">
-                  Administrador do Sistema (ADMIN) · admin&#64;horizonte.com
-                </button>
-              </li>
-              <li>
-                <button type="button" class="text-btn" (click)="fillDemo('recepcao@horizonte.com', 'Clinica@2026')">
-                  Flávia Recepção (RECEPÇÃO) · recepcao&#64;horizonte.com
-                </button>
-              </li>
-              <li>
-                <button type="button" class="text-btn" (click)="fillDemo('helena@horizonte.com', 'Clinica@2026')">
-                  Dra. Helena Ramos (MÉDICA) · helena&#64;horizonte.com
-                </button>
-              </li>
-              <li>
-                <button type="button" class="text-btn" (click)="fillDemo('rafael@horizonte.com', 'Clinica@2026')">
-                  Dr. Rafael Albuquerque (MÉDICO) · rafael&#64;horizonte.com
-                </button>
-              </li>
-            </ul>
-          </div>
-        }
       </div>
     </div>
   `,
@@ -165,35 +137,6 @@ import { IconComponent } from '../../../shared/components/icon/icon.component';
     .login-form {
       margin-top: 20px;
     }
-    .demo-hints {
-      margin-top: 28px;
-      padding-top: 20px;
-      border-top: 1px solid var(--line);
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .demo-hints strong {
-      display: block;
-      margin-bottom: 8px;
-      color: var(--ink);
-    }
-    .demo-hints ul {
-      list-style: none;
-      padding: 0;
-      margin: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .demo-hints .text-btn {
-      text-align: left;
-      font-size: 12px;
-      color: var(--primary);
-      cursor: pointer;
-      margin-bottom: 0;
-      padding: 4px 0;
-      line-height: 1.4;
-    }
   `]
 })
 export class LoginComponent implements OnInit {
@@ -216,7 +159,6 @@ export class LoginComponent implements OnInit {
     }
   }
 
-  readonly showDemoHints = isDevMode();
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
 
@@ -228,14 +170,6 @@ export class LoginComponent implements OnInit {
   isFieldInvalid(fieldName: 'email' | 'password'): boolean {
     const field = this.loginForm.get(fieldName);
     return !!(field && field.invalid && (field.dirty || field.touched));
-  }
-
-  fillDemo(email: string, pass: string): void {
-    this.loginForm.setValue({
-      email,
-      password: pass
-    });
-    this.errorMessage.set(null);
   }
 
   onSubmit(): void {

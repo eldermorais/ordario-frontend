@@ -327,9 +327,7 @@ export class ChargeCreateDrawerComponent {
         }
         this.bumpTick();
       },
-      error: (err) => {
-        console.error('Erro ao carregar dados no drawer de cobrança', err);
-      }
+      error: () => {}
     });
   }
 

@@ -183,7 +183,7 @@ interface AppointmentWithReminder {
 
           <div class="message-preview" style="background: #f6f9f7; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
             <strong>Prévia</strong>
-            <p id="template-preview" style="margin-top: 4px; font-size: 14px; color: var(--ink);">
+            <p id="template-preview" style="margin-top: 4px; font-size: 14px; color: var(--ink); white-space: pre-line;">
               {{ renderMessage() }}
             </p>
           </div>
@@ -498,7 +498,7 @@ interface AppointmentWithReminder {
 
             <div class="message-preview" style="background: #f6f9f7; border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 16px;">
               <strong>Prévia neutra</strong>
-              <p style="margin-top: 6px; font-size: 14px; color: var(--ink);">
+              <p style="margin-top: 6px; font-size: 14px; color: var(--ink); white-space: pre-line;">
                 {{ row.reminder?.message || renderMessage(row.appointment) }}
               </p>
             </div>
@@ -636,7 +636,7 @@ export class ConfirmationsPageComponent implements OnInit {
     leadHours: 48,
     windowStart: '08:00',
     windowEnd: '18:00',
-    template: 'Olá, {nome_paciente}. Lembramos sua consulta em {data}, às {horario}, com {profissional}, na {unidade} ({endereco}). Responda 1 para Confirmar, 2 para Remarcar ou 3 para Cancelar.',
+    template: 'Olá, *{nome_paciente}*! 👋\n\nLembramos da sua consulta agendada:\n\n📅 *Data:* {data}\n⏰ *Horário:* {horario}\n🩺 *Profissional:* {profissional}\n📍 *Local:* {unidade} — {endereco}\n\nPor favor, responda com o número da opção desejada:\n*1* — Confirmar presença\n*2* — Solicitar remarcação\n*3* — Cancelar consulta',
     automationEnabled: false,
     secondReminderHours: 24,
     webhookVerifyToken: '',

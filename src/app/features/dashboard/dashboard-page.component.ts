@@ -8,13 +8,14 @@ import { ClinicContextService } from '../../core/context/clinic-context.service'
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
+import { OnboardingChecklistComponent } from '../../shared/components/onboarding-checklist/onboarding-checklist.component';
 import { DashboardResponseDto } from '../../models/dashboard.models';
 import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.models';
 
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, DrawerComponent],
+  imports: [CommonModule, FormsModule, DrawerComponent, OnboardingChecklistComponent],
   template: `
     @if (!isAdmin()) {
       <section class="patient-state" role="alert">
@@ -38,6 +39,8 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
           </button>
         </div>
       </div>
+
+      <app-onboarding-checklist />
 
       <!-- Filtros -->
       <section class="dashboard-filters" aria-label="Filtros do painel">

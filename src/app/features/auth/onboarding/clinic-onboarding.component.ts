@@ -184,6 +184,16 @@ const ONBOARDING_PRESETS: ColorPreset[] = [
               </div>
             </div>
 
+            <label class="check-field" style="margin-top: 8px;">
+              <input
+                type="checkbox"
+                name="seedInitialCatalog"
+                [ngModel]="seedInitialCatalog()"
+                (ngModelChange)="seedInitialCatalog.set($event)"
+              />
+              <span>Criar especialidades, procedimentos (Consulta/Retorno) e categorias financeiras iniciais automaticamente</span>
+            </label>
+
             <div class="step-actions">
               <button type="button" class="button" (click)="step.set(1)">Voltar</button>
               <button
@@ -458,6 +468,7 @@ export class ClinicOnboardingComponent {
 
   readonly unitName = signal<string>('Unidade Matriz');
   readonly primaryColor = signal<string>(DEFAULT_PRIMARY_COLOR);
+  readonly seedInitialCatalog = signal<boolean>(true);
 
   readonly adminName = signal<string>('');
   readonly adminEmail = signal<string>('');
@@ -571,7 +582,8 @@ export class ClinicOnboardingComponent {
       adminName: this.adminName().trim(),
       adminEmail: this.adminEmail().trim(),
       adminPassword: this.adminPassword(),
-      acceptedTerms: true
+      acceptedTerms: true,
+      seedInitialCatalog: this.seedInitialCatalog()
     }).subscribe({
       next: (res) => {
         this.auth.completeSession(res);

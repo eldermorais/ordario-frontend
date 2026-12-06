@@ -29,6 +29,7 @@ import { AvatarComponent } from '../../shared/components/avatar/avatar.component
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
 import { IntegrationsSettingsPanelComponent } from './integrations-settings-panel.component';
 import { BrandingSettingsPanelComponent } from './branding-settings-panel.component';
+import { OnboardingChecklistComponent } from '../../shared/components/onboarding-checklist/onboarding-checklist.component';
 
 export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'procedures' | 'users' | 'integrations';
 
@@ -42,7 +43,8 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
     AvatarComponent,
     DrawerComponent,
     IntegrationsSettingsPanelComponent,
-    BrandingSettingsPanelComponent
+    BrandingSettingsPanelComponent,
+    OnboardingChecklistComponent
   ],
   template: `
     <!-- Cabeçalho da Página -->
@@ -85,6 +87,8 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
         }
       </div>
     </div>
+
+    <app-onboarding-checklist />
 
     <!-- Navegação por Abas -->
     <div class="settings-tabs" role="tablist" aria-label="Configurações da clínica">

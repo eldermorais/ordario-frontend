@@ -29,9 +29,10 @@ import { AvatarComponent } from '../../shared/components/avatar/avatar.component
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
 import { IntegrationsSettingsPanelComponent } from './integrations-settings-panel.component';
 import { BrandingSettingsPanelComponent } from './branding-settings-panel.component';
+import { ImportMigrationPanelComponent } from './import-migration-panel.component';
 import { OnboardingChecklistComponent } from '../../shared/components/onboarding-checklist/onboarding-checklist.component';
 
-export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'procedures' | 'users' | 'integrations';
+export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'procedures' | 'users' | 'integrations' | 'import';
 
 @Component({
   selector: 'app-settings-page',
@@ -44,6 +45,7 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
     DrawerComponent,
     IntegrationsSettingsPanelComponent,
     BrandingSettingsPanelComponent,
+    ImportMigrationPanelComponent,
     OnboardingChecklistComponent
   ],
   template: `
@@ -178,6 +180,18 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
       >
         <app-icon [name]="'lock'" [size]="18" />
         Integrações e SNCR
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        class="settings-tab-btn"
+        [attr.aria-selected]="activeTab() === 'import'"
+        [class.active]="activeTab() === 'import'"
+        (click)="setTab('import')"
+      >
+        <app-icon [name]="'upload'" [size]="18" />
+        Importação & Migração
       </button>
     </div>
 
@@ -585,6 +599,10 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
 
     @if (activeTab() === 'integrations') {
       <app-integrations-settings-panel />
+    }
+
+    @if (activeTab() === 'import') {
+      <app-import-migration-panel />
     }
 
     <!-- ========================================== -->
@@ -2109,11 +2127,16 @@ export class SettingsPageComponent implements OnInit {
     }
 
     // Ler queryParams para ver se deve iniciar na aba de usuários ou outra aba
+    let isFirstQueryEmit = true;
     this.route.queryParams.subscribe((params) => {
       const tab = params['tab'] as SettingsTab;
-      if (tab && ['clinic', 'units', 'professionals', 'procedures', 'users'].includes(tab)) {
+      if (tab && ['clinic', 'branding', 'units', 'professionals', 'procedures', 'users', 'integrations', 'import'].includes(tab)) {
         this.activeTab.set(tab);
+        if (!isFirstQueryEmit && tab === 'procedures') {
+          this.loadProceduresAndSpecialties();
+        }
       }
+      isFirstQueryEmit = false;
     });
 
     this.loadClinic();
@@ -2125,6 +2148,9 @@ export class SettingsPageComponent implements OnInit {
 
   setTab(tab: SettingsTab): void {
     this.activeTab.set(tab);
+    if (tab === 'procedures') {
+      this.loadProceduresAndSpecialties();
+    }
   }
 
   // --- DADOS DA CLÍNICA ---

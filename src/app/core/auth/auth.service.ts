@@ -7,6 +7,9 @@ import { TenantThemeService } from '../theme/tenant-theme.service';
 
 const TOKEN_KEY = 'ordario_token';
 const USER_KEY = 'ordario_user';
+const ASSISTED_SUPER_TOKEN_KEY = 'ordario_assisted_super_token';
+const ASSISTED_SUPER_USER_KEY = 'ordario_assisted_super_user';
+const ASSISTED_CLINIC_KEY = 'ordario_assisted_clinic';
 
 function getSavedUser(): UserResponseDto | null {
   try {
@@ -27,8 +30,10 @@ export class AuthService {
 
   readonly token = signal<string | null>(localStorage.getItem(TOKEN_KEY) || localStorage.getItem('appclin_token'));
   readonly currentUser = signal<UserResponseDto | null>(getSavedUser());
+  readonly assistedClinicName = signal<string | null>(sessionStorage.getItem(ASSISTED_CLINIC_KEY));
 
   readonly isAuthenticated = computed(() => !!this.token());
+  readonly isAssistedMode = computed(() => !!this.assistedClinicName());
   readonly userRole = computed(() => this.currentUser()?.role ?? null);
   readonly isSuperAdmin = computed(() => this.currentUser()?.role === 'SUPER_ADMIN');
   readonly isAdmin = computed(() => this.currentUser()?.role === 'ADMIN');
@@ -92,10 +97,45 @@ export class AuthService {
     localStorage.removeItem(USER_KEY);
     localStorage.removeItem('appclin_token');
     localStorage.removeItem('appclin_user');
+    sessionStorage.removeItem(ASSISTED_SUPER_TOKEN_KEY);
+    sessionStorage.removeItem(ASSISTED_SUPER_USER_KEY);
+    sessionStorage.removeItem(ASSISTED_CLINIC_KEY);
     this.token.set(null);
     this.currentUser.set(null);
+    this.assistedClinicName.set(null);
     this.tenantTheme.resetTheme();
     this.router.navigate(['/login']);
+  }
+
+  enterAssistedMode(res: { token: string; user: UserResponseDto; clinicName: string }): void {
+    const currentToken = this.token();
+    const currentUser = this.currentUser();
+    if (currentToken && currentUser && !sessionStorage.getItem(ASSISTED_SUPER_TOKEN_KEY)) {
+      sessionStorage.setItem(ASSISTED_SUPER_TOKEN_KEY, currentToken);
+      sessionStorage.setItem(ASSISTED_SUPER_USER_KEY, JSON.stringify(currentUser));
+    }
+    sessionStorage.setItem(ASSISTED_CLINIC_KEY, res.clinicName);
+    this.assistedClinicName.set(res.clinicName);
+    this.completeSession({ token: res.token, tokenType: 'Bearer', expiresIn: 3600000, user: res.user });
+    this.router.navigate(['/configuracoes'], { queryParams: { tab: 'import' } });
+  }
+
+  exitAssistedMode(): void {
+    const superToken = sessionStorage.getItem(ASSISTED_SUPER_TOKEN_KEY);
+    const superUserRaw = sessionStorage.getItem(ASSISTED_SUPER_USER_KEY);
+    sessionStorage.removeItem(ASSISTED_SUPER_TOKEN_KEY);
+    sessionStorage.removeItem(ASSISTED_SUPER_USER_KEY);
+    sessionStorage.removeItem(ASSISTED_CLINIC_KEY);
+    this.assistedClinicName.set(null);
+    this.tenantTheme.resetTheme();
+
+    if (superToken && superUserRaw) {
+      const superUser = JSON.parse(superUserRaw) as UserResponseDto;
+      this.completeSession({ token: superToken, tokenType: 'Bearer', expiresIn: 86400000, user: superUser });
+      this.router.navigate(['/plataforma']);
+    } else {
+      this.logout();
+    }
   }
 
   hasRole(role: UserRole): boolean {

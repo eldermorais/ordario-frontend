@@ -52,3 +52,23 @@ export interface PlatformClinicPlanUpdateDto {
   whiteLabelEnabled?: boolean;
   showPoweredBy?: boolean;
 }
+
+export interface PlatformAssistedAccessResponseDto {
+  token: string;
+  expiresInMs: number;
+  clinicId: string;
+  clinicName: string;
+  clinicSlug: string;
+  user: {
+    id: string;
+    clinicId: string | null;
+    name: string;
+    email: string;
+    role: 'ADMIN' | 'DOCTOR' | 'RECEPTIONIST' | 'SUPER_ADMIN';
+    active: boolean;
+    professionalId: string | null;
+    professionalName: string | null;
+    assignedUnitIds: string[];
+    version: number;
+  };
+}

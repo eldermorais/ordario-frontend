@@ -27,6 +27,26 @@ import { QuickCommandPaletteComponent } from './shared/components/quick-command-
     @if (isLoginPage()) {
       <router-outlet />
     } @else {
+      @if (auth.isAssistedMode()) {
+        <div
+          id="assisted-mode-banner"
+          role="status"
+          style="position: sticky; top: 0; z-index: 95; background: #0f3d36; color: #fff; padding: 8px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.18);"
+        >
+          <span>
+            <strong>Modo Implantação Assistida:</strong> {{ auth.assistedClinicName() }} (sessão auditada)
+          </span>
+          <button
+            type="button"
+            id="btn-exit-assisted-mode"
+            class="button compact"
+            style="background: #fff; color: #0f3d36; font-weight: 700;"
+            (click)="auth.exitAssistedMode()"
+          >
+            Voltar para Plataforma
+          </button>
+        </div>
+      }
       <app-sidebar />
       <div class="shell">
         <app-topbar />
@@ -76,8 +96,10 @@ export class AppComponent {
           });
         }
         
-        // Se não tiver carregado os dados da clínica (unidades, etc), carrega (exceto SUPER_ADMIN)
-        if (!this.auth.isSuperAdmin() && !this.clinicContext.clinic()) {
+        // Se não tiver carregado os dados da clínica (ou se mudou de clínica no modo assistido), carrega (exceto SUPER_ADMIN)
+        const userClinicId = this.auth.currentUser()?.clinicId;
+        const loadedClinicId = this.clinicContext.clinic()?.id;
+        if (!this.auth.isSuperAdmin() && (!loadedClinicId || (userClinicId && loadedClinicId !== userClinicId))) {
           this.clinicContext.loadContext().subscribe({
             error: () => {}
           });

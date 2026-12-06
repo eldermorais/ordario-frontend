@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+import { AuthService } from '../../core/auth/auth.service';
 import { PlatformTenantsPageComponent } from './platform-tenants-page.component';
 import { PlatformClinicSummaryDto } from './models/platform.models';
 
@@ -29,7 +32,7 @@ describe('PlatformTenantsPageComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PlatformTenantsPageComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()]
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])]
     }).compileComponents();
 
     fixture = TestBed.createComponent(PlatformTenantsPageComponent);
@@ -92,5 +95,38 @@ describe('PlatformTenantsPageComponent', () => {
       totalClinics: 1, activeClinics: 0, trialClinics: 0, suspendedClinics: 1, totalUsers: 8, totalPatients: 40
     });
     httpMock.expectOne('/api/platform/clinics').flush([{ ...mockClinic, status: 'SUSPENDED' }]);
+  });
+
+  it('deve iniciar modo de implantação assistida ao clicar no botão da clínica', () => {
+    const authService = TestBed.inject(AuthService);
+    const enterSpy = vi.spyOn(authService, 'enterAssistedMode').mockImplementation(() => {});
+
+    component.startAssistedAccess(mockClinic);
+    const req = httpMock.expectOne('/api/platform/clinics/c1/assisted-access');
+    expect(req.request.method).toBe('POST');
+    req.flush({
+      token: 'assisted-jwt',
+      expiresInMs: 3600000,
+      clinicId: 'c1',
+      clinicName: 'Clínica Horizonte',
+      clinicSlug: 'clinica-horizonte',
+      user: {
+        id: 'u1',
+        clinicId: 'c1',
+        name: 'Admin Clínica',
+        email: 'admin@horizonte.com',
+        role: 'ADMIN',
+        active: true,
+        professionalId: null,
+        professionalName: null,
+        assignedUnitIds: [],
+        version: 1
+      }
+    });
+
+    expect(enterSpy).toHaveBeenCalledWith(expect.objectContaining({
+      token: 'assisted-jwt',
+      clinicName: 'Clínica Horizonte'
+    }));
   });
 });

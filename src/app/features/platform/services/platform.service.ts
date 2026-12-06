@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   ClinicPlanCode,
   ClinicStatus,
+  PlatformAssistedAccessResponseDto,
   PlatformClinicDetailDto,
   PlatformClinicPlanUpdateDto,
   PlatformClinicSummaryDto,
@@ -46,5 +47,12 @@ export class PlatformService {
 
   activateClinic(id: string): Observable<PlatformClinicSummaryDto> {
     return this.http.patch<PlatformClinicSummaryDto>(`/api/platform/clinics/${id}/activate`, {});
+  }
+
+  startAssistedAccess(id: string, reason?: string): Observable<PlatformAssistedAccessResponseDto> {
+    return this.http.post<PlatformAssistedAccessResponseDto>(
+      `/api/platform/clinics/${id}/assisted-access`,
+      reason ? { reason } : {}
+    );
   }
 }

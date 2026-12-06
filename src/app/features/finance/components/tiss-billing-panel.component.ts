@@ -17,6 +17,10 @@ import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
 import { formatLocalDate } from '../../../shared/utils/date-utils';
 import { PatientSummaryDto } from '../../../models/patient.models';
 import { ProfessionalResponseDto } from '../../../models/catalog.models';
+import {
+  ImportDuplicateStrategy,
+  ImportPreviewResponseDto
+} from '../../settings/import-migration-panel.component';
 
 @Component({
   selector: 'app-tiss-billing-panel',
@@ -104,7 +108,81 @@ import { ProfessionalResponseDto } from '../../../models/catalog.models';
 
         @if (selectedInsurer(); as sel) {
           <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line);">
-            <h3>Tabela TUSS — {{ sel.tradeName }}</h3>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+              <h3 style="margin: 0;">Tabela TUSS — {{ sel.tradeName }}</h3>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="button secondary compact" id="btn-tuss-template-xlsx" (click)="downloadTussTemplate('xlsx')">
+                  Modelo TUSS (.xlsx)
+                </button>
+                <button type="button" class="button secondary compact" id="btn-tuss-template-csv" (click)="downloadTussTemplate('csv')">
+                  Modelo TUSS (.csv)
+                </button>
+              </div>
+            </div>
+
+            <div style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; padding: 12px; background: #f8fbfa; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 14px;">
+              <label class="field" style="margin: 0; flex: 1; min-width: 220px;">
+                Importar Tabela TUSS (.xlsx ou .csv)
+                <input
+                  id="tuss-file-input"
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  (change)="onTussFileSelected($event)"
+                />
+              </label>
+              @if (tussFile(); as tf) {
+                <button
+                  type="button"
+                  class="button primary compact"
+                  id="btn-tuss-dry-run"
+                  [disabled]="tussPreviewing() || tussCommitting()"
+                  (click)="runTussPreview(sel.id)"
+                >
+                  {{ tussPreviewing() ? 'Validando...' : 'Simular Importação (Dry-Run)' }}
+                </button>
+              }
+            </div>
+
+            @if (tussPreviewResult(); as tprev) {
+              <div style="padding: 12px; border: 1px solid #cde7dc; background: #f4fbf8; border-radius: 10px; margin-bottom: 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px;">
+                  <div style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px;">
+                    <span>Total: <strong>{{ tprev.totalRows }}</strong></span>
+                    <span style="color: var(--primary);">Novos: <strong>{{ tprev.newCount }}</strong></span>
+                    <span style="color: #b45309;">Duplicados: <strong>{{ tprev.duplicateCount }}</strong></span>
+                    <span style="color: #b91c1c;">Erros: <strong>{{ tprev.errorCount }}</strong></span>
+                  </div>
+                  <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    <select
+                      id="tuss-duplicate-strategy"
+                      [ngModel]="tussDuplicateStrategy()"
+                      (ngModelChange)="tussDuplicateStrategy.set($event)"
+                    >
+                      <option value="SKIP">Ignorar duplicados</option>
+                      <option value="UPDATE_EXISTING">Atualizar valores</option>
+                    </select>
+                    <button
+                      type="button"
+                      class="button primary compact"
+                      id="btn-tuss-confirm"
+                      [disabled]="tussCommitting() || (tprev.newCount === 0 && (tprev.duplicateCount === 0 || tussDuplicateStrategy() === 'SKIP'))"
+                      (click)="confirmTussImport(sel)"
+                    >
+                      {{ tussCommitting() ? 'Importando...' : 'Confirmar Importação TUSS' }}
+                    </button>
+                  </div>
+                </div>
+                @if (tprev.errors.length > 0) {
+                  <div style="font-size: 12px; color: #991b1b;">
+                    <strong>Erros ({{ tprev.errors.length }}):</strong>
+                    @for (err of tprev.errors.slice(0, 4); track err.rowNumber) {
+                      <div>Linha {{ err.rowNumber }} ({{ err.identifier }}): {{ err.reason }}</div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
             @if (insurerProcedures().length === 0) {
               <p class="empty-note">Nenhum procedimento TUSS negociado cadastrado para este convênio.</p>
             } @else {
@@ -505,9 +583,72 @@ export class TissBillingPanelComponent implements OnInit {
 
   selectInsurerForTuss(insurer: HealthInsurerDto): void {
     this.selectedInsurer.set(insurer);
+    this.tussFile.set(null);
+    this.tussPreviewResult.set(null);
     this.tissService.listInsurerProcedures(insurer.id).subscribe({
       next: (list) => this.insurerProcedures.set(list),
       error: () => this.insurerProcedures.set([])
+    });
+  }
+
+  readonly tussFile = signal<File | null>(null);
+  readonly tussDuplicateStrategy = signal<ImportDuplicateStrategy>('SKIP');
+  readonly tussPreviewing = signal(false);
+  readonly tussCommitting = signal(false);
+  readonly tussPreviewResult = signal<ImportPreviewResponseDto | null>(null);
+
+  downloadTussTemplate(format: 'xlsx' | 'csv'): void {
+    this.tissService.downloadTussTemplate(format).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `modelo-tabela-tuss.${format}`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      error: () => this.toast.show('Erro ao baixar modelo TUSS.')
+    });
+  }
+
+  onTussFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.tussFile.set(input.files?.[0] || null);
+    this.tussPreviewResult.set(null);
+  }
+
+  runTussPreview(insurerId: string): void {
+    const file = this.tussFile();
+    if (!file) return;
+    this.tussPreviewing.set(true);
+    this.tissService.previewTussImport(insurerId, file).subscribe({
+      next: (res) => {
+        this.tussPreviewing.set(false);
+        this.tussPreviewResult.set(res);
+      },
+      error: (err) => {
+        this.tussPreviewing.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao simular importação TUSS.');
+      }
+    });
+  }
+
+  confirmTussImport(insurer: HealthInsurerDto): void {
+    const file = this.tussFile();
+    if (!file) return;
+    this.tussCommitting.set(true);
+    this.tissService.commitTussImport(insurer.id, file, this.tussDuplicateStrategy()).subscribe({
+      next: (res) => {
+        this.tussCommitting.set(false);
+        this.tussPreviewResult.set(null);
+        this.tussFile.set(null);
+        this.selectInsurerForTuss(insurer);
+        this.toast.show(`Tabela TUSS importada: ${res.importedCount} novos, ${res.updatedCount} atualizados.`);
+      },
+      error: (err) => {
+        this.tussCommitting.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao importar tabela TUSS.');
+      }
     });
   }
 

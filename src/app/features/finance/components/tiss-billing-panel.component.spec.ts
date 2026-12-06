@@ -127,4 +127,57 @@ describe('TissBillingPanelComponent', () => {
     expect(appealSpy).toHaveBeenCalled();
     expect(comp.disallowances()[0].status).toBe('APPEALED');
   });
+
+  it('should preview and commit TUSS spreadsheet for selected insurer', () => {
+    const insurer = {
+      id: 'ins-1',
+      ansCode: '359017',
+      cnpj: '12.345.678/0001-99',
+      corporateName: 'Unimed Teste SA',
+      tradeName: 'Unimed Teste',
+      tissVersion: '4.01.00',
+      paymentTermDays: 30,
+      active: true,
+      createdAt: '2026-11-25T19:00:00Z'
+    };
+    vi.spyOn(service, 'listInsurers').mockReturnValue(of([insurer]));
+    vi.spyOn(service, 'listGuides').mockReturnValue(of([]));
+    vi.spyOn(service, 'listBatches').mockReturnValue(of([]));
+    vi.spyOn(service, 'listDisallowances').mockReturnValue(of([]));
+    const listProcSpy = vi.spyOn(service, 'listInsurerProcedures').mockReturnValue(of([]));
+    const previewSpy = vi.spyOn(service, 'previewTussImport').mockReturnValue(of({
+      entityType: 'tuss',
+      fileName: 'tuss.csv',
+      totalRows: 1,
+      newCount: 1,
+      duplicateCount: 0,
+      errorCount: 0,
+      sampleRows: [{ rowNumber: 2, action: 'NEW', fields: { codigo_tuss: '10101012', descricao: 'Consulta', valor: 'R$ 185,00' } }],
+      errors: [],
+      errorCsvBase64: null
+    }));
+    const commitSpy = vi.spyOn(service, 'commitTussImport').mockReturnValue(of({
+      entityType: 'tuss',
+      importedCount: 1,
+      updatedCount: 0,
+      skippedCount: 0,
+      errorCount: 0,
+      errors: []
+    }));
+
+    const fixture = TestBed.createComponent(TissBillingPanelComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    comp.selectInsurerForTuss(insurer);
+    const file = new File(['codigo_tuss;descricao;valor_negociado\n10101012;Consulta;185,00'], 'tuss.csv', { type: 'text/csv' });
+    comp.tussFile.set(file);
+    comp.runTussPreview('ins-1');
+    expect(previewSpy).toHaveBeenCalledWith('ins-1', file);
+    expect(comp.tussPreviewResult()?.newCount).toBe(1);
+
+    comp.confirmTussImport(insurer);
+    expect(commitSpy).toHaveBeenCalledWith('ins-1', file, 'SKIP');
+    expect(listProcSpy).toHaveBeenCalledTimes(2);
+  });
 });

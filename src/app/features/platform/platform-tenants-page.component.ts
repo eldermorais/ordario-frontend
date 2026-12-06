@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { AuthService } from '../../core/auth/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
@@ -165,6 +166,14 @@ import { PlatformService } from './services/platform.service';
                           Reativar
                         </button>
                       } @else {
+                        <button
+                          type="button"
+                          class="table-action"
+                          [attr.id]="'btn-assisted-' + c.slug"
+                          (click)="startAssistedAccess(c)"
+                        >
+                          Implantação Assistida
+                        </button>
                         <button type="button" class="table-action" style="color: #ad3d3d;" (click)="openSuspendDrawer(c)">
                           Suspender
                         </button>
@@ -374,6 +383,7 @@ import { PlatformService } from './services/platform.service';
 })
 export class PlatformTenantsPageComponent implements OnInit {
   private readonly platformService = inject(PlatformService);
+  private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
 
   readonly overview = signal<PlatformOverviewDto | null>(null);
@@ -524,6 +534,22 @@ export class PlatformTenantsPageComponent implements OnInit {
         this.refreshAll();
       },
       error: () => this.toast.error('Erro ao reativar clínica.')
+    });
+  }
+
+  startAssistedAccess(clinic: PlatformClinicSummaryDto): void {
+    this.platformService.startAssistedAccess(clinic.id, 'Implantação assistida via Painel da Plataforma').subscribe({
+      next: (res) => {
+        this.toast.success(`Modo Implantação Assistida iniciado para ${res.clinicName}.`);
+        this.auth.enterAssistedMode({
+          token: res.token,
+          user: res.user,
+          clinicName: res.clinicName
+        });
+      },
+      error: (err) => {
+        this.toast.error(err?.error?.detail || 'Não foi possível iniciar implantação assistida.');
+      }
     });
   }
 

@@ -1,6 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import {
+  ImportCommitResponseDto,
+  ImportDuplicateStrategy,
+  ImportPreviewResponseDto
+} from '../../settings/import-migration-panel.component';
 
 export type TissGuideType = 'CONSULTATION' | 'SP_SADT';
 export type TissGuideStatus = 'DRAFT' | 'READY_FOR_BATCH' | 'SENT_IN_BATCH' | 'PAID' | 'PARTIALLY_DISALLOWED' | 'DISALLOWED';
@@ -138,6 +143,33 @@ export class TissBillingService {
 
   addInsurerProcedure(insurerId: string, dto: UpsertInsurerProcedureDto): Observable<InsurerProcedureDto> {
     return this.http.post<InsurerProcedureDto>(`/api/finance/insurers/${insurerId}/procedures`, dto);
+  }
+
+  downloadTussTemplate(format: 'xlsx' | 'csv'): Observable<Blob> {
+    return this.http.get('/api/finance/insurers/tuss-template', {
+      params: { format },
+      responseType: 'blob'
+    });
+  }
+
+  previewTussImport(insurerId: string, file: File): Observable<ImportPreviewResponseDto> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<ImportPreviewResponseDto>(`/api/finance/insurers/${insurerId}/procedures/import/preview`, form);
+  }
+
+  commitTussImport(
+    insurerId: string,
+    file: File,
+    duplicateStrategy: ImportDuplicateStrategy
+  ): Observable<ImportCommitResponseDto> {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<ImportCommitResponseDto>(
+      `/api/finance/insurers/${insurerId}/procedures/import/commit`,
+      form,
+      { params: { duplicateStrategy } }
+    );
   }
 
   listGuides(): Observable<TissGuideDto[]> {

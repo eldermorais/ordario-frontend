@@ -68,4 +68,49 @@ describe('ImportMigrationPanelComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Importação concluída!');
   });
+
+  it('should preview and commit legacy attachments zip', () => {
+    const fixture = TestBed.createComponent(ImportMigrationPanelComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    comp.onEntityChange('legacy-attachments');
+    const zipFile = new File(['PK'], 'prontuarios.zip', { type: 'application/zip' });
+    comp.selectedFile.set(zipFile);
+    comp.runPreview();
+
+    const previewReq = httpMock.expectOne('/api/import/legacy-attachments/preview');
+    expect(previewReq.request.method).toBe('POST');
+    previewReq.flush({
+      totalFiles: 2,
+      matchedFiles: 1,
+      unmatchedFiles: 1,
+      invalidFiles: 0,
+      sampleMatches: [
+        {
+          entryPath: '52998224725/prontuario.pdf',
+          patientId: 'p1',
+          patientName: 'Maria Oliveira',
+          patientCpf: '52998224725',
+          fileName: 'prontuario.pdf',
+          sizeBytes: 2048
+        }
+      ],
+      errors: [{ entryPath: '00000000000/sem.pdf', identifier: '00000000000', reason: 'Paciente não encontrado' }]
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Conferência do Lote de Prontuários (.zip)');
+
+    comp.confirmImport();
+    const commitReq = httpMock.expectOne('/api/import/legacy-attachments/commit');
+    expect(commitReq.request.method).toBe('POST');
+    commitReq.flush({
+      importedCount: 1,
+      skippedCount: 0,
+      errorCount: 1,
+      errors: []
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Importação de anexos concluída!');
+  });
 });

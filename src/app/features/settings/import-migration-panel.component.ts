@@ -6,8 +6,39 @@ import { Router } from '@angular/router';
 import { ToastService } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
-export type ImportEntityType = 'patients' | 'procedures';
+export type ImportEntityType = 'patients' | 'procedures' | 'legacy-attachments';
 export type ImportDuplicateStrategy = 'SKIP' | 'UPDATE_EXISTING';
+
+export interface ZipImportMatchedItemDto {
+  entryPath: string;
+  patientId: string;
+  patientName: string;
+  patientCpf: string;
+  fileName: string;
+  sizeBytes: number;
+}
+
+export interface ZipImportErrorDto {
+  entryPath: string;
+  identifier: string;
+  reason: string;
+}
+
+export interface ZipImportPreviewResponseDto {
+  totalFiles: number;
+  matchedFiles: number;
+  unmatchedFiles: number;
+  invalidFiles: number;
+  sampleMatches: ZipImportMatchedItemDto[];
+  errors: ZipImportErrorDto[];
+}
+
+export interface ZipImportCommitResponseDto {
+  importedCount: number;
+  skippedCount: number;
+  errorCount: number;
+  errors: ZipImportErrorDto[];
+}
 
 export interface ImportRowErrorDto {
   rowNumber: number;
@@ -58,24 +89,26 @@ export interface ImportCommitResponseDto {
             </p>
           </div>
           <div class="import-template-actions">
-            <button
-              type="button"
-              class="button secondary compact"
-              id="btn-download-template-xlsx"
-              [disabled]="downloadingTemplate()"
-              (click)="downloadTemplate('xlsx')"
-            >
-              Baixar modelo (.xlsx)
-            </button>
-            <button
-              type="button"
-              class="button secondary compact"
-              id="btn-download-template-csv"
-              [disabled]="downloadingTemplate()"
-              (click)="downloadTemplate('csv')"
-            >
-              Baixar modelo (.csv)
-            </button>
+            @if (entityType() !== 'legacy-attachments') {
+              <button
+                type="button"
+                class="button secondary compact"
+                id="btn-download-template-xlsx"
+                [disabled]="downloadingTemplate()"
+                (click)="downloadTemplate('xlsx')"
+              >
+                Baixar modelo (.xlsx)
+              </button>
+              <button
+                type="button"
+                class="button secondary compact"
+                id="btn-download-template-csv"
+                [disabled]="downloadingTemplate()"
+                (click)="downloadTemplate('csv')"
+              >
+                Baixar modelo (.csv)
+              </button>
+            }
           </div>
         </div>
 
@@ -89,19 +122,26 @@ export interface ImportCommitResponseDto {
             >
               <option value="patients">Pacientes (nome, CPF, nascimento, WhatsApp, endereço)</option>
               <option value="procedures">Procedimentos e Preços (código, nome, duração, valor)</option>
+              <option value="legacy-attachments">Prontuários / Anexos Antigos (.zip)</option>
             </select>
           </label>
 
           <label class="field" style="margin-bottom: 0;">
-            Planilha (.xlsx ou .csv)
+            {{ entityType() === 'legacy-attachments' ? 'Arquivo compactado (.zip)' : 'Planilha (.xlsx ou .csv)' }}
             <input
               id="import-file-input"
               type="file"
-              accept=".xlsx,.xls,.csv"
+              [attr.accept]="entityType() === 'legacy-attachments' ? '.zip' : '.xlsx,.xls,.csv'"
               (change)="onFileSelected($event)"
             />
           </label>
         </div>
+
+        @if (entityType() === 'legacy-attachments') {
+          <p class="section-desc" style="margin-top: 12px;">
+            Convenção: organize o <code>.zip</code> com pastas pelo <strong>CPF do paciente</strong> (ex.: <code>52998224725/prontuario.pdf</code>) ou nome completo. Aceita PDF, PNG, JPG e WebP.
+          </p>
+        }
 
         @if (selectedFile(); as file) {
           <div class="import-file-pill">
@@ -249,6 +289,108 @@ export interface ImportCommitResponseDto {
           </div>
         </section>
       }
+
+      <!-- Passo 2 (.zip): Pré-validação de Prontuários/Anexos -->
+      @if (zipPreviewResult(); as zprev) {
+        <section class="settings-card">
+          <div class="card-header-row">
+            <div>
+              <h2>Conferência do Lote de Prontuários (.zip)</h2>
+              <p class="section-desc">
+                Nenhum anexo foi gravado ainda. Confira a vinculação com os pacientes da clínica antes de confirmar.
+              </p>
+            </div>
+          </div>
+
+          <div class="import-kpi-grid">
+            <div class="import-kpi">
+              <small>TOTAL DE ARQUIVOS</small>
+              <strong>{{ zprev.totalFiles }}</strong>
+            </div>
+            <div class="import-kpi ok">
+              <small>VINCULADOS</small>
+              <strong>{{ zprev.matchedFiles }}</strong>
+            </div>
+            <div class="import-kpi warn">
+              <small>NÃO ENCONTRADOS</small>
+              <strong>{{ zprev.unmatchedFiles }}</strong>
+            </div>
+            <div class="import-kpi err">
+              <small>INVÁLIDOS</small>
+              <strong>{{ zprev.invalidFiles }}</strong>
+            </div>
+          </div>
+
+          @if (zprev.sampleMatches.length > 0) {
+            <div class="import-table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Caminho no .zip</th>
+                    <th>Paciente Vinculado</th>
+                    <th>CPF</th>
+                    <th>Tamanho</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of zprev.sampleMatches; track item.entryPath) {
+                    <tr>
+                      <td><code>{{ item.entryPath }}</code></td>
+                      <td>{{ item.patientName }}</td>
+                      <td>{{ item.patientCpf || '—' }}</td>
+                      <td>{{ formatSize(item.sizeBytes) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          @if (zprev.errors.length > 0) {
+            <div class="import-errors-box">
+              <div class="import-errors-head">
+                <strong>Arquivos ignorados ({{ zprev.errors.length }})</strong>
+              </div>
+              <ul>
+                @for (err of zprev.errors.slice(0, 8); track err.entryPath) {
+                  <li>{{ err.entryPath }} ({{ err.identifier }}): {{ err.reason }}</li>
+                }
+              </ul>
+            </div>
+          }
+
+          <div class="import-commit-bar">
+            <button
+              type="button"
+              class="button primary"
+              id="btn-confirm-import"
+              [disabled]="committing() || zprev.matchedFiles === 0"
+              (click)="confirmImport()"
+            >
+              <app-icon name="check" [size]="16" />
+              {{ committing() ? 'Importando anexos...' : 'Confirmar Importação (.zip)' }}
+            </button>
+          </div>
+        </section>
+      }
+
+      @if (zipCommitResult(); as zdone) {
+        <section class="settings-card import-done-card" role="status">
+          <div class="card-header-row">
+            <div>
+              <h2>Importação de anexos concluída!</h2>
+              <p class="section-desc">
+                Importados: <strong>{{ zdone.importedCount }}</strong> ·
+                Ignorados (já existentes): <strong>{{ zdone.skippedCount }}</strong> ·
+                Erros: <strong>{{ zdone.errorCount }}</strong>
+              </p>
+            </div>
+            <button type="button" class="button primary" id="btn-view-imported-records" (click)="openPatients()">
+              Ir para Pacientes
+            </button>
+          </div>
+        </section>
+      }
     </div>
   `,
   styles: [`
@@ -356,11 +498,16 @@ export class ImportMigrationPanelComponent {
   readonly committing = signal(false);
   readonly previewResult = signal<ImportPreviewResponseDto | null>(null);
   readonly commitResult = signal<ImportCommitResponseDto | null>(null);
+  readonly zipPreviewResult = signal<ZipImportPreviewResponseDto | null>(null);
+  readonly zipCommitResult = signal<ZipImportCommitResponseDto | null>(null);
 
   onEntityChange(value: ImportEntityType): void {
     this.entityType.set(value);
+    this.selectedFile.set(null);
     this.previewResult.set(null);
     this.commitResult.set(null);
+    this.zipPreviewResult.set(null);
+    this.zipCommitResult.set(null);
   }
 
   onFileSelected(event: Event): void {
@@ -369,6 +516,8 @@ export class ImportMigrationPanelComponent {
     this.selectedFile.set(file);
     this.previewResult.set(null);
     this.commitResult.set(null);
+    this.zipPreviewResult.set(null);
+    this.zipCommitResult.set(null);
   }
 
   downloadTemplate(format: 'xlsx' | 'csv'): void {
@@ -397,6 +546,22 @@ export class ImportMigrationPanelComponent {
 
     this.previewing.set(true);
     this.commitResult.set(null);
+    this.zipCommitResult.set(null);
+
+    if (this.entityType() === 'legacy-attachments') {
+      this.http.post<ZipImportPreviewResponseDto>('/api/import/legacy-attachments/preview', form).subscribe({
+        next: (res) => {
+          this.previewing.set(false);
+          this.zipPreviewResult.set(res);
+        },
+        error: (err) => {
+          this.previewing.set(false);
+          this.toast.error(err?.error?.detail || 'Não foi possível validar o arquivo .zip.');
+        }
+      });
+      return;
+    }
+
     this.http.post<ImportPreviewResponseDto>(`/api/import/${this.entityType()}/preview`, form).subscribe({
       next: (res) => {
         this.previewing.set(false);
@@ -416,6 +581,22 @@ export class ImportMigrationPanelComponent {
     form.append('file', file);
 
     this.committing.set(true);
+
+    if (this.entityType() === 'legacy-attachments') {
+      this.http.post<ZipImportCommitResponseDto>('/api/import/legacy-attachments/commit', form).subscribe({
+        next: (res) => {
+          this.committing.set(false);
+          this.zipCommitResult.set(res);
+          this.toast.success(`Anexos importados: ${res.importedCount} novos.`);
+        },
+        error: (err) => {
+          this.committing.set(false);
+          this.toast.error(err?.error?.detail || 'Falha ao confirmar importação do .zip.');
+        }
+      });
+      return;
+    }
+
     this.http.post<ImportCommitResponseDto>(`/api/import/${this.entityType()}/commit`, form, {
       params: { duplicateStrategy: this.duplicateStrategy() }
     }).subscribe({
@@ -429,6 +610,10 @@ export class ImportMigrationPanelComponent {
         this.toast.error(err?.error?.detail || 'Falha ao confirmar importação.');
       }
     });
+  }
+
+  openPatients(): void {
+    this.router.navigate(['/pacientes']);
   }
 
   downloadErrorCsv(base64: string): void {

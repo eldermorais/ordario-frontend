@@ -1,5 +1,5 @@
 export type ClinicStatus = 'TRIAL' | 'ACTIVE' | 'SUSPENDED' | 'CANCELLED';
-export type ClinicPlanCode = 'TRIAL' | 'STARTER' | 'PRO' | 'ENTERPRISE';
+export type ClinicPlanCode = 'TRIAL' | 'STARTER' | 'ESSENCIAL' | 'PRO' | 'ESCALA' | 'ENTERPRISE';
 
 export interface PlatformOverviewDto {
   totalClinics: number;

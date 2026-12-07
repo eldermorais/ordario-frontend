@@ -88,8 +88,10 @@ import { PlatformService } from './services/platform.service';
           <select [ngModel]="planFilter()" (ngModelChange)="planFilter.set($event); loadClinics()">
             <option value="">Todos</option>
             <option value="TRIAL">Trial</option>
-            <option value="STARTER">Starter</option>
+            <option value="ESSENCIAL">Essencial</option>
+            <option value="STARTER">Starter (Legado)</option>
             <option value="PRO">Pro</option>
+            <option value="ESCALA">Escala</option>
             <option value="ENTERPRISE">Enterprise</option>
           </select>
         </label>
@@ -201,8 +203,10 @@ import { PlatformService } from './services/platform.service';
             Plano
             <select [ngModel]="editPlanCode()" (ngModelChange)="editPlanCode.set($event)">
               <option value="TRIAL">TRIAL</option>
+              <option value="ESSENCIAL">ESSENCIAL</option>
               <option value="STARTER">STARTER</option>
               <option value="PRO">PRO</option>
+              <option value="ESCALA">ESCALA</option>
               <option value="ENTERPRISE">ENTERPRISE</option>
             </select>
           </label>

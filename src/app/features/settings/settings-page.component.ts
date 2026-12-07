@@ -30,9 +30,10 @@ import { DrawerComponent } from '../../shared/components/drawer/drawer.component
 import { IntegrationsSettingsPanelComponent } from './integrations-settings-panel.component';
 import { BrandingSettingsPanelComponent } from './branding-settings-panel.component';
 import { ImportMigrationPanelComponent } from './import-migration-panel.component';
+import { BillingSubscriptionPanelComponent } from './billing-subscription-panel.component';
 import { OnboardingChecklistComponent } from '../../shared/components/onboarding-checklist/onboarding-checklist.component';
 
-export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'procedures' | 'users' | 'integrations' | 'import';
+export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'procedures' | 'users' | 'integrations' | 'import' | 'billing';
 
 @Component({
   selector: 'app-settings-page',
@@ -46,6 +47,7 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
     IntegrationsSettingsPanelComponent,
     BrandingSettingsPanelComponent,
     ImportMigrationPanelComponent,
+    BillingSubscriptionPanelComponent,
     OnboardingChecklistComponent
   ],
   template: `
@@ -192,6 +194,19 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
       >
         <app-icon [name]="'upload'" [size]="18" />
         Importação & Migração
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        id="tab-settings-billing"
+        class="settings-tab-btn"
+        [attr.aria-selected]="activeTab() === 'billing'"
+        [class.active]="activeTab() === 'billing'"
+        (click)="setTab('billing')"
+      >
+        <app-icon [name]="'receipt'" [size]="18" />
+        Meu Plano
       </button>
     </div>
 
@@ -595,6 +610,10 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
 
     @if (activeTab() === 'branding') {
       <app-branding-settings-panel />
+    }
+
+    @if (activeTab() === 'billing') {
+      <app-billing-subscription-panel />
     }
 
     @if (activeTab() === 'integrations') {
@@ -2130,7 +2149,7 @@ export class SettingsPageComponent implements OnInit {
     let isFirstQueryEmit = true;
     this.route.queryParams.subscribe((params) => {
       const tab = params['tab'] as SettingsTab;
-      if (tab && ['clinic', 'branding', 'units', 'professionals', 'procedures', 'users', 'integrations', 'import'].includes(tab)) {
+      if (tab && ['clinic', 'branding', 'units', 'professionals', 'procedures', 'users', 'integrations', 'import', 'billing'].includes(tab)) {
         this.activeTab.set(tab);
         if (!isFirstQueryEmit && tab === 'procedures') {
           this.loadProceduresAndSpecialties();

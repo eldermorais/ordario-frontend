@@ -59,7 +59,7 @@ interface IntegrationCardForm {
       <div>
         <strong>Modelo BYOC (Credenciais Próprias da Clínica)</strong>
         <p>
-          Cada clínica conecta suas próprias contas de Assinatura ICP-Brasil, WhatsApp, E-mail e NFS-e.
+          Cada clínica conecta suas próprias contas de Assinatura ICP-Brasil, WhatsApp e E-mail.
           As chaves são armazenadas com criptografia <strong>AES-256-GCM</strong> e os custos de consumo dos provedores
           são faturados diretamente para a clínica contratante.
         </p>
@@ -1033,7 +1033,8 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
     this.service.listIntegrations().subscribe({
       next: (items) => {
         this.loading.set(false);
-        this.cards.set(items.map((item) => this.toCardForm(item)));
+        // Módulo NFS-e temporariamente inativado na interface
+        this.cards.set(items.filter((item) => item.integrationType !== 'NFSE').map((item) => this.toCardForm(item)));
       },
       error: () => {
         this.loading.set(false);

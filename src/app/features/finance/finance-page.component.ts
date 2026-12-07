@@ -219,6 +219,7 @@ interface FinanceTableRow {
         >
           Convênios & TISS
         </button>
+        <!-- Módulo NFS-e temporariamente inativado
         @if (nfseEnabled()) {
           <button
             role="tab"
@@ -230,6 +231,7 @@ interface FinanceTableRow {
             Notas Fiscais
           </button>
         }
+        -->
         @if (auth.isAdmin()) {
           <button
             role="tab"
@@ -247,8 +249,10 @@ interface FinanceTableRow {
         <app-cash-register-panel [unitId]="context.selectedUnitId()" />
       } @else if (activeTab() === 'tiss') {
         <app-tiss-billing-panel [unitId]="context.selectedUnitId()" />
+      <!-- Módulo NFS-e temporariamente inativado
       } @else if (activeTab() === 'invoices' && nfseEnabled()) {
         <app-fiscal-invoices-panel [charges]="allCharges()" />
+      -->
       } @else if (activeTab() === 'managerial' && auth.isAdmin()) {
         <app-managerial-finance-panel [unitId]="context.selectedUnitId()" />
       } @else {
@@ -518,10 +522,11 @@ export class FinancePageComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadCatalogFilters();
-    this.fiscalInvoicesService.getSettings().subscribe({
-      next: (s) => this.nfseEnabled.set(Boolean(s?.nfseIntegrationEnabled)),
-      error: () => this.nfseEnabled.set(false)
-    });
+    // Módulo NFS-e temporariamente inativado
+    // this.fiscalInvoicesService.getSettings().subscribe({
+    //   next: (s) => this.nfseEnabled.set(Boolean(s?.nfseIntegrationEnabled)),
+    //   error: () => this.nfseEnabled.set(false)
+    // });
 
     // Ler ?patient= da rota se vier do botão na ficha do paciente
     this.route.queryParams.subscribe((params) => {

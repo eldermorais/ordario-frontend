@@ -115,5 +115,10 @@ describe('BillingSubscriptionPanelComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Abrir Fatura / Pagar no Asaas');
+    expect(fixture.nativeElement.textContent).toContain('20/12/2026');
+    expect(fixture.nativeElement.textContent).toContain('Escolher na fatura');
+    expect(fixture.nativeElement.textContent).toContain('Pendente');
+    expect(fixture.nativeElement.textContent).not.toContain('UNDEFINED');
+    expect(fixture.nativeElement.textContent).not.toContain('PENDING');
   });
 });

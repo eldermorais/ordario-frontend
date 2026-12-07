@@ -258,7 +258,7 @@ export interface BillingSubscriptionOverviewDto {
 
         <!-- Histórico de Faturas -->
         <section class="settings-card">
-          <div class="card-header-row">
+          <div class="card-header-row invoices-header">
             <div>
               <h2>Faturas da Assinatura</h2>
               <p class="section-desc">Cobranças geradas automaticamente pelo Asaas para a sua clínica.</p>
@@ -280,8 +280,8 @@ export interface BillingSubscriptionOverviewDto {
           @if (invoices().length === 0) {
             <p class="section-desc">Nenhuma fatura gerada até o momento.</p>
           } @else {
-            <div style="overflow-x: auto;">
-              <table class="data-table">
+            <div class="billing-table-wrap">
+              <table class="data-table billing-invoices-table">
                 <thead>
                   <tr>
                     <th>Vencimento</th>
@@ -295,16 +295,21 @@ export interface BillingSubscriptionOverviewDto {
                 <tbody>
                   @for (inv of invoices(); track inv.id) {
                     <tr>
-                      <td>{{ inv.dueDate || '—' }}</td>
+                      <td class="nowrap">{{ formatDateBr(inv.dueDate) }}</td>
                       <td>{{ inv.description || 'Assinatura Ordário' }}</td>
-                      <td>{{ inv.billingType }}</td>
-                      <td><strong>{{ inv.valueCents | centsCurrency }}</strong></td>
-                      <td>
-                        <span class="badge" [class.status-1]="inv.status === 'RECEIVED' || inv.status === 'CONFIRMED'" [class.status-4]="inv.status === 'OVERDUE'">
-                          {{ inv.status }}
+                      <td class="nowrap">{{ billingTypeLabel(inv.billingType) }}</td>
+                      <td class="nowrap"><strong>{{ inv.valueCents | centsCurrency }}</strong></td>
+                      <td class="nowrap">
+                        <span
+                          class="badge"
+                          [class.status-1]="inv.status === 'RECEIVED' || inv.status === 'CONFIRMED' || inv.status === 'RECEIVED_IN_CASH'"
+                          [class.status-2]="inv.status === 'PENDING' || inv.status === 'AWAITING_RISK_ANALYSIS'"
+                          [class.status-4]="inv.status === 'OVERDUE' || inv.status === 'REFUNDED'"
+                        >
+                          {{ invoiceStatusLabel(inv.status) }}
                         </span>
                       </td>
-                      <td>
+                      <td class="nowrap">
                         @if (inv.invoiceUrl) {
                           <a [href]="inv.invoiceUrl" target="_blank" rel="noopener noreferrer" class="button secondary compact">
                             Visualizar
@@ -396,6 +401,48 @@ export interface BillingSubscriptionOverviewDto {
       flex-direction: column;
       gap: 6px;
       flex: 1;
+    }
+    .invoices-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .billing-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+    .billing-invoices-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .billing-invoices-table th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      background: #f8fafc;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    .billing-invoices-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: middle;
+      color: var(--ink);
+    }
+    .billing-invoices-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .billing-invoices-table td.nowrap {
+      white-space: nowrap;
     }
   `]
 })
@@ -505,6 +552,45 @@ export class BillingSubscriptionPanelComponent implements OnInit {
       case 'ACTIVE': return 'Ativa';
       case 'PAST_DUE': return 'Em atraso';
       case 'CANCELLED': return 'Cancelada';
+    }
+  }
+
+  formatDateBr(value: string | null | undefined): string {
+    if (!value) return '—';
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+    if (match) {
+      return `${match[3]}/${match[2]}/${match[1]}`;
+    }
+    return value;
+  }
+
+  billingTypeLabel(type: string | null | undefined): string {
+    switch (type) {
+      case 'UNDEFINED': return 'Escolher na fatura';
+      case 'PIX': return 'PIX';
+      case 'CREDIT_CARD': return 'Cartão de Crédito';
+      case 'BOLETO': return 'Boleto';
+      case 'DEBIT_CARD': return 'Cartão de Débito';
+      default: return type || '—';
+    }
+  }
+
+  invoiceStatusLabel(status: string | null | undefined): string {
+    switch (status) {
+      case 'PENDING': return 'Pendente';
+      case 'RECEIVED':
+      case 'RECEIVED_IN_CASH': return 'Pago';
+      case 'CONFIRMED': return 'Confirmado';
+      case 'OVERDUE': return 'Em atraso';
+      case 'REFUNDED': return 'Estornado';
+      case 'REFUND_REQUESTED': return 'Estorno solicitado';
+      case 'AWAITING_RISK_ANALYSIS': return 'Em análise';
+      case 'CHARGEBACK_REQUESTED':
+      case 'CHARGEBACK_DISPUTE':
+      case 'AWAITING_CHARGEBACK_REVERSAL': return 'Contestação';
+      case 'DUNNING_REQUESTED':
+      case 'DUNNING_RECEIVED': return 'Em cobrança';
+      default: return status || '—';
     }
   }
 }

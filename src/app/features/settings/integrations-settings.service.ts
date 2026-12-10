@@ -71,6 +71,11 @@ export interface WhatsAppSelfServiceStatusDto {
   evolutionPlatformConfigured: boolean;
   displayName?: string | null;
   receptionWhatsapp?: string | null;
+  metaEmbeddedSignupConfigured?: boolean;
+  metaAppId?: string | null;
+  metaEmbeddedSignupConfigId?: string | null;
+  metaWabaId?: string | null;
+  metaPhoneNumberId?: string | null;
 }
 
 export interface WhatsAppTestMessageRequestDto {
@@ -149,6 +154,15 @@ export class IntegrationsSettingsService {
 
   sendWhatsappTestMessage(dto: WhatsAppTestMessageRequestDto): Observable<WhatsAppTestMessageResultDto> {
     return this.http.post<WhatsAppTestMessageResultDto>('/api/settings/integrations/whatsapp/test-message', dto);
+  }
+
+  completeMetaEmbeddedSignup(dto: {
+    code: string;
+    wabaId: string;
+    phoneNumberId: string;
+    termsAccepted: boolean;
+  }): Observable<WhatsAppSelfServiceStatusDto> {
+    return this.http.post<WhatsAppSelfServiceStatusDto>('/api/settings/integrations/whatsapp/meta/embedded-signup', dto);
   }
 
   listSncrBatches(): Observable<SncrBatchResponseDto[]> {

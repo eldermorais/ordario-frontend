@@ -88,164 +88,160 @@ interface IntegrationCardForm {
                   <button
                     type="button"
                     class="wa-mode-option"
-                    [class.is-selected]="whatsappMode(card) === 'ORDARIO_MANAGED'"
-                    (click)="selectWhatsappMode(card, 'ORDARIO_MANAGED')"
+                    [class.is-selected]="whatsappMode(card) === 'META_OFFICIAL'"
+                    (click)="selectWhatsappMode(card, 'META_OFFICIAL')"
                   >
                     <div class="wa-mode-top">
-                      <strong>Ordário Oficial</strong>
-                      <span class="wa-pill wa-pill-pro">Plano Pro · Plug &amp; Play</span>
+                      <strong>API Oficial (Meta / Facebook Empresas)</strong>
+                      <span class="wa-pill wa-pill-pro">Oficial</span>
                     </div>
-                    <small>Envio automático via API Oficial da Meta gerenciada pelo Ordário. Sem cadastro externo.</small>
+                    <small>Conecte sua conta WhatsApp Business da Meta. Tarifas da Meta são faturadas direto para a clínica.</small>
                   </button>
 
                   <button
                     type="button"
                     class="wa-mode-option"
-                    [class.is-selected]="whatsappMode(card) === 'ORDARIO_QR'"
-                    (click)="selectWhatsappMode(card, 'ORDARIO_QR')"
+                    [class.is-selected]="whatsappMode(card) === 'EVOLUTION'"
+                    (click)="selectWhatsappMode(card, 'EVOLUTION')"
                   >
                     <div class="wa-mode-top">
-                      <strong>Meu Número (QR Code)</strong>
-                      <span class="wa-pill wa-pill-qr">Número Próprio · Fácil</span>
+                      <strong>API Não Oficial (Evolution API)</strong>
+                      <span class="wa-pill wa-pill-qr">QR Code / Própria</span>
                     </div>
-                    <small>Escaneie o QR Code com o celular da clínica. Webhook configurado automaticamente.</small>
-                  </button>
-
-                  <button
-                    type="button"
-                    class="wa-mode-option"
-                    [class.is-selected]="whatsappMode(card) === 'WA_ME'"
-                    (click)="selectWhatsappMode(card, 'WA_ME')"
-                  >
-                    <div class="wa-mode-top">
-                      <strong>1-Clique (wa.me)</strong>
-                      <span class="wa-pill wa-pill-free">Grátis · Zero Config</span>
-                    </div>
-                    <small>Abre o WhatsApp da clínica já preenchido com a mensagem e o link seguro.</small>
-                  </button>
-
-                  <button
-                    type="button"
-                    class="wa-mode-option"
-                    [class.is-selected]="whatsappMode(card) === 'BYOC'"
-                    (click)="selectWhatsappMode(card, 'BYOC')"
-                  >
-                    <div class="wa-mode-top">
-                      <strong>API Própria (BYOC)</strong>
-                      <span class="wa-pill">Avançado</span>
-                    </div>
-                    <small>Conecte sua própria conta Meta Cloud API (HSM), Evolution API ou Z-API.</small>
+                    <small>Conecte via QR Code ou informe sua própria instância Evolution API por conta e risco da clínica.</small>
                   </button>
                 </div>
 
-                @if (whatsappMode(card) === 'ORDARIO_MANAGED') {
+                @if (whatsappMode(card) === 'META_OFFICIAL') {
                   <div class="wa-managed-box">
-                    <strong>Modo Plug &amp; Play ativado — zero configuração externa</strong>
-                    <ul>
-                      <li>Número oficial verificado do Ordário (Meta Cloud API)</li>
-                      <li>3 Templates HSM pré-aprovados (Confirmação, Receitas e Retornos)</li>
-                      <li>
-                        Franquia mensal ({{ waStatus()?.planCode || 'PRO' }}):
-                        {{ waStatus()?.quota?.monthlyLimit ?? 300 }} disparos/mês
-                      </li>
-                    </ul>
-
-                    @if (waStatus()?.quota; as quota) {
-                      <div class="wa-quota-wrap">
-                        <div class="wa-quota-header">
-                          <span>Consumo em {{ quota.usageMonth }}</span>
-                          <strong>{{ quota.usedThisMonth }} / {{ quota.monthlyLimit }} disparos ({{ quota.percentUsed }}%)</strong>
-                        </div>
-                        <div class="wa-quota-bar">
-                          <div
-                            class="wa-quota-fill"
-                            [class.is-warn]="quota.percentUsed >= 80 && quota.percentUsed < 100"
-                            [class.is-full]="quota.percentUsed >= 100"
-                            [style.width.%]="quota.percentUsed"
-                          ></div>
-                        </div>
-                      </div>
-                    }
-                  </div>
-
-                  <div class="two-cols">
-                    <label class="field">
-                      Nome de exibição da clínica
-                      <input
-                        type="text"
-                        [(ngModel)]="card.displayName"
-                        name="waDisplayName"
-                        placeholder="Ex.: Clínica Horizonte"
-                      />
-                    </label>
-                    <label class="field">
-                      WhatsApp da recepção (opcional)
-                      <input
-                        type="text"
-                        [(ngModel)]="card.receptionWhatsapp"
-                        name="waReceptionPhone"
-                        placeholder="(11) 99999-8888"
-                      />
-                    </label>
-                  </div>
-
-                  <label class="check-field toggle-field">
-                    <input type="checkbox" [(ngModel)]="card.enabled" [name]="'enabled-' + card.integrationType" />
-                    <span>Envio automático gerenciado habilitado</span>
-                  </label>
-                } @else if (whatsappMode(card) === 'ORDARIO_QR') {
-                  <div class="wa-qr-box">
-                    <div class="wa-qr-head">
-                      <div>
-                        <strong>WhatsApp da Clínica via QR Code</strong>
-                        <p>Conecte o número da recepção sem precisar de conta Meta Developers.</p>
-                      </div>
-                      <span
-                        class="badge"
-                        [class.status-1]="waStatus()?.qrSession?.connectionState === 'CONNECTED'"
-                        [class.status-2]="waStatus()?.qrSession?.connectionState === 'QRCODE'"
-                        [class.status-3]="!waStatus()?.qrSession || waStatus()?.qrSession?.connectionState === 'DISCONNECTED'"
-                      >
-                        {{ formatQrState(waStatus()?.qrSession?.connectionState) }}
-                      </span>
-                    </div>
-
-                    @if (waStatus()?.qrSession?.connectionState === 'CONNECTED') {
-                      <div class="wa-qr-connected">
-                        <div>
-                          <strong>Conectado: {{ waStatus()?.qrSession?.connectedPhone || waStatus()?.qrSession?.instanceName }}</strong>
-                          <small>
-                            Instância <code>{{ waStatus()?.qrSession?.instanceName }}</code>
-                            @if (waStatus()?.qrSession?.webhookConfigured) {
-                              · Webhook automático ativo
-                            }
-                          </small>
-                        </div>
+                    <strong>API Oficial da Meta — Conta própria da clínica</strong>
+                    <p style="margin: 6px 0 8px; font-size: 13px;">
+                      A conta WhatsApp Business (WABA) pertence à clínica e eventuais tarifas de conversas/templates da Meta são cobradas diretamente pela Meta — o Ordário não cobra taxa adicional por disparo.
+                    </p>
+                    @if (waStatus()?.metaEmbeddedSignupConfigured) {
+                      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
                         <button
                           type="button"
-                          class="button secondary compact"
-                          [disabled]="qrBusy()"
-                          (click)="disconnectWhatsappQr()"
+                          class="button primary compact"
+                          [disabled]="metaConnecting()"
+                          (click)="connectMetaEmbeddedSignup(card)"
                         >
-                          {{ qrBusy() ? 'Desconectando...' : 'Desconectar' }}
+                          {{ metaConnecting() ? 'Conectando com Facebook...' : 'Conectar com Facebook' }}
                         </button>
+                        @if (waStatus()?.metaWabaId) {
+                          <small>WABA conectada: <code>{{ waStatus()!.metaWabaId }}</code></small>
+                        }
                       </div>
-                    } @else if (waStatus()?.qrSession?.connectionState === 'QRCODE' && waStatus()?.qrSession?.qrCodeDataUrl) {
-                      <div class="wa-qr-scan-area">
-                        <img
-                          class="wa-qr-img"
-                          [src]="waStatus()!.qrSession.qrCodeDataUrl!"
-                          alt="QR Code WhatsApp"
-                        />
-                        <div class="wa-qr-steps">
-                          @if (waStatus()?.qrSession?.simulatedMode) {
-                            <span class="wa-pill wa-pill-free">Modo Homologação Local</span>
-                          }
-                          <ol>
-                            <li>Abra o WhatsApp no celular da clínica</li>
-                            <li>Toque em <strong>Dispositivos conectados → Conectar dispositivo</strong></li>
-                            <li>Aponte a câmera para este QR Code</li>
-                          </ol>
+                    } @else {
+                      <p style="margin: 6px 0 0; font-size: 12px; color: var(--muted);">
+                        Login automático com Facebook (Tech Provider) aguardando ativação no servidor. Você pode conectar manualmente abaixo usando o Phone Number ID e o Access Token da Meta.
+                      </p>
+                    }
+                  </div>
+                } @else {
+                  <div class="wa-warning-box" style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 10px; padding: 12px 14px; font-size: 12.5px;">
+                    <strong>Aviso de responsabilidade (API não oficial):</strong> A Evolution API não é homologada pela Meta. A clínica assume integralmente os custos, a manutenção do número e o risco de eventual restrição ou banimento pelo WhatsApp.
+                  </div>
+
+                  <div class="wa-submode-row" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button
+                      type="button"
+                      class="button compact"
+                      [class.primary]="card.providerCode === 'ORDARIO_QR'"
+                      [class.secondary]="card.providerCode !== 'ORDARIO_QR'"
+                      (click)="selectEvolutionSubmode(card, 'ORDARIO_QR')"
+                    >
+                      QR Code (Conexão rápida)
+                    </button>
+                    <button
+                      type="button"
+                      class="button compact"
+                      [class.primary]="card.providerCode !== 'ORDARIO_QR'"
+                      [class.secondary]="card.providerCode === 'ORDARIO_QR'"
+                      (click)="selectEvolutionSubmode(card, 'EVOLUTION_API')"
+                    >
+                      Instância própria (URL + API Key)
+                    </button>
+                  </div>
+
+                  @if (card.providerCode === 'ORDARIO_QR') {
+                    <div class="wa-qr-box">
+                      <div class="wa-qr-head">
+                        <div>
+                          <strong>WhatsApp da Clínica via QR Code</strong>
+                          <p>Conecte o número da recepção escaneando o QR Code da Evolution API.</p>
+                        </div>
+                        <span
+                          class="badge"
+                          [class.status-1]="waStatus()?.qrSession?.connectionState === 'CONNECTED'"
+                          [class.status-2]="waStatus()?.qrSession?.connectionState === 'QRCODE'"
+                          [class.status-3]="!waStatus()?.qrSession || waStatus()?.qrSession?.connectionState === 'DISCONNECTED'"
+                        >
+                          {{ formatQrState(waStatus()?.qrSession?.connectionState) }}
+                        </span>
+                      </div>
+
+                      @if (waStatus()?.qrSession?.connectionState === 'CONNECTED') {
+                        <div class="wa-qr-connected">
+                          <div>
+                            <strong>Conectado: {{ waStatus()?.qrSession?.connectedPhone || waStatus()?.qrSession?.instanceName }}</strong>
+                            <small>
+                              Instância <code>{{ waStatus()?.qrSession?.instanceName }}</code>
+                              @if (waStatus()?.qrSession?.webhookConfigured) {
+                                · Webhook automático ativo
+                              }
+                            </small>
+                          </div>
+                          <button
+                            type="button"
+                            class="button secondary compact"
+                            [disabled]="qrBusy()"
+                            (click)="disconnectWhatsappQr()"
+                          >
+                            {{ qrBusy() ? 'Desconectando...' : 'Desconectar' }}
+                          </button>
+                        </div>
+                      } @else if (waStatus()?.qrSession?.connectionState === 'QRCODE' && waStatus()?.qrSession?.qrCodeDataUrl) {
+                        <div class="wa-qr-scan-area">
+                          <img
+                            class="wa-qr-img"
+                            [src]="waStatus()!.qrSession.qrCodeDataUrl!"
+                            alt="QR Code WhatsApp"
+                          />
+                          <div class="wa-qr-steps">
+                            @if (waStatus()?.qrSession?.simulatedMode) {
+                              <span class="wa-pill wa-pill-free">Modo Homologação Local</span>
+                            }
+                            <ol>
+                              <li>Abra o WhatsApp no celular da clínica</li>
+                              <li>Toque em <strong>Dispositivos conectados → Conectar dispositivo</strong></li>
+                              <li>Aponte a câmera para este QR Code</li>
+                            </ol>
+                            <div class="wa-qr-actions">
+                              <button
+                                type="button"
+                                class="button secondary compact"
+                                [disabled]="qrBusy()"
+                                (click)="refreshWhatsappStatus()"
+                              >
+                                Atualizar status
+                              </button>
+                              @if (waStatus()?.qrSession?.simulatedMode) {
+                                <button
+                                  type="button"
+                                  class="button primary compact"
+                                  [disabled]="qrBusy()"
+                                  (click)="simulateWhatsappQrScan()"
+                                >
+                                  {{ qrBusy() ? 'Conectando...' : 'Simular leitura do QR Code' }}
+                                </button>
+                              }
+                            </div>
+                          </div>
+                        </div>
+                      } @else if (waStatus()?.qrSession?.connectionState === 'QRCODE') {
+                        <div class="wa-qr-empty">
+                          <p>Gerando QR Code do WhatsApp... Aguarde alguns segundos ou clique em Atualizar status.</p>
                           <div class="wa-qr-actions">
                             <button
                               type="button"
@@ -255,69 +251,35 @@ interface IntegrationCardForm {
                             >
                               Atualizar status
                             </button>
-                            @if (waStatus()?.qrSession?.simulatedMode) {
-                              <button
-                                type="button"
-                                class="button primary compact"
-                                [disabled]="qrBusy()"
-                                (click)="simulateWhatsappQrScan()"
-                              >
-                                {{ qrBusy() ? 'Conectando...' : 'Simular leitura do QR Code' }}
-                              </button>
-                            }
+                            <button
+                              type="button"
+                              class="button primary compact"
+                              [disabled]="qrBusy()"
+                              (click)="connectWhatsappQr()"
+                            >
+                              {{ qrBusy() ? 'Gerando...' : 'Gerar novamente' }}
+                            </button>
                           </div>
                         </div>
-                      </div>
-                    } @else if (waStatus()?.qrSession?.connectionState === 'QRCODE') {
-                      <div class="wa-qr-empty">
-                        <p>Gerando QR Code do WhatsApp... Aguarde alguns segundos ou clique em Atualizar status.</p>
-                        <div class="wa-qr-actions">
-                          <button
-                            type="button"
-                            class="button secondary compact"
-                            [disabled]="qrBusy()"
-                            (click)="refreshWhatsappStatus()"
-                          >
-                            Atualizar status
-                          </button>
+                      } @else {
+                        <div class="wa-qr-empty">
+                          <p>Clique abaixo para provisionar sua instância e gerar o QR Code automaticamente.</p>
                           <button
                             type="button"
                             class="button primary compact"
                             [disabled]="qrBusy()"
                             (click)="connectWhatsappQr()"
                           >
-                            {{ qrBusy() ? 'Gerando...' : 'Gerar novamente' }}
+                            {{ qrBusy() ? 'Gerando QR Code...' : 'Gerar QR Code e Conectar' }}
                           </button>
                         </div>
-                      </div>
-                    } @else {
-                      <div class="wa-qr-empty">
-                        <p>Clique abaixo para provisionar sua instância e gerar o QR Code automaticamente.</p>
-                        <button
-                          type="button"
-                          class="button primary compact"
-                          [disabled]="qrBusy()"
-                          (click)="connectWhatsappQr()"
-                        >
-                          {{ qrBusy() ? 'Gerando QR Code...' : 'Gerar QR Code e Conectar' }}
-                        </button>
-                      </div>
-                    }
-                  </div>
-                } @else if (whatsappMode(card) === 'WA_ME') {
-                  <div class="wa-simple-box">
-                    <strong>Modo WhatsApp Web 1-Clique pronto para uso</strong>
-                    <p>Não exige token, conta Meta ou cadastro externo. Ao clicar em enviar receita ou retorno, o WhatsApp abre com a mensagem pronta.</p>
-                  </div>
-
-                  <label class="check-field toggle-field">
-                    <input type="checkbox" [(ngModel)]="card.enabled" [name]="'enabled-' + card.integrationType" />
-                    <span>Integração habilitada</span>
-                  </label>
+                      }
+                    </div>
+                  }
                 }
               }
 
-              @if (card.integrationType === 'WHATSAPP' && (whatsappMode(card) === 'ORDARIO_MANAGED' || (whatsappMode(card) === 'ORDARIO_QR' && waStatus()?.qrSession?.connectionState === 'CONNECTED'))) {
+              @if (card.integrationType === 'WHATSAPP' && ((whatsappMode(card) === 'META_OFFICIAL' && card.enabled && (card.hasSecrets || waStatus()?.metaPhoneNumberId)) || (card.providerCode === 'ORDARIO_QR' && waStatus()?.qrSession?.connectionState === 'CONNECTED') || (card.providerCode === 'EVOLUTION_API' && card.enabled && card.hasSecrets))) {
                 <div class="wa-test-send-box">
                   <label class="field">
                     Testar disparo real agora (WhatsApp destino)
@@ -349,7 +311,7 @@ interface IntegrationCardForm {
                 </div>
               }
 
-              @if (!isZeroConfigWhatsapp(card)) {
+              @if (!isZeroConfigWhatsapp(card) && card.integrationType !== 'WHATSAPP') {
                 <label class="field">
                   Provedor
                   <select [(ngModel)]="card.providerCode" (ngModelChange)="onProviderChanged(card)" [name]="'prov-' + card.integrationType">
@@ -358,6 +320,9 @@ interface IntegrationCardForm {
                     }
                   </select>
                 </label>
+              }
+
+              @if (!isZeroConfigWhatsapp(card)) {
 
                 @if (card.integrationType === 'ICP_SIGNATURE' && card.providerCode === 'A1_PFX') {
                   <div class="wa-simple-box">
@@ -1006,6 +971,7 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
   readonly creatingBatch = signal(false);
   readonly waStatus = signal<WhatsAppSelfServiceStatusDto | null>(null);
   readonly qrBusy = signal(false);
+  readonly metaConnecting = signal(false);
   readonly testPhone = signal('');
   readonly sendingTest = signal(false);
   readonly testMessageFeedback = signal<WhatsAppTestMessageResultDto | null>(null);
@@ -1061,37 +1027,148 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
     });
   }
 
-  whatsappMode(card: IntegrationCardForm): 'ORDARIO_MANAGED' | 'ORDARIO_QR' | 'WA_ME' | 'BYOC' {
-    if (card.providerCode === 'ORDARIO_MANAGED') return 'ORDARIO_MANAGED';
-    if (card.providerCode === 'ORDARIO_QR') return 'ORDARIO_QR';
-    if (card.providerCode === 'WA_ME') return 'WA_ME';
-    return 'BYOC';
+  whatsappMode(card: IntegrationCardForm): 'META_OFFICIAL' | 'EVOLUTION' {
+    if (card.providerCode === 'META_CLOUD_API' || card.providerCode === 'META_CLOUD') {
+      return 'META_OFFICIAL';
+    }
+    return 'EVOLUTION';
   }
 
-  selectWhatsappMode(card: IntegrationCardForm, mode: 'ORDARIO_MANAGED' | 'ORDARIO_QR' | 'WA_ME' | 'BYOC'): void {
+  selectWhatsappMode(card: IntegrationCardForm, mode: 'META_OFFICIAL' | 'EVOLUTION'): void {
     this.testMessageFeedback.set(null);
-    if (mode === 'ORDARIO_MANAGED') {
-      card.providerCode = 'ORDARIO_MANAGED';
+    if (mode === 'META_OFFICIAL') {
+      card.providerCode = 'META_CLOUD_API';
       card.environment = 'PRODUCTION';
-      card.enabled = true;
-    } else if (mode === 'ORDARIO_QR') {
+    } else if (card.providerCode === 'META_CLOUD_API' || card.providerCode === 'META_CLOUD' || card.providerCode === 'ORDARIO_MANAGED' || card.providerCode === 'WA_ME') {
       card.providerCode = 'ORDARIO_QR';
       card.environment = 'PRODUCTION';
       card.enabled = this.waStatus()?.qrSession?.connectionState === 'CONNECTED';
-    } else if (mode === 'WA_ME') {
-      card.providerCode = 'WA_ME';
-      card.enabled = true;
-    } else if (card.providerCode === 'ORDARIO_MANAGED' || card.providerCode === 'ORDARIO_QR' || card.providerCode === 'WA_ME') {
-      card.providerCode = 'META_CLOUD_API';
+    }
+    this.cards.update((list) => [...list]);
+  }
+
+  selectEvolutionSubmode(card: IntegrationCardForm, provider: 'ORDARIO_QR' | 'EVOLUTION_API'): void {
+    this.testMessageFeedback.set(null);
+    card.providerCode = provider;
+    card.environment = 'PRODUCTION';
+    if (provider === 'ORDARIO_QR') {
+      card.enabled = this.waStatus()?.qrSession?.connectionState === 'CONNECTED';
     }
     this.cards.update((list) => [...list]);
   }
 
   isZeroConfigWhatsapp(card: IntegrationCardForm): boolean {
-    return card.integrationType === 'WHATSAPP'
-      && (card.providerCode === 'ORDARIO_MANAGED'
-        || card.providerCode === 'ORDARIO_QR'
-        || card.providerCode === 'WA_ME');
+    return card.integrationType === 'WHATSAPP' && card.providerCode === 'ORDARIO_QR';
+  }
+
+  async connectMetaEmbeddedSignup(card: IntegrationCardForm): Promise<void> {
+    const st = this.waStatus();
+    if (!st?.metaEmbeddedSignupConfigured || !st.metaAppId || !st.metaEmbeddedSignupConfigId) {
+      this.toast.show('Login com Facebook (Meta Tech Provider) ainda não configurado no servidor.');
+      return;
+    }
+
+    this.metaConnecting.set(true);
+    try {
+      await this.loadFacebookSdk(st.metaAppId);
+      const win = window as unknown as {
+        FB?: {
+          login: (
+            cb: (resp: { authResponse?: { code?: string } }) => void,
+            opts: Record<string, unknown>
+          ) => void;
+        };
+      };
+      if (!win.FB) {
+        throw new Error('SDK do Facebook não carregado.');
+      }
+
+      let wabaId = '';
+      let phoneNumberId = '';
+      const sessionListener = (event: MessageEvent) => {
+        if (event.origin !== 'https://www.facebook.com' && event.origin !== 'https://web.facebook.com') {
+          return;
+        }
+        try {
+          const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+          if (data?.type === 'WA_EMBEDDED_SIGNUP' && data?.event === 'FINISH') {
+            wabaId = data.data?.waba_id || wabaId;
+            phoneNumberId = data.data?.phone_number_id || phoneNumberId;
+          }
+        } catch {
+          // ignore non-JSON messages
+        }
+      };
+      window.addEventListener('message', sessionListener);
+
+      win.FB.login(
+        (response) => {
+          window.removeEventListener('message', sessionListener);
+          const code = response?.authResponse?.code;
+          if (!code || !wabaId || !phoneNumberId) {
+            this.metaConnecting.set(false);
+            this.toast.show('Conexão com Facebook cancelada ou incompleta.');
+            return;
+          }
+          this.service
+            .completeMetaEmbeddedSignup({
+              code,
+              wabaId,
+              phoneNumberId,
+              termsAccepted: true
+            })
+            .subscribe({
+              next: (updated) => {
+                this.metaConnecting.set(false);
+                this.waStatus.set(updated);
+                card.providerCode = 'META_CLOUD_API';
+                card.enabled = true;
+                card.environment = 'PRODUCTION';
+                card.termsAccepted = true;
+                card.publicFieldValue = phoneNumberId;
+                this.cards.update((list) => [...list]);
+                this.toast.show('WhatsApp Oficial da Meta conectado com sucesso!');
+              },
+              error: (err) => {
+                this.metaConnecting.set(false);
+                this.toast.show(err?.error?.detail || 'Falha ao concluir conexão com a Meta.');
+              }
+            });
+        },
+        {
+          config_id: st.metaEmbeddedSignupConfigId,
+          response_type: 'code',
+          override_default_response_type: true,
+          extras: { setup: {}, featureType: '', sessionInfoVersion: '3' }
+        }
+      );
+    } catch (err: unknown) {
+      this.metaConnecting.set(false);
+      this.toast.show(err instanceof Error ? err.message : 'Erro ao abrir login do Facebook.');
+    }
+  }
+
+  private loadFacebookSdk(appId: string): Promise<void> {
+    const win = window as unknown as {
+      FB?: { init: (cfg: Record<string, unknown>) => void };
+      fbAsyncInit?: () => void;
+    };
+    if (win.FB) {
+      win.FB.init({ appId, autoLogAppEvents: true, xfbml: true, version: 'v21.0' });
+      return Promise.resolve();
+    }
+    return new Promise((resolve, reject) => {
+      win.fbAsyncInit = () => {
+        win.FB?.init({ appId, autoLogAppEvents: true, xfbml: true, version: 'v21.0' });
+        resolve();
+      };
+      const script = document.createElement('script');
+      script.src = 'https://connect.facebook.net/pt_BR/sdk.js';
+      script.async = true;
+      script.defer = true;
+      script.onerror = () => reject(new Error('Não foi possível carregar o SDK do Facebook.'));
+      document.body.appendChild(script);
+    });
   }
 
   showsEnvironment(card: IntegrationCardForm): boolean {
@@ -1360,10 +1437,7 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
       secrets[secretKey] = card.secretFieldValue.trim();
     }
 
-    const billingOwner = card.integrationType === 'WHATSAPP'
-      && (card.providerCode === 'ORDARIO_MANAGED' || card.providerCode === 'ORDARIO_QR')
-      ? 'PLATFORM_MANAGED'
-      : 'CLINIC_BYOC';
+    const billingOwner = 'CLINIC_BYOC';
 
     const environment: IntegrationEnvironment = (card.integrationType === 'ICP_SIGNATURE' && card.providerCode === 'A1_PFX')
       ? 'PRODUCTION'
@@ -1530,8 +1604,7 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
           description: 'Lembretes, confirmações e envio de PDF/link seguro.',
           providerOptions: [
             { code: 'META_CLOUD_API', label: 'Meta Cloud API (Oficial + Templates HSM)' },
-            { code: 'EVOLUTION_API', label: 'Evolution API (Self-hosted / Instância)' },
-            { code: 'Z_API', label: 'Z-API' }
+            { code: 'EVOLUTION_API', label: 'Evolution API (Não oficial)' }
           ],
           publicFieldLabel: 'URL Base / Phone Number ID',
           publicFieldKey: 'baseUrl',

@@ -100,24 +100,24 @@ describe('IntegrationsSettingsPanelComponent', () => {
     expect(component.batches()[0].series).toBe('SP01');
   });
 
-  it('should handle WhatsApp self-service QR Code flow, managed quota and test message', () => {
+  it('should render only Meta Official and Evolution API modes, support Facebook Embedded Signup and QR Code flow', () => {
     vi.spyOn(service, 'listIntegrations').mockReturnValue(of([
       {
         integrationType: 'WHATSAPP',
-        billingOwner: 'PLATFORM_MANAGED',
-        providerCode: 'ORDARIO_MANAGED',
+        billingOwner: 'CLINIC_BYOC',
+        providerCode: 'META_CLOUD_API',
         enabled: true,
         environment: 'PRODUCTION',
-        publicConfig: { displayName: 'Clínica Teste' },
-        hasSecrets: false,
-        maskedSecrets: {},
-        termsAccepted: false,
+        publicConfig: { baseUrl: '104928374651234' },
+        hasSecrets: true,
+        maskedSecrets: { apiKey: '••••1234' },
+        termsAccepted: true,
         configured: true
       }
     ]));
     vi.spyOn(service, 'listSncrBatches').mockReturnValue(of([]));
     vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
-      providerCode: 'ORDARIO_MANAGED',
+      providerCode: 'META_CLOUD_API',
       enabled: true,
       environment: 'PRODUCTION',
       planCode: 'PRO',
@@ -131,7 +131,12 @@ describe('IntegrationsSettingsPanelComponent', () => {
       metaPlatformConfigured: false,
       evolutionPlatformConfigured: false,
       displayName: 'Clínica Teste',
-      receptionWhatsapp: '(11) 3000-1000'
+      receptionWhatsapp: '(11) 3000-1000',
+      metaEmbeddedSignupConfigured: true,
+      metaAppId: '123456789',
+      metaEmbeddedSignupConfigId: 'cfg_999',
+      metaWabaId: 'waba_abc',
+      metaPhoneNumberId: '104928374651234'
     }));
 
     const connectSpy = vi.spyOn(service, 'connectWhatsappQr').mockReturnValue(of({
@@ -170,7 +175,7 @@ describe('IntegrationsSettingsPanelComponent', () => {
 
     const testMsgSpy = vi.spyOn(service, 'sendWhatsappTestMessage').mockReturnValue(of({
       ok: true,
-      providerCode: 'ORDARIO_MANAGED',
+      providerCode: 'META_CLOUD_API',
       status: 'DELIVERED',
       message: 'Mensagem de teste enviada.',
       testedAt: '2026-12-01T16:00:00Z',
@@ -180,17 +185,19 @@ describe('IntegrationsSettingsPanelComponent', () => {
     const fixture = TestBed.createComponent(IntegrationsSettingsPanelComponent);
     fixture.detectChanges();
 
-    const component = fixture.componentInstance;
-    expect(component.waStatus()?.quota.usedThisMonth).toBe(5);
+    expect(fixture.nativeElement.textContent).toContain('API Oficial (Meta / Facebook Empresas)');
+    expect(fixture.nativeElement.textContent).toContain('API Não Oficial (Evolution API)');
+    expect(fixture.nativeElement.textContent).toContain('Conectar com Facebook');
+    expect(fixture.nativeElement.textContent).not.toContain('Ordário Oficial');
 
+    const component = fixture.componentInstance;
     component.testPhone.set('(11) 99999-8888');
     component.sendWhatsappTestMessage();
     expect(testMsgSpy).toHaveBeenCalledWith({ phone: '(11) 99999-8888' });
-    expect(component.waStatus()?.quota.usedThisMonth).toBe(6);
 
     const waCard = component.cards()[0];
-    component.selectWhatsappMode(waCard, 'ORDARIO_QR');
-    expect(component.whatsappMode(waCard)).toBe('ORDARIO_QR');
+    component.selectWhatsappMode(waCard, 'EVOLUTION');
+    expect(component.whatsappMode(waCard)).toBe('EVOLUTION');
 
     component.connectWhatsappQr();
     expect(connectSpy).toHaveBeenCalled();

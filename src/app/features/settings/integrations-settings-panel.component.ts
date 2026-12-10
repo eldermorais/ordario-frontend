@@ -106,9 +106,9 @@ interface IntegrationCardForm {
                   >
                     <div class="wa-mode-top">
                       <strong>API Não Oficial (Evolution API)</strong>
-                      <span class="wa-pill wa-pill-qr">QR Code / Própria</span>
+                      <span class="wa-pill wa-pill-qr">QR Code</span>
                     </div>
-                    <small>Conecte via QR Code ou informe sua própria instância Evolution API por conta e risco da clínica.</small>
+                    <small>Escaneie o QR Code com o celular da clínica por conta e risco da clínica.</small>
                   </button>
                 </div>
 
@@ -143,29 +143,7 @@ interface IntegrationCardForm {
                     <strong>Aviso de responsabilidade (API não oficial):</strong> A Evolution API não é homologada pela Meta. A clínica assume integralmente os custos, a manutenção do número e o risco de eventual restrição ou banimento pelo WhatsApp.
                   </div>
 
-                  <div class="wa-submode-row" style="display: flex; gap: 8px; flex-wrap: wrap;">
-                    <button
-                      type="button"
-                      class="button compact"
-                      [class.primary]="card.providerCode === 'ORDARIO_QR'"
-                      [class.secondary]="card.providerCode !== 'ORDARIO_QR'"
-                      (click)="selectEvolutionSubmode(card, 'ORDARIO_QR')"
-                    >
-                      QR Code (Conexão rápida)
-                    </button>
-                    <button
-                      type="button"
-                      class="button compact"
-                      [class.primary]="card.providerCode !== 'ORDARIO_QR'"
-                      [class.secondary]="card.providerCode === 'ORDARIO_QR'"
-                      (click)="selectEvolutionSubmode(card, 'EVOLUTION_API')"
-                    >
-                      Instância própria (URL + API Key)
-                    </button>
-                  </div>
-
-                  @if (card.providerCode === 'ORDARIO_QR') {
-                    <div class="wa-qr-box">
+                  <div class="wa-qr-box">
                       <div class="wa-qr-head">
                         <div>
                           <strong>WhatsApp da Clínica via QR Code</strong>
@@ -274,12 +252,11 @@ interface IntegrationCardForm {
                           </button>
                         </div>
                       }
-                    </div>
-                  }
+                  </div>
                 }
               }
 
-              @if (card.integrationType === 'WHATSAPP' && ((whatsappMode(card) === 'META_OFFICIAL' && card.enabled && (card.hasSecrets || waStatus()?.metaPhoneNumberId)) || (card.providerCode === 'ORDARIO_QR' && waStatus()?.qrSession?.connectionState === 'CONNECTED') || (card.providerCode === 'EVOLUTION_API' && card.enabled && card.hasSecrets))) {
+              @if (card.integrationType === 'WHATSAPP' && ((whatsappMode(card) === 'META_OFFICIAL' && card.enabled && (card.hasSecrets || waStatus()?.metaPhoneNumberId)) || (whatsappMode(card) === 'EVOLUTION' && waStatus()?.qrSession?.connectionState === 'CONNECTED'))) {
                 <div class="wa-test-send-box">
                   <label class="field">
                     Testar disparo real agora (WhatsApp destino)
@@ -438,16 +415,6 @@ interface IntegrationCardForm {
                       />
                     </label>
                   </div>
-                } @else if (card.providerCode === 'EVOLUTION_API') {
-                  <label class="field">
-                    Nome da Instância (Evolution API)
-                    <input
-                      type="text"
-                      [(ngModel)]="card.instanceName"
-                      name="waInstanceName"
-                      placeholder="Ex.: clinica-horizonte"
-                    />
-                  </label>
                 }
               }
 
@@ -1039,7 +1006,7 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
     if (mode === 'META_OFFICIAL') {
       card.providerCode = 'META_CLOUD_API';
       card.environment = 'PRODUCTION';
-    } else if (card.providerCode === 'META_CLOUD_API' || card.providerCode === 'META_CLOUD' || card.providerCode === 'ORDARIO_MANAGED' || card.providerCode === 'WA_ME') {
+    } else {
       card.providerCode = 'ORDARIO_QR';
       card.environment = 'PRODUCTION';
       card.enabled = this.waStatus()?.qrSession?.connectionState === 'CONNECTED';
@@ -1047,18 +1014,8 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
     this.cards.update((list) => [...list]);
   }
 
-  selectEvolutionSubmode(card: IntegrationCardForm, provider: 'ORDARIO_QR' | 'EVOLUTION_API'): void {
-    this.testMessageFeedback.set(null);
-    card.providerCode = provider;
-    card.environment = 'PRODUCTION';
-    if (provider === 'ORDARIO_QR') {
-      card.enabled = this.waStatus()?.qrSession?.connectionState === 'CONNECTED';
-    }
-    this.cards.update((list) => [...list]);
-  }
-
   isZeroConfigWhatsapp(card: IntegrationCardForm): boolean {
-    return card.integrationType === 'WHATSAPP' && card.providerCode === 'ORDARIO_QR';
+    return card.integrationType === 'WHATSAPP' && this.whatsappMode(card) === 'EVOLUTION';
   }
 
   async connectMetaEmbeddedSignup(card: IntegrationCardForm): Promise<void> {

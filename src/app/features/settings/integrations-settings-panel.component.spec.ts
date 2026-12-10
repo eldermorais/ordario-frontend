@@ -189,6 +189,7 @@ describe('IntegrationsSettingsPanelComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('API Não Oficial (Evolution API)');
     expect(fixture.nativeElement.textContent).toContain('Conectar com Facebook');
     expect(fixture.nativeElement.textContent).not.toContain('Ordário Oficial');
+    expect(fixture.nativeElement.textContent).not.toContain('Instância própria (URL + API Key)');
 
     const component = fixture.componentInstance;
     component.testPhone.set('(11) 99999-8888');

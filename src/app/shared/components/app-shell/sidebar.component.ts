@@ -2,7 +2,8 @@ import { Component, HostListener, computed, effect, inject, signal } from '@angu
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TenantThemeService } from '../../../core/theme/tenant-theme.service';
-import { LestiaInboxService } from '../../../features/platform/services/lestia-inbox.service';
+import { merge } from 'rxjs';
+import { SiteInboxService } from '../../../features/platform/services/site-inbox.service';
 import { IconComponent } from '../icon/icon.component';
 
 interface NavItem {
@@ -86,7 +87,7 @@ interface NavItem {
   `
 })
 export class SidebarComponent {
-  private readonly lestiaInbox = inject(LestiaInboxService);
+  private readonly siteInbox = inject(SiteInboxService);
   readonly auth = inject(AuthService);
   readonly tenantTheme = inject(TenantThemeService);
   readonly mobileMenuOpen = signal<boolean>(false);
@@ -95,7 +96,7 @@ export class SidebarComponent {
   constructor() {
     effect(onCleanup => {
       if (this.isSuperAdmin()) {
-        const subscription = this.lestiaInbox.unreadUpdates().subscribe();
+        const subscription = merge(this.siteInbox.unreadUpdates('lestia'), this.siteInbox.unreadUpdates('ordario')).subscribe();
         onCleanup(() => subscription.unsubscribe());
       }
     });
@@ -122,7 +123,8 @@ export class SidebarComponent {
     if (role === 'SUPER_ADMIN') {
       return [
         { label: 'Gestão de clínicas', icon: 'clinic', route: '/plataforma' },
-        { label: 'Contatos do site', icon: 'mail', route: '/plataforma/contatos-lestia', count: this.lestiaInbox.unread() ?? undefined }
+        { label: 'Contatos da Léstia', icon: 'mail', route: '/plataforma/contatos-lestia', count: this.siteInbox.unread('lestia') ?? undefined },
+        { label: 'Contatos do Ordário', icon: 'mail', route: '/plataforma/contatos-ordario', count: this.siteInbox.unread('ordario') ?? undefined }
       ];
     }
 

@@ -148,8 +148,16 @@ export const routes: Routes = [
   {
     path: 'plataforma/contatos-lestia',
     canActivate: [authGuard, roleGuard(['SUPER_ADMIN'])],
+    data: { site: 'lestia' },
     loadComponent: () =>
-      import('./features/platform/lestia-inbox-page.component').then((m) => m.LestiaInboxPageComponent)
+      import('./features/platform/site-inbox-page.component').then((m) => m.SiteInboxPageComponent)
+  },
+  {
+    path: 'plataforma/contatos-ordario',
+    canActivate: [authGuard, roleGuard(['SUPER_ADMIN'])],
+    data: { site: 'ordario' },
+    loadComponent: () =>
+      import('./features/platform/site-inbox-page.component').then((m) => m.SiteInboxPageComponent)
   },
   {
     path: 'plataforma',

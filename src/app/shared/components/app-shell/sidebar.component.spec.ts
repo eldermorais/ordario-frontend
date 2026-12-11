@@ -6,7 +6,7 @@ import { EMPTY } from 'rxjs';
 import { SidebarComponent } from './sidebar.component';
 import { AuthService } from '../../../core/auth/auth.service';
 import { UserResponseDto } from '../../../models/auth.models';
-import { LestiaInboxService } from '../../../features/platform/services/lestia-inbox.service';
+import { InquirySite, SiteInboxService } from '../../../features/platform/services/site-inbox.service';
 
 describe('SidebarComponent', () => {
   const currentUserSignal = signal<UserResponseDto | null>(null);
@@ -18,8 +18,8 @@ describe('SidebarComponent', () => {
       providers: [
         provideRouter([]),
         {
-          provide: LestiaInboxService,
-          useValue: { unread: signal(2), unreadUpdates: () => EMPTY }
+          provide: SiteInboxService,
+          useValue: { unread: (site: InquirySite) => site === 'lestia' ? 2 : 3, unreadUpdates: () => EMPTY }
         },
         {
           provide: AuthService,
@@ -52,8 +52,9 @@ describe('SidebarComponent', () => {
     expect(recRoutes).not.toContain('/configuracoes');
 
     currentUserSignal.set({ role: 'SUPER_ADMIN' } as UserResponseDto);
-    expect(component.navItems().map(i => i.route)).toEqual(['/plataforma', '/plataforma/contatos-lestia']);
+    expect(component.navItems().map(i => i.route)).toEqual(['/plataforma', '/plataforma/contatos-lestia', '/plataforma/contatos-ordario']);
     expect(component.navItems()[1].count).toBe(2);
+    expect(component.navItems()[2].count).toBe(3);
   });
 
   it('should toggle mobile menu open and close via Escape', () => {

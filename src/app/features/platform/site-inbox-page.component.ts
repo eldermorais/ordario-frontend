@@ -1,19 +1,20 @@
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 import { finalize } from 'rxjs';
 import { IconComponent } from '../../shared/components/icon/icon.component';
-import { LestiaInboxService, LestiaInquiry } from './services/lestia-inbox.service';
+import { InquirySite, SiteInboxService, SiteInquiry } from './services/site-inbox.service';
 
 @Component({
-  selector: 'app-lestia-inbox-page',
+  selector: 'app-site-inbox-page',
   imports: [DatePipe, IconComponent],
   template: `
     <div class="page-heading">
       <div>
         <div class="eyebrow">GESTÃO SAAS</div>
-        <h1>Contatos do site</h1>
-        <p>Acompanhe os pedidos recebidos pela Léstia e responda pelo canal informado.</p>
+        <h1>{{ site === 'ordario' ? 'Contatos comerciais do Ordário' : 'Contatos da Léstia' }}</h1>
+        <p>{{ site === 'ordario' ? 'Pedidos comerciais enviados pelo site do Ordário.' : 'Pedidos de projeto enviados pelo site da Léstia.' }}</p>
       </div>
       <button class="button" type="button" [disabled]="loading() || marking() !== null"
         [attr.aria-busy]="loading()" (click)="load(0)">
@@ -53,7 +54,7 @@ import { LestiaInboxService, LestiaInquiry } from './services/lestia-inbox.servi
             <thead>
               <tr>
                 <th scope="col">Contato</th>
-                <th scope="col">Projeto</th>
+                <th scope="col">{{ site === 'ordario' ? 'Assunto' : 'Projeto' }}</th>
                 <th scope="col">Recebido em</th>
                 <th scope="col">Ações</th>
               </tr>
@@ -68,6 +69,9 @@ import { LestiaInboxService, LestiaInquiry } from './services/lestia-inbox.servi
                         <span class="badge status-1">Novo</span>
                       }
                     </div>
+                    @if (inquiry.organization) {
+                      <small>{{ inquiry.organization }}</small>
+                    }
                     @if (inquiry.email) {
                       <small>{{ inquiry.email }}</small>
                     }
@@ -76,7 +80,7 @@ import { LestiaInboxService, LestiaInquiry } from './services/lestia-inbox.servi
                     }
                   </td>
                   <td>
-                    <strong>{{ labels[inquiry.service] }}</strong>
+                    <strong>{{ labelFor(inquiry.service) }}</strong>
                     <p class="description">{{ inquiry.description }}</p>
                   </td>
                   <td>
@@ -161,25 +165,33 @@ import { LestiaInboxService, LestiaInquiry } from './services/lestia-inbox.servi
     }
   `
 })
-export class LestiaInboxPageComponent implements OnInit {
-  private readonly inbox = inject(LestiaInboxService);
+export class SiteInboxPageComponent implements OnInit {
+  private readonly inbox = inject(SiteInboxService);
   private readonly destroyRef = inject(DestroyRef);
-  readonly inquiries = signal<LestiaInquiry[]>([]);
-  readonly unread = this.inbox.unread;
+  readonly site = inject(ActivatedRoute).snapshot.data['site'] as InquirySite;
+  readonly inquiries = signal<SiteInquiry[]>([]);
+  readonly unread = () => this.inbox.unread(this.site);
   readonly hasNext = signal(false);
   readonly page = signal(0);
   readonly loading = signal(false);
   readonly marking = signal<string | null>(null);
   readonly error = signal('');
-  readonly labels = {
+  private readonly labels = {
     site: 'Site ou landing page',
     produto: 'MVP ou produto digital',
     sistema: 'Sistema ou automação',
+    conhecer: 'Conhecer o Ordário',
+    planos: 'Planos e valores',
+    enterprise: 'Plano Enterprise',
     outro: 'Outro projeto'
   };
 
   ngOnInit() {
     this.load(0);
+  }
+
+  labelFor(service: SiteInquiry['service']) {
+    return service === 'outro' && this.site === 'ordario' ? 'Outro assunto comercial' : this.labels[service];
   }
 
   replyUrl(email: string) {
@@ -195,7 +207,7 @@ export class LestiaInboxPageComponent implements OnInit {
   load(page: number) {
     this.error.set('');
     this.loading.set(true);
-    this.inbox.list(page).pipe(
+    this.inbox.list(this.site, page).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.loading.set(false))
     ).subscribe({
@@ -211,7 +223,7 @@ export class LestiaInboxPageComponent implements OnInit {
   markRead(id: string) {
     this.marking.set(id);
     this.error.set('');
-    this.inbox.markRead(id).pipe(
+    this.inbox.markRead(this.site, id).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.marking.set(null))
     ).subscribe({

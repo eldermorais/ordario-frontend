@@ -2,9 +2,11 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { EMPTY } from 'rxjs';
 import { SidebarComponent } from './sidebar.component';
 import { AuthService } from '../../../core/auth/auth.service';
 import { UserResponseDto } from '../../../models/auth.models';
+import { LestiaInboxService } from '../../../features/platform/services/lestia-inbox.service';
 
 describe('SidebarComponent', () => {
   const currentUserSignal = signal<UserResponseDto | null>(null);
@@ -15,6 +17,10 @@ describe('SidebarComponent', () => {
       imports: [SidebarComponent],
       providers: [
         provideRouter([]),
+        {
+          provide: LestiaInboxService,
+          useValue: { unread: signal(2), unreadUpdates: () => EMPTY }
+        },
         {
           provide: AuthService,
           useValue: {
@@ -44,6 +50,10 @@ describe('SidebarComponent', () => {
     const recRoutes = component.navItems().map(i => i.route);
     expect(recRoutes).toContain('/recepcao');
     expect(recRoutes).not.toContain('/configuracoes');
+
+    currentUserSignal.set({ role: 'SUPER_ADMIN' } as UserResponseDto);
+    expect(component.navItems().map(i => i.route)).toEqual(['/plataforma', '/plataforma/contatos-lestia']);
+    expect(component.navItems()[1].count).toBe(2);
   });
 
   it('should toggle mobile menu open and close via Escape', () => {

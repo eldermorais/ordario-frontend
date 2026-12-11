@@ -146,6 +146,12 @@ export const routes: Routes = [
       import('./features/settings/settings-page.component').then((m) => m.SettingsPageComponent)
   },
   {
+    path: 'plataforma/contatos-lestia',
+    canActivate: [authGuard, roleGuard(['SUPER_ADMIN'])],
+    loadComponent: () =>
+      import('./features/platform/lestia-inbox-page.component').then((m) => m.LestiaInboxPageComponent)
+  },
+  {
     path: 'plataforma',
     canActivate: [authGuard, roleGuard(['SUPER_ADMIN'])],
     loadComponent: () =>

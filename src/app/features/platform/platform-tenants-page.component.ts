@@ -22,7 +22,7 @@ import { PlatformService } from './services/platform.service';
     <div class="page-heading">
       <div>
         <div class="eyebrow">GESTÃO SAAS</div>
-        <h1>Painel da Plataforma</h1>
+        <h1>Gestão de clínicas</h1>
         <p>Gerencie clínicas contratantes, planos, limites operacionais e status de acesso.</p>
       </div>
       <div class="heading-actions">

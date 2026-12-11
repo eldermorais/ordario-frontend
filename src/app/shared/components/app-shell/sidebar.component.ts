@@ -1,7 +1,8 @@
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { TenantThemeService } from '../../../core/theme/tenant-theme.service';
+import { LestiaInboxService } from '../../../features/platform/services/lestia-inbox.service';
 import { IconComponent } from '../icon/icon.component';
 
 interface NavItem {
@@ -55,8 +56,10 @@ interface NavItem {
           <a
             [routerLink]="item.route"
             routerLinkActive="active"
+            [routerLinkActiveOptions]="{ exact: item.route === '/plataforma' }"
+            ariaCurrentWhenActive="page"
             class="nav-item"
-            [attr.aria-label]="item.label"
+            [attr.aria-label]="item.count ? item.label + ', ' + item.count + (item.count === 1 ? ' novo' : ' novos') : item.label"
             [attr.data-page]="item.label"
             (click)="closeMobileMenu()"
           >
@@ -83,10 +86,20 @@ interface NavItem {
   `
 })
 export class SidebarComponent {
+  private readonly lestiaInbox = inject(LestiaInboxService);
   readonly auth = inject(AuthService);
   readonly tenantTheme = inject(TenantThemeService);
   readonly mobileMenuOpen = signal<boolean>(false);
   readonly isSuperAdmin = computed(() => this.auth.currentUser()?.role === 'SUPER_ADMIN');
+
+  constructor() {
+    effect(onCleanup => {
+      if (this.isSuperAdmin()) {
+        const subscription = this.lestiaInbox.unreadUpdates().subscribe();
+        onCleanup(() => subscription.unsubscribe());
+      }
+    });
+  }
 
   toggleMobileMenu(): void {
     this.mobileMenuOpen.update(open => !open);
@@ -108,7 +121,8 @@ export class SidebarComponent {
 
     if (role === 'SUPER_ADMIN') {
       return [
-        { label: 'Painel da Plataforma', icon: 'chart', route: '/plataforma' }
+        { label: 'Gestão de clínicas', icon: 'clinic', route: '/plataforma' },
+        { label: 'Contatos do site', icon: 'mail', route: '/plataforma/contatos-lestia', count: this.lestiaInbox.unread() ?? undefined }
       ];
     }
 

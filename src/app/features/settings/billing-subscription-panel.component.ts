@@ -224,6 +224,11 @@ export interface BillingSubscriptionOverviewDto {
                   <span>/mês</span>
                 }
               </div>
+              @if (billingCycle() === 'YEARLY' && !plan.customPricing && plan.monthlyPriceCents * 12 > plan.annualTotalCents) {
+                <small class="plan-annual-savings">
+                  Economize {{ ((plan.monthlyPriceCents * 12) - plan.annualTotalCents) | centsCurrency }}/ano
+                </small>
+              }
 
               <ul class="plan-features">
                 @for (feat of plan.features; track feat) {
@@ -392,6 +397,13 @@ export interface BillingSubscriptionOverviewDto {
     .plan-price { display: flex; align-items: baseline; gap: 4px; }
     .plan-price strong { font-size: 24px; color: var(--primary); }
     .plan-price span { font-size: 13px; color: var(--muted); }
+    .plan-annual-savings {
+      display: block;
+      margin-top: -6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #047857;
+    }
     .plan-features {
       margin: 0;
       padding-left: 18px;

@@ -28,12 +28,13 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
 import { IntegrationsSettingsPanelComponent } from './integrations-settings-panel.component';
+import { WhatsappSettingsPanelComponent } from './whatsapp-settings-panel.component';
 import { BrandingSettingsPanelComponent } from './branding-settings-panel.component';
 import { ImportMigrationPanelComponent } from './import-migration-panel.component';
 import { BillingSubscriptionPanelComponent } from './billing-subscription-panel.component';
 import { OnboardingChecklistComponent } from '../../shared/components/onboarding-checklist/onboarding-checklist.component';
 
-export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'procedures' | 'users' | 'integrations' | 'import' | 'billing';
+export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'procedures' | 'users' | 'whatsapp' | 'integrations' | 'import' | 'billing';
 
 @Component({
   selector: 'app-settings-page',
@@ -45,6 +46,7 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
     AvatarComponent,
     DrawerComponent,
     IntegrationsSettingsPanelComponent,
+    WhatsappSettingsPanelComponent,
     BrandingSettingsPanelComponent,
     ImportMigrationPanelComponent,
     BillingSubscriptionPanelComponent,
@@ -92,123 +94,150 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
       </div>
     </div>
 
-    <app-onboarding-checklist />
+    @if (activeTab() === 'clinic') {
+      <app-onboarding-checklist />
+    }
 
-    <!-- Navegação por Abas -->
-    <div class="settings-tabs" role="tablist" aria-label="Configurações da clínica">
-      <button
-        type="button"
-        role="tab"
-        class="settings-tab-btn"
-        [attr.aria-selected]="activeTab() === 'clinic'"
-        [class.active]="activeTab() === 'clinic'"
-        (click)="setTab('clinic')"
-      >
-        <app-icon [name]="'clinic'" [size]="18" />
-        Dados da Clínica
-      </button>
+    <!-- Layout de Configurações: Barra Lateral Agrupada + Conteúdo -->
+    <div class="settings-layout">
+      <nav class="settings-tabs" role="tablist" aria-label="Configurações da clínica">
+        <div class="settings-nav-group">
+          <small class="settings-nav-label">CLÍNICA</small>
+          <button
+            type="button"
+            role="tab"
+            class="settings-tab-btn"
+            [attr.aria-selected]="activeTab() === 'clinic'"
+            [class.active]="activeTab() === 'clinic'"
+            (click)="setTab('clinic')"
+          >
+            <app-icon [name]="'clinic'" [size]="18" />
+            Dados da Clínica
+          </button>
 
-      <button
-        type="button"
-        role="tab"
-        class="settings-tab-btn"
-        [attr.aria-selected]="activeTab() === 'branding'"
-        [class.active]="activeTab() === 'branding'"
-        (click)="setTab('branding')"
-      >
-        <app-icon [name]="'edit'" [size]="18" />
-        Identidade Visual
-      </button>
+          <button
+            type="button"
+            role="tab"
+            class="settings-tab-btn"
+            [attr.aria-selected]="activeTab() === 'branding'"
+            [class.active]="activeTab() === 'branding'"
+            (click)="setTab('branding')"
+          >
+            <app-icon [name]="'edit'" [size]="18" />
+            Identidade Visual
+          </button>
 
-      <button
-        type="button"
-        role="tab"
-        class="settings-tab-btn"
-        [attr.aria-selected]="activeTab() === 'units'"
-        [class.active]="activeTab() === 'units'"
-        (click)="setTab('units')"
-      >
-        <app-icon [name]="'clinic'" [size]="18" />
-        Unidades
-        <span class="tab-badge">{{ units().length }}</span>
-      </button>
+          <button
+            type="button"
+            role="tab"
+            class="settings-tab-btn"
+            [attr.aria-selected]="activeTab() === 'units'"
+            [class.active]="activeTab() === 'units'"
+            (click)="setTab('units')"
+          >
+            <app-icon [name]="'clinic'" [size]="18" />
+            Unidades
+            <span class="tab-badge">{{ units().length }}</span>
+          </button>
+        </div>
 
-      <button
-        type="button"
-        role="tab"
-        class="settings-tab-btn"
-        [attr.aria-selected]="activeTab() === 'professionals'"
-        [class.active]="activeTab() === 'professionals'"
-        (click)="setTab('professionals')"
-      >
-        <app-icon [name]="'user-doctor'" [size]="18" />
-        Profissionais
-        <span class="tab-badge">{{ professionals().length }}</span>
-      </button>
+        <div class="settings-nav-group">
+          <small class="settings-nav-label">OPERAÇÃO</small>
+          <button
+            type="button"
+            role="tab"
+            class="settings-tab-btn"
+            [attr.aria-selected]="activeTab() === 'professionals'"
+            [class.active]="activeTab() === 'professionals'"
+            (click)="setTab('professionals')"
+          >
+            <app-icon [name]="'user-doctor'" [size]="18" />
+            Profissionais
+            <span class="tab-badge">{{ professionals().length }}</span>
+          </button>
 
-      <button
-        type="button"
-        role="tab"
-        class="settings-tab-btn"
-        [attr.aria-selected]="activeTab() === 'procedures'"
-        [class.active]="activeTab() === 'procedures'"
-        (click)="setTab('procedures')"
-      >
-        <app-icon [name]="'clipboard'" [size]="18" />
-        Procedimentos e Especialidades
-        <span class="tab-badge">{{ procedures().length }}</span>
-      </button>
+          <button
+            type="button"
+            role="tab"
+            class="settings-tab-btn"
+            [attr.aria-selected]="activeTab() === 'procedures'"
+            [class.active]="activeTab() === 'procedures'"
+            (click)="setTab('procedures')"
+          >
+            <app-icon [name]="'clipboard'" [size]="18" />
+            Procedimentos
+            <span class="tab-badge">{{ procedures().length }}</span>
+          </button>
 
-      <button
-        type="button"
-        role="tab"
-        class="settings-tab-btn"
-        [attr.aria-selected]="activeTab() === 'users'"
-        [class.active]="activeTab() === 'users'"
-        (click)="setTab('users')"
-      >
-        <app-icon [name]="'users'" [size]="18" />
-        Operadores e Acessos
-        <span class="tab-badge">{{ users().length }}</span>
-      </button>
+          <button
+            type="button"
+            role="tab"
+            class="settings-tab-btn"
+            [attr.aria-selected]="activeTab() === 'users'"
+            [class.active]="activeTab() === 'users'"
+            (click)="setTab('users')"
+          >
+            <app-icon [name]="'users'" [size]="18" />
+            Operadores
+            <span class="tab-badge">{{ users().length }}</span>
+          </button>
+        </div>
 
-      <button
-        type="button"
-        role="tab"
-        class="settings-tab-btn"
-        [attr.aria-selected]="activeTab() === 'integrations'"
-        [class.active]="activeTab() === 'integrations'"
-        (click)="setTab('integrations')"
-      >
-        <app-icon [name]="'lock'" [size]="18" />
-        Integrações e SNCR
-      </button>
+        <div class="settings-nav-group">
+          <small class="settings-nav-label">CANAIS &amp; CONTA</small>
+          <button
+            type="button"
+            role="tab"
+            id="tab-settings-whatsapp"
+            class="settings-tab-btn"
+            [attr.aria-selected]="activeTab() === 'whatsapp'"
+            [class.active]="activeTab() === 'whatsapp'"
+            (click)="setTab('whatsapp')"
+          >
+            <app-icon [name]="'message'" [size]="18" />
+            WhatsApp
+          </button>
 
-      <button
-        type="button"
-        role="tab"
-        class="settings-tab-btn"
-        [attr.aria-selected]="activeTab() === 'import'"
-        [class.active]="activeTab() === 'import'"
-        (click)="setTab('import')"
-      >
-        <app-icon [name]="'upload'" [size]="18" />
-        Importação & Migração
-      </button>
+          <button
+            type="button"
+            role="tab"
+            class="settings-tab-btn"
+            [attr.aria-selected]="activeTab() === 'integrations'"
+            [class.active]="activeTab() === 'integrations'"
+            (click)="setTab('integrations')"
+          >
+            <app-icon [name]="'lock'" [size]="18" />
+            Integrações e SNCR
+          </button>
 
-      <button
-        type="button"
-        role="tab"
-        id="tab-settings-billing"
-        class="settings-tab-btn"
-        [attr.aria-selected]="activeTab() === 'billing'"
-        [class.active]="activeTab() === 'billing'"
-        (click)="setTab('billing')"
-      >
-        <app-icon [name]="'receipt'" [size]="18" />
-        Meu Plano
-      </button>
-    </div>
+          <button
+            type="button"
+            role="tab"
+            class="settings-tab-btn"
+            [attr.aria-selected]="activeTab() === 'import'"
+            [class.active]="activeTab() === 'import'"
+            (click)="setTab('import')"
+          >
+            <app-icon [name]="'upload'" [size]="18" />
+            Importação
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            id="tab-settings-billing"
+            class="settings-tab-btn"
+            [attr.aria-selected]="activeTab() === 'billing'"
+            [class.active]="activeTab() === 'billing'"
+            (click)="setTab('billing')"
+          >
+            <app-icon [name]="'receipt'" [size]="18" />
+            Meu Plano
+          </button>
+        </div>
+      </nav>
+
+      <div class="settings-content">
 
     <!-- CONTEÚDO DAS ABAS -->
 
@@ -616,8 +645,12 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
       <app-billing-subscription-panel />
     }
 
+    @if (activeTab() === 'whatsapp') {
+      <app-whatsapp-settings-panel />
+    }
+
     @if (activeTab() === 'integrations') {
-      <app-integrations-settings-panel />
+      <app-integrations-settings-panel (openWhatsappTab)="setTab('whatsapp')" />
     }
 
     @if (activeTab() === 'import') {
@@ -766,6 +799,9 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
         }
       </section>
     }
+
+      </div>
+    </div>
 
     <!-- ========================================== -->
     <!-- DRAWER: EDITAR DADOS DA CLÍNICA             -->
@@ -1469,21 +1505,51 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
       white-space: nowrap;
     }
 
+    .settings-layout {
+      display: grid;
+      grid-template-columns: 230px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
     .settings-tabs {
       display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-      margin-bottom: 1.5rem;
-      border-bottom: 1px solid var(--line);
-      padding-bottom: 0.75rem;
+      flex-direction: column;
+      gap: 14px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 10px;
+      position: sticky;
+      top: 16px;
+    }
+
+    .settings-nav-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .settings-nav-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding: 2px 10px 4px;
+    }
+
+    .settings-content {
+      min-width: 0;
     }
 
     .settings-tab-btn {
-      display: inline-flex;
+      display: flex;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0.65rem 1rem;
-      font-size: 0.9rem;
+      justify-content: flex-start;
+      gap: 0.55rem;
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      font-size: 0.88rem;
       font-weight: 500;
       color: var(--muted);
       background: transparent;
@@ -1492,7 +1558,36 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
       cursor: pointer;
       transition: all 0.15s ease-in-out;
       white-space: nowrap;
-      flex: 0 0 auto;
+      text-align: left;
+    }
+
+    .settings-tab-btn .tab-badge {
+      margin-left: auto;
+    }
+
+    @media (max-width: 960px) {
+      .settings-layout {
+        grid-template-columns: 1fr;
+      }
+      .settings-tabs {
+        position: static;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 10px;
+      }
+      .settings-nav-group {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+      }
+      .settings-nav-label {
+        display: none;
+      }
+      .settings-tab-btn {
+        width: auto;
+      }
     }
 
     .settings-tab-btn:hover {
@@ -2149,7 +2244,7 @@ export class SettingsPageComponent implements OnInit {
     let isFirstQueryEmit = true;
     this.route.queryParams.subscribe((params) => {
       const tab = params['tab'] as SettingsTab;
-      if (tab && ['clinic', 'branding', 'units', 'professionals', 'procedures', 'users', 'integrations', 'import', 'billing'].includes(tab)) {
+      if (tab && ['clinic', 'branding', 'units', 'professionals', 'procedures', 'users', 'whatsapp', 'integrations', 'import', 'billing'].includes(tab)) {
         this.activeTab.set(tab);
         if (!isFirstQueryEmit && tab === 'procedures') {
           this.loadProceduresAndSpecialties();

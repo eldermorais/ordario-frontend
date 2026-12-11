@@ -57,6 +57,11 @@ export class ConfirmationsService {
     return this.http.post<ConfirmationReminderDto>(`/api/confirmations/response/${reminderId}`, dto).pipe(map(normalizeReminder));
   }
 
+  listRescheduleRequests(status: 'OPEN' | 'RESOLVED' | 'CLOSED' | 'ALL' = 'OPEN'): Observable<RescheduleRequestDto[]> {
+    const params = new HttpParams().set('status', status);
+    return this.http.get<RescheduleRequestDto[]>('/api/confirmations/reschedule-requests', { params });
+  }
+
   closeRescheduleRequest(requestId: string, reason: string): Observable<RescheduleRequestDto> {
     return this.http.post<RescheduleRequestDto>(`/api/confirmations/reschedule/${requestId}/close`, { reason });
   }

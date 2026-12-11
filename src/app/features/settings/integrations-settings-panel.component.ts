@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -57,13 +57,24 @@ interface IntegrationCardForm {
     <div class="byoc-banner">
       <app-icon [name]="'lock'" [size]="18" />
       <div>
-        <strong>Modelo BYOC (Credenciais Próprias da Clínica)</strong>
+        <strong>Credenciais Próprias da Clínica</strong>
         <p>
-          Cada clínica conecta suas próprias contas de Assinatura ICP-Brasil, WhatsApp e E-mail.
-          As chaves são armazenadas com criptografia <strong>AES-256-GCM</strong> e os custos de consumo dos provedores
-          são faturados diretamente para a clínica contratante.
+          Suas chaves de Assinatura Digital ICP-Brasil e E-mail são armazenadas com criptografia <strong>AES-256-GCM</strong>
+          e eventuais custos dos provedores escolhidos são faturados diretamente para a clínica.
         </p>
       </div>
+    </div>
+
+    <div class="settings-card" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+      <div>
+        <strong>WhatsApp &amp; Templates HSM da Meta</strong>
+        <p class="section-desc" style="margin: 2px 0 0;">
+          A configuração completa da API Oficial da Meta, QR Code (Evolution API) e gerenciamento de templates agora fica em uma aba exclusiva.
+        </p>
+      </div>
+      <button type="button" class="button secondary compact" (click)="openWhatsappTab.emit()">
+        Configurar WhatsApp e Templates →
+      </button>
     </div>
 
     @if (loading()) {
@@ -435,10 +446,12 @@ interface IntegrationCardForm {
                   />
                 </label>
 
-                <label class="byoc-terms-check">
-                  <input type="checkbox" [(ngModel)]="card.termsAccepted" [name]="'terms-' + card.integrationType" />
-                  <span>Declaro que a clínica é titular desta conta/credencial e assume os custos do provedor (BYOC).</span>
-                </label>
+                <div class="terms-box">
+                  <label class="check-field">
+                    <input type="checkbox" [(ngModel)]="card.termsAccepted" [name]="'terms-' + card.integrationType" />
+                    <span>Declaro que a clínica é titular desta conta e assume eventuais custos do provedor escolhido.</span>
+                  </label>
+                </div>
               }
 
               @if (card.lastTestMessage && (card.integrationType !== 'WHATSAPP' || !testMessageFeedback())) {
@@ -641,13 +654,11 @@ interface IntegrationCardForm {
       font-size: 11px;
       font-weight: 600;
     }
-    .byoc-terms-check {
-      display: flex;
-      gap: 8px;
-      align-items: flex-start;
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.4;
+    .terms-box {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
     }
     .wa-mode-grid {
       display: grid;
@@ -932,6 +943,8 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
   private readonly service = inject(IntegrationsSettingsService);
   private readonly toast = inject(ToastService);
 
+  readonly openWhatsappTab = output<void>();
+
   readonly loading = signal(false);
   readonly cards = signal<IntegrationCardForm[]>([]);
   readonly batches = signal<SncrBatchResponseDto[]>([]);
@@ -966,8 +979,8 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
     this.service.listIntegrations().subscribe({
       next: (items) => {
         this.loading.set(false);
-        // Módulo NFS-e temporariamente inativado na interface
-        this.cards.set(items.filter((item) => item.integrationType !== 'NFSE').map((item) => this.toCardForm(item)));
+        // Módulo NFS-e temporariamente inativado; WhatsApp possui aba exclusiva
+        this.cards.set(items.filter((item) => item.integrationType !== 'NFSE' && item.integrationType !== 'WHATSAPP').map((item) => this.toCardForm(item)));
       },
       error: () => {
         this.loading.set(false);
@@ -1021,7 +1034,7 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
   async connectMetaEmbeddedSignup(card: IntegrationCardForm): Promise<void> {
     const st = this.waStatus();
     if (!st?.metaEmbeddedSignupConfigured || !st.metaAppId || !st.metaEmbeddedSignupConfigId) {
-      this.toast.show('Login com Facebook (Meta Tech Provider) ainda não configurado no servidor.');
+      this.toast.show('Conexão automática com Facebook ainda não configurada no servidor.');
       return;
     }
 

@@ -12,11 +12,13 @@ import { ToastService } from '../../core/services/toast.service';
 import { DialogService } from '../../core/services/dialog.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
+import { AppointmentFormDrawerComponent } from '../agenda/components/appointment-form-drawer.component';
 import {
   AutomationRunSummaryDto,
   ConfirmationEligibilityDto,
   ConfirmationReminderDto,
-  ConfirmationSettingsDto
+  ConfirmationSettingsDto,
+  RescheduleRequestDto
 } from '../../models/confirmations.models';
 import { ProfessionalResponseDto } from '../../models/catalog.models';
 import { AppointmentResponseDto, AppointmentStatus, APPOINTMENT_STATUS_LABELS } from '../../models/scheduling.models';
@@ -30,7 +32,7 @@ interface AppointmentWithReminder {
 @Component({
   selector: 'app-confirmations-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, IconComponent, DrawerComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, IconComponent, DrawerComponent, AppointmentFormDrawerComponent],
   template: `
     <div class="page-heading">
       <div>
@@ -73,6 +75,25 @@ interface AppointmentWithReminder {
       </button>
 
       @if (canManage()) {
+        <button
+          type="button"
+          role="tab"
+          [class.selected]="activeTab() === 'reschedules'"
+          [attr.aria-selected]="activeTab() === 'reschedules'"
+          data-confirm-tab="reschedules"
+          (click)="openReschedulesTab()"
+          style="display: inline-flex; align-items: center; gap: 8px;"
+        >
+          <span>Remarcações</span>
+          @if (openRescheduleRequests().length > 0) {
+            <span
+              style="display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 700;"
+            >
+              {{ openRescheduleRequests().length }}
+            </span>
+          }
+        </button>
+
         @if (isAdmin()) {
           <button
             type="button"
@@ -197,6 +218,98 @@ interface AppointmentWithReminder {
             </button>
           </div>
         </form>
+      </section>
+    } @else if (activeTab() === 'reschedules' && canManage()) {
+      <!-- Aba de Remarcações Pendentes -->
+      <section class="patients-card">
+        <div class="reception-table-heading" style="margin-bottom: 14px;">
+          <div>
+            <h2>Remarcações pendentes</h2>
+            <p>Pacientes que solicitaram alteração de horário via WhatsApp, e-mail ou registro manual.</p>
+          </div>
+        </div>
+
+        @if (isLoadingReschedules()) {
+          <div class="patient-state" role="status">
+            <div class="spinner"></div>
+            <h2>Carregando remarcações...</h2>
+          </div>
+        } @else if (openRescheduleRequests().length === 0) {
+          <div class="patient-state">
+            <h2>Nenhuma remarcação pendente</h2>
+            <p>Quando um paciente pedir para remarcar a consulta, a solicitação aparecerá aqui.</p>
+          </div>
+        } @else {
+          <div class="table-scroll">
+            <table class="patient-table confirmations-table">
+              <thead>
+                <tr>
+                  <th>Consulta atual</th>
+                  <th>Paciente</th>
+                  <th>Profissional / unidade</th>
+                  <th>Solicitado em</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (req of openRescheduleRequests(); track req.id) {
+                  <tr>
+                    <td>
+                      @if (req.appointmentDate) {
+                        <strong>{{ req.appointmentDate | date:'dd/MM/yyyy' }} · {{ formatTimeShort(req.appointmentTime || '') }}</strong>
+                      } @else {
+                        <span style="color: var(--muted);">—</span>
+                      }
+                    </td>
+                    <td>
+                      <strong>{{ req.patientName || 'Paciente' }}</strong>
+                      @if (req.patientPhone) {
+                        <small style="display: block; color: var(--muted); font-size: 12px;">{{ req.patientPhone }}</small>
+                      }
+                    </td>
+                    <td>
+                      {{ req.doctorName || '—' }}
+                      @if (req.unitName) {
+                        <small style="display: block; color: var(--muted); font-size: 11px;">{{ req.unitName }}</small>
+                      }
+                    </td>
+                    <td>{{ req.requestedAt | date:'dd/MM/yyyy HH:mm' }}</td>
+                    <td>
+                      <div class="row-actions" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                        <button
+                          type="button"
+                          class="table-action"
+                          [attr.data-reschedule-open]="req.appointmentId"
+                          (click)="openRescheduleForAppointment(req.appointmentId)"
+                        >
+                          Remarcar
+                        </button>
+                        @if (buildWhatsAppChatUrl(req.patientPhone, req.patientName); as waUrl) {
+                          <a
+                            class="table-action"
+                            [href]="waUrl"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            WhatsApp
+                          </a>
+                        }
+                        <button
+                          type="button"
+                          class="table-action"
+                          [attr.data-reschedule-close]="req.id"
+                          (click)="openCloseRescheduleModal(req)"
+                        >
+                          Encerrar
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
       </section>
     } @else {
       <!-- Aba de Consultas -->
@@ -366,13 +479,31 @@ interface AppointmentWithReminder {
                         </small>
                       </td>
                       <td>
-                        <span class="communication-state" style="font-weight: 500;">
-                          {{ getCommunicationStateLabel(row) }}
-                        </span>
+                        @if (getOpenRescheduleForAppointment(row.appointment.id)) {
+                          <span
+                            style="display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 600;"
+                          >
+                            Remarcação solicitada
+                          </span>
+                        } @else {
+                          <span class="communication-state" style="font-weight: 500;">
+                            {{ getCommunicationStateLabel(row) }}
+                          </span>
+                        }
                       </td>
                       <td>
-                        <div class="row-actions" style="display: flex; gap: 6px; align-items: center;">
+                        <div class="row-actions" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                           @if (canManage()) {
+                            @if (getOpenRescheduleForAppointment(row.appointment.id)) {
+                              <button
+                                type="button"
+                                class="table-action"
+                                [attr.data-reschedule-open]="row.appointment.id"
+                                (click)="openRescheduleForAppointment(row.appointment.id)"
+                              >
+                                Remarcar
+                              </button>
+                            }
                             @if (!row.reminder) {
                               <button
                                 type="button"
@@ -603,6 +734,56 @@ interface AppointmentWithReminder {
         </div>
       }
     }
+
+    <!-- Modal de Encerramento de Solicitação de Remarcação -->
+    @if (closingRequest(); as req) {
+      <div class="modal-backdrop" (click)="closeRescheduleModal()">
+        <div class="modal-container" (click)="$event.stopPropagation()" style="max-width: 460px; width: 100%;">
+          <header class="modal-header">
+            <span class="eyebrow">REMARCAÇÃO PENDENTE</span>
+            <h3>Encerrar solicitação</h3>
+          </header>
+
+          <form class="panel-form" (ngSubmit)="confirmCloseReschedule()">
+            <div class="panel-body" style="padding: 16px;">
+              <p style="font-size: 14px; margin-bottom: 12px;">
+                <strong>{{ req.patientName || 'Paciente' }}</strong>
+                @if (req.appointmentDate) {
+                  · {{ req.appointmentDate | date:'dd/MM/yyyy' }} às {{ formatTimeShort(req.appointmentTime || '') }}
+                }
+              </p>
+
+              <label class="field">
+                Motivo do encerramento *
+                <textarea
+                  name="closeReason"
+                  rows="3"
+                  [(ngModel)]="closeReason"
+                  placeholder="Ex.: Paciente desistiu da remarcação / combinou manter o horário original"
+                  required
+                ></textarea>
+              </label>
+            </div>
+
+            <div class="panel-footer" style="display: flex; gap: 10px; justify-content: flex-end; padding: 16px; border-top: 1px solid var(--line);">
+              <button type="button" class="button" (click)="closeRescheduleModal()">
+                Cancelar
+              </button>
+              <button type="submit" class="button primary" [disabled]="isClosingRequest() || !closeReason.trim()">
+                {{ isClosingRequest() ? 'Encerrando...' : 'Encerrar pendência' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    }
+
+    <app-appointment-form-drawer
+      [isOpen]="isRescheduleDrawerOpen()"
+      [appointment]="rescheduleAppointmentTarget()"
+      (saved)="onAppointmentRescheduled()"
+      (closed)="closeRescheduleDrawer()"
+    />
   `
 })
 export class ConfirmationsPageComponent implements OnInit {
@@ -616,11 +797,20 @@ export class ConfirmationsPageComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(DialogService);
 
-  readonly activeTab = signal<'list' | 'settings'>('list');
+  readonly activeTab = signal<'list' | 'reschedules' | 'settings'>('list');
   readonly rows = signal<AppointmentWithReminder[]>([]);
   readonly professionals = signal<ProfessionalResponseDto[]>([]);
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly openRescheduleRequests = signal<RescheduleRequestDto[]>([]);
+  readonly isLoadingReschedules = signal<boolean>(false);
+
+  // Reschedule drawer & close modal
+  readonly isRescheduleDrawerOpen = signal<boolean>(false);
+  readonly rescheduleAppointmentTarget = signal<AppointmentResponseDto | null>(null);
+  readonly closingRequest = signal<RescheduleRequestDto | null>(null);
+  closeReason = '';
+  readonly isClosingRequest = signal<boolean>(false);
 
   // Filters
   filterQuery = '';
@@ -705,6 +895,9 @@ export class ConfirmationsPageComponent implements OnInit {
   ngOnInit(): void {
     this.loadCatalog();
     this.loadAppointments();
+    if (this.canManage()) {
+      this.loadRescheduleRequests();
+    }
     if (this.isAdmin()) {
       this.loadSettings();
     }
@@ -760,6 +953,96 @@ export class ConfirmationsPageComponent implements OnInit {
   openSettingsTab(): void {
     this.activeTab.set('settings');
     this.loadSettings();
+  }
+
+  openReschedulesTab(): void {
+    this.activeTab.set('reschedules');
+    this.loadRescheduleRequests();
+  }
+
+  loadRescheduleRequests(): void {
+    if (!this.canManage()) return;
+    this.isLoadingReschedules.set(true);
+    this.confirmationsService.listRescheduleRequests('OPEN').subscribe({
+      next: (list) => {
+        this.openRescheduleRequests.set(list || []);
+        this.isLoadingReschedules.set(false);
+      },
+      error: () => {
+        this.isLoadingReschedules.set(false);
+      }
+    });
+  }
+
+  getOpenRescheduleForAppointment(appointmentId: string): RescheduleRequestDto | undefined {
+    return this.openRescheduleRequests().find(r => r.appointmentId === appointmentId);
+  }
+
+  openRescheduleForAppointment(appointmentId: string): void {
+    const existing = this.rows().find(r => r.appointment.id === appointmentId)?.appointment;
+    if (existing) {
+      this.rescheduleAppointmentTarget.set(existing);
+      this.isRescheduleDrawerOpen.set(true);
+      return;
+    }
+    this.agendaService.getById(appointmentId).subscribe({
+      next: (appt) => {
+        this.rescheduleAppointmentTarget.set(appt);
+        this.isRescheduleDrawerOpen.set(true);
+      },
+      error: (err) => {
+        this.toast.show(err?.error?.detail || 'Não foi possível carregar os dados da consulta para remarcação.');
+      }
+    });
+  }
+
+  closeRescheduleDrawer(): void {
+    this.isRescheduleDrawerOpen.set(false);
+    this.rescheduleAppointmentTarget.set(null);
+  }
+
+  onAppointmentRescheduled(): void {
+    this.closeRescheduleDrawer();
+    this.loadAppointments();
+    this.loadRescheduleRequests();
+  }
+
+  openCloseRescheduleModal(req: RescheduleRequestDto): void {
+    this.closingRequest.set(req);
+    this.closeReason = '';
+  }
+
+  closeRescheduleModal(): void {
+    this.closingRequest.set(null);
+    this.closeReason = '';
+  }
+
+  confirmCloseReschedule(): void {
+    const req = this.closingRequest();
+    const reason = this.closeReason.trim();
+    if (!req || !reason) return;
+    this.isClosingRequest.set(true);
+    this.confirmationsService.closeRescheduleRequest(req.id, reason).subscribe({
+      next: () => {
+        this.isClosingRequest.set(false);
+        this.closeRescheduleModal();
+        this.toast.show('Solicitação de remarcação encerrada.');
+        this.loadRescheduleRequests();
+      },
+      error: (err) => {
+        this.isClosingRequest.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao encerrar solicitação.');
+      }
+    });
+  }
+
+  buildWhatsAppChatUrl(phone?: string, patientName?: string): string | null {
+    const digits = (phone || '').replace(/\D/g, '');
+    if (digits.length < 10) return null;
+    const fullNumber = digits.startsWith('55') ? digits : `55${digits}`;
+    const clinic = this.contextService.clinic()?.name || 'clínica';
+    const text = `Olá${patientName ? `, ${patientName}` : ''}! Recebemos sua solicitação de remarcação na ${clinic}. Qual dia e horário seriam melhores para você?`;
+    return `https://wa.me/${fullNumber}?text=${encodeURIComponent(text)}`;
   }
 
   saveSettings(): void {
@@ -920,6 +1203,8 @@ export class ConfirmationsPageComponent implements OnInit {
           row.appointment.status = AppointmentStatus.CONFIRMED;
         } else if (this.responseType === 'cancel') {
           row.appointment.status = AppointmentStatus.CANCELLED;
+        } else if (this.responseType === 'reschedule') {
+          this.loadRescheduleRequests();
         }
         this.closeResponseModal();
         this.closeDrawer();

@@ -94,6 +94,62 @@ export interface WhatsAppTestMessageResultDto {
   quota?: WhatsAppQuotaDto | null;
 }
 
+export type WhatsAppTemplateCategory = 'UTILITY' | 'MARKETING';
+export type WhatsAppTemplateFlow = 'CONFIRMATION' | 'DOCUMENT' | 'RETURN';
+
+export interface WhatsAppTemplateButtonDto {
+  type: 'QUICK_REPLY' | 'URL' | 'PHONE_NUMBER' | string;
+  text: string;
+  url?: string | null;
+  urlExample?: string | null;
+  phoneNumber?: string | null;
+  payload?: string | null;
+}
+
+export interface WhatsAppTemplateDto {
+  id: string;
+  name: string;
+  category: WhatsAppTemplateCategory | string;
+  language: string;
+  status: 'APPROVED' | 'PENDING' | 'REJECTED' | 'PAUSED' | 'DISABLED' | string;
+  headerText?: string | null;
+  bodyText: string;
+  footerText?: string | null;
+  sampleValues: string[];
+  buttons?: WhatsAppTemplateButtonDto[];
+  rejectedReason?: string | null;
+  boundFlow?: WhatsAppTemplateFlow | null;
+  systemDefault: boolean;
+}
+
+export interface WhatsAppTemplatesOverviewDto {
+  environment: IntegrationEnvironment;
+  wabaId?: string | null;
+  liveMetaSync: boolean;
+  templateConfirmation?: string | null;
+  templateDocument?: string | null;
+  templateReturn?: string | null;
+  templates: WhatsAppTemplateDto[];
+}
+
+export interface UpsertWhatsAppTemplateRequestDto {
+  name: string;
+  category: string;
+  language?: string;
+  headerText?: string | null;
+  bodyText: string;
+  footerText?: string | null;
+  sampleValues?: string[];
+  buttons?: WhatsAppTemplateButtonDto[];
+  bindToFlow?: string | null;
+}
+
+export interface UpdateWhatsAppTemplateBindingsRequestDto {
+  templateConfirmation?: string | null;
+  templateDocument?: string | null;
+  templateReturn?: string | null;
+}
+
 export interface SncrBatchResponseDto {
   id: string;
   prescriptionType: PrescriptionType;
@@ -163,6 +219,30 @@ export class IntegrationsSettingsService {
     termsAccepted: boolean;
   }): Observable<WhatsAppSelfServiceStatusDto> {
     return this.http.post<WhatsAppSelfServiceStatusDto>('/api/settings/integrations/whatsapp/meta/embedded-signup', dto);
+  }
+
+  listWhatsappTemplates(): Observable<WhatsAppTemplatesOverviewDto> {
+    return this.http.get<WhatsAppTemplatesOverviewDto>('/api/settings/integrations/whatsapp/meta/templates');
+  }
+
+  provisionDefaultWhatsappTemplates(): Observable<WhatsAppTemplatesOverviewDto> {
+    return this.http.post<WhatsAppTemplatesOverviewDto>('/api/settings/integrations/whatsapp/meta/templates/provision-defaults', {});
+  }
+
+  createWhatsappTemplate(dto: UpsertWhatsAppTemplateRequestDto): Observable<WhatsAppTemplatesOverviewDto> {
+    return this.http.post<WhatsAppTemplatesOverviewDto>('/api/settings/integrations/whatsapp/meta/templates', dto);
+  }
+
+  updateWhatsappTemplate(templateId: string, dto: UpsertWhatsAppTemplateRequestDto): Observable<WhatsAppTemplatesOverviewDto> {
+    return this.http.put<WhatsAppTemplatesOverviewDto>(`/api/settings/integrations/whatsapp/meta/templates/${encodeURIComponent(templateId)}`, dto);
+  }
+
+  deleteWhatsappTemplate(name: string): Observable<WhatsAppTemplatesOverviewDto> {
+    return this.http.delete<WhatsAppTemplatesOverviewDto>(`/api/settings/integrations/whatsapp/meta/templates/${encodeURIComponent(name)}`);
+  }
+
+  updateWhatsappTemplateBindings(dto: UpdateWhatsAppTemplateBindingsRequestDto): Observable<WhatsAppTemplatesOverviewDto> {
+    return this.http.put<WhatsAppTemplatesOverviewDto>('/api/settings/integrations/whatsapp/meta/templates/bindings', dto);
   }
 
   listSncrBatches(): Observable<SncrBatchResponseDto[]> {

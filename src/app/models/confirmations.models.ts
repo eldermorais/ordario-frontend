@@ -63,11 +63,18 @@ export interface RescheduleRequestDto {
   id: string;
   clinicId: string;
   appointmentId: string;
-  reminderId: string;
-  status: 'open' | 'closed';
+  reminderId?: string;
+  status: 'OPEN' | 'RESOLVED' | 'CLOSED' | 'open' | 'closed' | 'resolved';
   resolution?: string;
   reason?: string;
   requestedAt: string;
   resolvedAt?: string;
   resolvedBy?: string;
+  patientName?: string;
+  patientPhone?: string;
+  doctorName?: string;
+  unitName?: string;
+  appointmentDate?: string;
+  appointmentTime?: string;
+  appointmentStatus?: string;
 }

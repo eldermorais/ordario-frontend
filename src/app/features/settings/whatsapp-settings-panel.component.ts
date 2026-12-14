@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DialogService } from '../../core/services/dialog.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -406,9 +406,14 @@ import {
               <label class="field">
                 Confirmação de Consulta
                 <select [(ngModel)]="bindConfirmation" name="bindConfirmation">
-                  <option value="">Padrão (ordario_confirmacao_consulta)</option>
+                  @if (!hasTemplateNamed('ordario_confirmacao_consulta')) {
+                    <option value="ordario_confirmacao_consulta">Padrão (ordario_confirmacao_consulta)</option>
+                  }
                   @for (tpl of templates(); track tpl.name) {
                     <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + templateStatusLabel(tpl.status) + ')' : '' }}</option>
+                  }
+                  @if (bindConfirmation && !hasTemplateNamed(bindConfirmation) && bindConfirmation !== 'ordario_confirmacao_consulta') {
+                    <option [value]="bindConfirmation">{{ bindConfirmation }}</option>
                   }
                 </select>
                 <small class="field-hint">Variáveis: <code>{{ '{{1}}' }}</code> Paciente · <code>{{ '{{2}}' }}</code> Clínica · <code>{{ '{{3}}' }}</code> Data · <code>{{ '{{4}}' }}</code> Hora</small>
@@ -417,23 +422,33 @@ import {
               <label class="field">
                 Envio de Documentos / Receitas
                 <select [(ngModel)]="bindDocument" name="bindDocument">
-                  <option value="">Padrão (ordario_envio_documento)</option>
+                  @if (!hasTemplateNamed('ordario_envio_documento')) {
+                    <option value="ordario_envio_documento">Padrão (ordario_envio_documento)</option>
+                  }
                   @for (tpl of templates(); track tpl.name) {
                     <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + templateStatusLabel(tpl.status) + ')' : '' }}</option>
                   }
+                  @if (bindDocument && !hasTemplateNamed(bindDocument) && bindDocument !== 'ordario_envio_documento') {
+                    <option [value]="bindDocument">{{ bindDocument }}</option>
+                  }
                 </select>
-                <small class="field-hint">Variáveis: <code>{{ '{{1}}' }}</code> Paciente · <code>{{ '{{2}}' }}</code> Clínica · <code>{{ '{{3}}' }}</code> Link seguro</small>
+                <small class="field-hint">Variáveis: <code>{{ '{{1}}' }}</code> Paciente · <code>{{ '{{2}}' }}</code> Clínica · <code>{{ '{{3}}' }}</code> Tipo do documento · <code>{{ '{{4}}' }}</code> Link seguro</small>
               </label>
 
               <label class="field">
                 Lembrete de Retorno
                 <select [(ngModel)]="bindReturn" name="bindReturn">
-                  <option value="">Padrão (ordario_lembrete_retorno)</option>
+                  @if (!hasTemplateNamed('ordario_lembrete_retorno')) {
+                    <option value="ordario_lembrete_retorno">Padrão (ordario_lembrete_retorno)</option>
+                  }
                   @for (tpl of templates(); track tpl.name) {
                     <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + templateStatusLabel(tpl.status) + ')' : '' }}</option>
                   }
+                  @if (bindReturn && !hasTemplateNamed(bindReturn) && bindReturn !== 'ordario_lembrete_retorno') {
+                    <option [value]="bindReturn">{{ bindReturn }}</option>
+                  }
                 </select>
-                <small class="field-hint">Variáveis: <code>{{ '{{1}}' }}</code> Paciente · <code>{{ '{{2}}' }}</code> Clínica</small>
+                <small class="field-hint">Variáveis: <code>{{ '{{1}}' }}</code> Paciente · <code>{{ '{{2}}' }}</code> Clínica · <code>{{ '{{3}}' }}</code> Data prevista · <code>{{ '{{4}}' }}</code> Profissional</small>
               </label>
             </div>
           </div>
@@ -1107,6 +1122,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   formSamples: string[] = [];
   formButtons: WhatsAppTemplateButtonDto[] = [];
 
+  private readonly cdr = inject(ChangeDetectorRef);
   private qrPollTimer: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void {
@@ -1638,11 +1654,16 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     this.phoneNumberIdValue = typeof phoneId === 'string' ? phoneId : '';
   }
 
+  hasTemplateNamed(name: string): boolean {
+    return this.templates().some((t) => t.name === name);
+  }
+
   private applyTemplatesOverview(ov: WhatsAppTemplatesOverviewDto): void {
     this.templatesOverview.set(ov);
-    this.bindConfirmation = ov.templateConfirmation || '';
-    this.bindDocument = ov.templateDocument || '';
-    this.bindReturn = ov.templateReturn || '';
+    this.cdr.detectChanges();
+    this.bindConfirmation = ov.templateConfirmation || 'ordario_confirmacao_consulta';
+    this.bindDocument = ov.templateDocument || 'ordario_envio_documento';
+    this.bindReturn = ov.templateReturn || 'ordario_lembrete_retorno';
   }
 
   private loadFacebookSdk(appId: string): Promise<void> {

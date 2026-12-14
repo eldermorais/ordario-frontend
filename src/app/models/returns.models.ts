@@ -30,6 +30,10 @@ export interface ReturnTaskResponseDto {
   reopenedAt?: string;
   version: number;
   createdAt: string;
+  whatsappReplyStatus?: 'REQUESTED_SCHEDULE' | 'DECLINED_FOR_NOW' | string | null;
+  whatsappReplyAt?: string | null;
+  whatsappInviteSentAt?: string | null;
+  patientPhone?: string | null;
 }
 
 export interface ReturnTaskAttemptDto {

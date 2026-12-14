@@ -104,6 +104,7 @@ export const CLOSE_REASONS = {
               (ngModelChange)="onFilterChange()"
             >
               <option value="all">Todas</option>
+              <option value="requested_schedule">Solicitou agendamento ({{ requestedScheduleCount() }})</option>
               <option value="pending">Pendente de agendamento</option>
               <option value="scheduled">Agendado</option>
               <option value="completed">Realizado</option>
@@ -192,7 +193,7 @@ export const CLOSE_REASONS = {
                     </tr>
                   </thead>
                   <tbody>
-                    @for (task of tasks(); track task.id) {
+                    @for (task of displayedTasks(); track task.id) {
                       <tr>
                         <td>
                           <strong>{{ task.patientName }}</strong>
@@ -207,6 +208,15 @@ export const CLOSE_REASONS = {
                           <span class="return-status return-{{ task.status }}">
                             {{ statusLabel(task.status) }}
                           </span>
+                          @if (task.status === 'pending' && task.whatsappReplyStatus === 'REQUESTED_SCHEDULE') {
+                            <small style="display: block; color: #9a5b00; font-weight: 600; font-size: 11px; margin-top: 3px;">
+                              Solicitou agendamento (WhatsApp)
+                            </small>
+                          } @else if (task.status === 'pending' && task.whatsappReplyStatus === 'DECLINED_FOR_NOW') {
+                            <small style="display: block; color: var(--muted); font-size: 11px; margin-top: 3px;">
+                              Preferiu não agendar agora
+                            </small>
+                          }
                           @if (isOverdue(task)) {
                             <small class="return-overdue" style="display: block; color: #ad3d3d; font-size: 11px;">Período sugerido ultrapassado</small>
                           }
@@ -250,6 +260,17 @@ export const CLOSE_REASONS = {
                               >
                                 {{ sendingWhatsappTaskId() === task.id ? 'Enviando...' : 'Enviar WhatsApp' }}
                               </button>
+                            }
+
+                            @if (task.status === 'pending' && task.whatsappReplyStatus === 'REQUESTED_SCHEDULE' && whatsappHref(task.patientPhone)) {
+                              <a
+                                class="button compact secondary"
+                                [href]="whatsappHref(task.patientPhone)"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                WhatsApp
+                              </a>
                             }
 
                             @if (task.linkedAppointmentId) {
@@ -641,6 +662,16 @@ export class ReturnsPageComponent implements OnInit {
   bookingTime = '09:00';
   readonly isSubmittingBooking = signal<boolean>(false);
   readonly sendingWhatsappTaskId = signal<string | null>(null);
+  readonly requestedScheduleCount = computed(
+    () => this.tasks().filter((t) => t.status === 'pending' && t.whatsappReplyStatus === 'REQUESTED_SCHEDULE').length
+  );
+  readonly displayedTasks = computed(() => {
+    const list = this.tasks();
+    if (this.filterStatus === 'requested_schedule') {
+      return list.filter((t) => t.status === 'pending' && t.whatsappReplyStatus === 'REQUESTED_SCHEDULE');
+    }
+    return list;
+  });
 
   readonly canManage = computed(() => {
     const user = this.authService.currentUser();
@@ -671,6 +702,7 @@ export class ReturnsPageComponent implements OnInit {
         } else {
           this.toast.show(`Convite de retorno enviado para ${res.recipientPhone} (${res.providerCode}).`);
         }
+        this.loadTasks();
       },
       error: (err) => {
         this.sendingWhatsappTaskId.set(null);
@@ -693,10 +725,11 @@ export class ReturnsPageComponent implements OnInit {
   loadTasks(): void {
     this.isLoading.set(true);
     this.errorMessage.set(null);
+    const apiStatus = this.filterStatus === 'requested_schedule' ? 'pending' : this.filterStatus;
     this.returnsService.listTasks({
       unitId: this.filterUnit,
       doctorId: this.filterDoctor,
-      status: this.filterStatus,
+      status: apiStatus,
       from: this.filterFrom || undefined,
       to: this.filterTo || undefined,
       query: this.filterQuery || undefined
@@ -774,6 +807,16 @@ export class ReturnsPageComponent implements OnInit {
 
   statusLabel(status: ReturnTaskStatus): string {
     return RETURN_STATUS_LABELS[status] || status;
+  }
+
+  whatsappHref(phone?: string | null): string | null {
+    if (!phone) return null;
+    const digits = phone.replace(/\D/g, '');
+    if (!digits) return null;
+    const normalized = (digits.length === 10 || digits.length === 11) && !digits.startsWith('55')
+      ? `55${digits}`
+      : digits;
+    return `https://wa.me/${normalized}`;
   }
 
   openDetail(task: ReturnTaskResponseDto): void {

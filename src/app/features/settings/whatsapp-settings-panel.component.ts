@@ -1102,6 +1102,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   readonly templatesOverview = signal<WhatsAppTemplatesOverviewDto | null>(null);
   readonly templates = computed(() => this.templatesOverview()?.templates ?? []);
   readonly qrUiEnabled = computed(() => this.waStatus()?.qrUiEnabled ?? true);
+  readonly fbSdkReady = signal(false);
 
   environmentValue: IntegrationEnvironment = 'PRODUCTION';
   wabaIdValue = '';
@@ -1127,6 +1128,8 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
 
   private readonly cdr = inject(ChangeDetectorRef);
   private qrPollTimer: ReturnType<typeof setInterval> | null = null;
+  private fbSdkPromise: Promise<void> | null = null;
+  private metaConnectTimeout: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
     this.loadAll();
@@ -1134,6 +1137,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.stopQrPolling();
+    this.clearMetaConnectTimeout();
   }
 
   loadAll(): void {
@@ -1167,6 +1171,9 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
         }
         if (status.metaPhoneNumberId && !this.phoneNumberIdValue) {
           this.phoneNumberIdValue = status.metaPhoneNumberId;
+        }
+        if (status.metaEmbeddedSignupConfigured && status.metaAppId) {
+          this.preloadFacebookSdk(status.metaAppId);
         }
         this.syncQrPolling(status);
       },
@@ -1550,66 +1557,123 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     });
   }
 
-  async connectMetaEmbeddedSignup(): Promise<void> {
+  connectMetaEmbeddedSignup(): void {
     const st = this.waStatus();
     if (!st?.metaEmbeddedSignupConfigured || !st.metaAppId || !st.metaEmbeddedSignupConfigId) {
       return;
     }
+
+    const win = window as unknown as {
+      FB?: {
+        init: (cfg: Record<string, unknown>) => void;
+        login: (cb: (resp: { authResponse?: { code?: string } }) => void, opts: Record<string, unknown>) => void;
+      };
+    };
+
+    if (!win.FB) {
+      this.preloadFacebookSdk(st.metaAppId);
+      this.toast.show('Preparando conexão com o Facebook... clique novamente em 1 segundo.');
+      return;
+    }
+
+    win.FB.init({ appId: st.metaAppId, autoLogAppEvents: true, xfbml: true, version: 'v21.0' });
     this.metaConnecting.set(true);
-    try {
-      await this.loadFacebookSdk(st.metaAppId);
-      const win = window as unknown as {
-        FB?: { login: (cb: (resp: { authResponse?: { code?: string } }) => void, opts: Record<string, unknown>) => void };
-      };
-      if (!win.FB) throw new Error('SDK do Facebook não carregado.');
 
-      let wabaId = '';
-      let phoneNumberId = '';
-      let coexistence = false;
-      const sessionListener = (event: MessageEvent) => {
-        if (event.origin !== 'https://www.facebook.com' && event.origin !== 'https://web.facebook.com') return;
-        try {
-          const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-          if (data?.type === 'WA_EMBEDDED_SIGNUP' &&
-              (data.event === 'FINISH' || data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') &&
-              data.data?.waba_id && data.data?.phone_number_id) {
-            wabaId = data.data.waba_id;
-            phoneNumberId = data.data.phone_number_id;
-            coexistence = data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING';
+    let authCode = '';
+    let wabaId = '';
+    let phoneNumberId = '';
+    let coexistence = false;
+    let settled = false;
+
+    const cleanup = () => {
+      window.removeEventListener('message', sessionListener);
+      this.clearMetaConnectTimeout();
+    };
+
+    const tryComplete = () => {
+      if (settled || !authCode || !wabaId) return;
+      settled = true;
+      cleanup();
+      this.service
+        .completeMetaEmbeddedSignup({
+          code: authCode,
+          wabaId,
+          phoneNumberId: phoneNumberId || null,
+          termsAccepted: true,
+          coexistence
+        })
+        .subscribe({
+          next: (updated) => {
+            this.metaConnecting.set(false);
+            this.waStatus.set(updated);
+            this.enabled.set(true);
+            this.enabledValue = true;
+            this.environmentValue = 'PRODUCTION';
+            this.termsAcceptedValue = true;
+            this.wabaIdValue = wabaId;
+            this.phoneNumberIdValue = updated.metaPhoneNumberId || phoneNumberId;
+            this.loadTemplates();
+            this.toast.show('WhatsApp Oficial da Meta conectado com sucesso!');
+          },
+          error: (err) => {
+            this.metaConnecting.set(false);
+            this.toast.show(err?.error?.detail || 'Falha ao concluir conexão com a Meta.');
           }
-        } catch {
-          // ignore
-        }
-      };
-      window.addEventListener('message', sessionListener);
+        });
+    };
 
+    const sessionListener = (event: MessageEvent) => {
+      if (!event.origin.endsWith('facebook.com')) return;
+      try {
+        const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        if (data?.type !== 'WA_EMBEDDED_SIGNUP') return;
+        if (
+          (data.event === 'FINISH' || data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') &&
+          data.data?.waba_id
+        ) {
+          wabaId = String(data.data.waba_id);
+          phoneNumberId = data.data.phone_number_id ? String(data.data.phone_number_id) : '';
+          coexistence = data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING';
+          tryComplete();
+        } else if (data.event === 'CANCEL') {
+          if (!settled) {
+            settled = true;
+            cleanup();
+            this.metaConnecting.set(false);
+            this.toast.show('Conexão com Facebook cancelada.');
+          }
+        }
+      } catch {
+        // ignore non-JSON messages
+      }
+    };
+
+    window.addEventListener('message', sessionListener);
+    this.clearMetaConnectTimeout();
+    this.metaConnectTimeout = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        this.metaConnecting.set(false);
+        this.toast.show('A janela do Facebook não respondeu ou foi bloqueada. Libere pop-ups para este site e tente novamente.');
+      }
+    }, 90000);
+
+    try {
       win.FB.login(
         (response) => {
-          window.removeEventListener('message', sessionListener);
           const code = response?.authResponse?.code;
-          if (!code || !wabaId || !phoneNumberId) {
-            this.metaConnecting.set(false);
-            this.toast.show('Conexão com Facebook cancelada ou incompleta.');
+          if (!code) {
+            if (!settled) {
+              settled = true;
+              cleanup();
+              this.metaConnecting.set(false);
+              this.toast.show('Conexão com Facebook cancelada ou incompleta.');
+            }
             return;
           }
-          this.service.completeMetaEmbeddedSignup({ code, wabaId, phoneNumberId, termsAccepted: true, coexistence }).subscribe({
-            next: (updated) => {
-              this.metaConnecting.set(false);
-              this.waStatus.set(updated);
-              this.enabled.set(true);
-              this.enabledValue = true;
-              this.environmentValue = 'PRODUCTION';
-              this.termsAcceptedValue = true;
-              this.wabaIdValue = wabaId;
-              this.phoneNumberIdValue = phoneNumberId;
-              this.loadTemplates();
-              this.toast.show('WhatsApp Oficial da Meta conectado com sucesso!');
-            },
-            error: (err) => {
-              this.metaConnecting.set(false);
-              this.toast.show(err?.error?.detail || 'Falha ao concluir conexão com a Meta.');
-            }
-          });
+          authCode = code;
+          tryComplete();
         },
         {
           config_id: st.metaEmbeddedSignupConfigId,
@@ -1618,14 +1682,17 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
           extras: {
             setup: {},
             featureType: 'whatsapp_business_app_onboarding',
-            sessionInfoVersion: '3',
-            version: 'v4'
+            sessionInfoVersion: '3'
           }
         }
       );
     } catch (err: unknown) {
-      this.metaConnecting.set(false);
-      this.toast.show(err instanceof Error ? err.message : 'Erro ao abrir login do Facebook.');
+      if (!settled) {
+        settled = true;
+        cleanup();
+        this.metaConnecting.set(false);
+        this.toast.show(err instanceof Error ? err.message : 'Erro ao abrir login do Facebook.');
+      }
     }
   }
 
@@ -1685,6 +1752,17 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     this.bindReturn = ov.templateReturn || 'ordario_lembrete_retorno';
   }
 
+  private preloadFacebookSdk(appId: string): void {
+    this.loadFacebookSdk(appId).catch(() => {});
+  }
+
+  private clearMetaConnectTimeout(): void {
+    if (this.metaConnectTimeout) {
+      clearTimeout(this.metaConnectTimeout);
+      this.metaConnectTimeout = null;
+    }
+  }
+
   private loadFacebookSdk(appId: string): Promise<void> {
     const win = window as unknown as {
       FB?: { init: (cfg: Record<string, unknown>) => void };
@@ -1692,20 +1770,34 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     };
     if (win.FB) {
       win.FB.init({ appId, autoLogAppEvents: true, xfbml: true, version: 'v21.0' });
+      this.fbSdkReady.set(true);
       return Promise.resolve();
     }
-    return new Promise((resolve, reject) => {
+    if (this.fbSdkPromise) {
+      return this.fbSdkPromise;
+    }
+    this.fbSdkPromise = new Promise((resolve, reject) => {
       win.fbAsyncInit = () => {
         win.FB?.init({ appId, autoLogAppEvents: true, xfbml: true, version: 'v21.0' });
+        this.fbSdkReady.set(true);
         resolve();
       };
+      if (document.getElementById('facebook-jssdk')) {
+        return;
+      }
       const script = document.createElement('script');
+      script.id = 'facebook-jssdk';
       script.src = 'https://connect.facebook.net/pt_BR/sdk.js';
       script.async = true;
       script.defer = true;
-      script.onerror = () => reject(new Error('Não foi possível carregar o SDK do Facebook.'));
+      script.crossOrigin = 'anonymous';
+      script.onerror = () => {
+        this.fbSdkPromise = null;
+        reject(new Error('Não foi possível carregar o SDK do Facebook.'));
+      };
       document.body.appendChild(script);
     });
+    return this.fbSdkPromise;
   }
 
   private syncQrPolling(status: WhatsAppSelfServiceStatusDto): void {

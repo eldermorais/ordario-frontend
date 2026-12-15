@@ -216,7 +216,7 @@ export class IntegrationsSettingsService {
   completeMetaEmbeddedSignup(dto: {
     code: string;
     wabaId: string;
-    phoneNumberId: string;
+    phoneNumberId?: string | null;
     termsAccepted: boolean;
     coexistence: boolean;
   }): Observable<WhatsAppSelfServiceStatusDto> {

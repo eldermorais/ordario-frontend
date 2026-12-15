@@ -145,4 +145,55 @@ describe('WhatsappSettingsPanelComponent', () => {
     fixture.componentInstance.selectMode('EVOLUTION');
     expect(fixture.componentInstance.mode()).toBe('META_OFFICIAL');
   });
+
+  it('should invoke preloaded FB.login synchronously with official Embedded Signup extras', () => {
+    const fbInit = vi.fn();
+    const fbLogin = vi.fn();
+    (window as unknown as { FB?: unknown }).FB = { init: fbInit, login: fbLogin };
+
+    try {
+      vi.spyOn(service, 'listIntegrations').mockReturnValue(of([]));
+      vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
+        providerCode: 'META_CLOUD_API',
+        enabled: false,
+        environment: 'PRODUCTION',
+        planCode: 'PRO',
+        quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+        qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+        metaPlatformConfigured: true,
+        evolutionPlatformConfigured: false,
+        metaEmbeddedSignupConfigured: true,
+        metaAppId: '2313481796268158',
+        metaEmbeddedSignupConfigId: '1173658742215658',
+        qrUiEnabled: false
+      }));
+      vi.spyOn(service, 'listWhatsappTemplates').mockReturnValue(of({
+        environment: 'PRODUCTION',
+        wabaId: null,
+        liveMetaSync: false,
+        templates: []
+      }));
+
+      const fixture = TestBed.createComponent(WhatsappSettingsPanelComponent);
+      fixture.detectChanges();
+
+      expect(fbInit).toHaveBeenCalledWith(expect.objectContaining({ appId: '2313481796268158', version: 'v21.0' }));
+      fixture.componentInstance.connectMetaEmbeddedSignup();
+
+      expect(fbLogin).toHaveBeenCalledTimes(1);
+      const opts = fbLogin.mock.calls[0][1];
+      expect(opts).toEqual({
+        config_id: '1173658742215658',
+        response_type: 'code',
+        override_default_response_type: true,
+        extras: {
+          setup: {},
+          featureType: 'whatsapp_business_app_onboarding',
+          sessionInfoVersion: '3'
+        }
+      });
+    } finally {
+      delete (window as unknown as { FB?: unknown }).FB;
+    }
+  });
 });

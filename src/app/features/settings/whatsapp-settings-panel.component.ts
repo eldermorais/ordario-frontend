@@ -1243,6 +1243,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   private qrPollTimer: ReturnType<typeof setInterval> | null = null;
   private fbSdkPromise: Promise<void> | null = null;
   private metaConnectTimeout: ReturnType<typeof setTimeout> | null = null;
+  private metaFallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
     this.loadAll();
@@ -1251,6 +1252,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.stopQrPolling();
     this.clearMetaConnectTimeout();
+    this.clearMetaFallbackTimer();
   }
 
   loadAll(): void {
@@ -1709,16 +1711,17 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     const cleanup = () => {
       window.removeEventListener('message', sessionListener);
       this.clearMetaConnectTimeout();
+      this.clearMetaFallbackTimer();
     };
 
-    const tryComplete = () => {
-      if (settled || !authCode || !wabaId) return;
+    const tryComplete = (allowMissingWaba = false) => {
+      if (settled || !authCode || (!wabaId && !allowMissingWaba)) return;
       settled = true;
       cleanup();
       this.service
         .completeMetaEmbeddedSignup({
           code: authCode,
-          wabaId,
+          wabaId: wabaId || null,
           phoneNumberId: phoneNumberId || null,
           termsAccepted: this.termsAcceptedValue,
           coexistence
@@ -1733,7 +1736,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
             this.enabled.set(true);
             this.enabledValue = true;
             this.environmentValue = 'PRODUCTION';
-            this.wabaIdValue = wabaId;
+            this.wabaIdValue = updated.metaWabaId || wabaId;
             this.phoneNumberIdValue = updated.metaPhoneNumberId || phoneNumberId;
             this.loadTemplates();
             this.toast.show('WhatsApp Oficial da Meta conectado com sucesso!');
@@ -1796,7 +1799,12 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
             return;
           }
           authCode = code;
-          tryComplete();
+          if (wabaId) {
+            tryComplete(false);
+          } else {
+            this.clearMetaFallbackTimer();
+            this.metaFallbackTimer = setTimeout(() => tryComplete(true), 2500);
+          }
         },
         {
           config_id: st.metaEmbeddedSignupConfigId,
@@ -1884,6 +1892,13 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     if (this.metaConnectTimeout) {
       clearTimeout(this.metaConnectTimeout);
       this.metaConnectTimeout = null;
+    }
+  }
+
+  private clearMetaFallbackTimer(): void {
+    if (this.metaFallbackTimer) {
+      clearTimeout(this.metaFallbackTimer);
+      this.metaFallbackTimer = null;
     }
   }
 

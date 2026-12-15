@@ -138,4 +138,35 @@ describe('IntegrationsSettingsPanelComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Configurar WhatsApp e Templates');
     expect(fixture.componentInstance.cards().length).toBe(0);
   });
+
+  it('should hide QR Code and Evolution API from WhatsApp banner when qrUiEnabled is false', () => {
+    vi.spyOn(service, 'listIntegrations').mockReturnValue(of([]));
+    vi.spyOn(service, 'listSncrBatches').mockReturnValue(of([]));
+    vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
+      providerCode: 'META_CLOUD_API',
+      enabled: false,
+      environment: 'PRODUCTION',
+      planCode: 'PRO',
+      quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+      qrSession: {
+        instanceName: 'ordario_123',
+        connectionState: 'DISCONNECTED',
+        simulatedMode: false,
+        webhookConfigured: false
+      },
+      metaPlatformConfigured: true,
+      evolutionPlatformConfigured: false,
+      qrUiEnabled: false
+    }));
+
+    const fixture = TestBed.createComponent(IntegrationsSettingsPanelComponent);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('API Oficial da Meta');
+    expect(text).toContain('Configurar WhatsApp e Templates');
+    expect(text).not.toContain('QR Code');
+    expect(text).not.toContain('Evolution API');
+    expect(text).not.toContain('Tech Provider');
+  });
 });

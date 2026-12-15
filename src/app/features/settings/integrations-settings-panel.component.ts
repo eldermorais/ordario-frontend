@@ -69,7 +69,11 @@ interface IntegrationCardForm {
       <div>
         <strong>WhatsApp &amp; Templates HSM da Meta</strong>
         <p class="section-desc" style="margin: 2px 0 0;">
-          A configuração completa da API Oficial da Meta, QR Code (Evolution API) e gerenciamento de templates agora fica em uma aba exclusiva.
+          @if (waStatus()?.qrUiEnabled === false) {
+            A configuração completa da API Oficial da Meta e o gerenciamento de templates agora ficam em uma aba exclusiva.
+          } @else {
+            A configuração completa da API Oficial da Meta, QR Code (Evolution API) e gerenciamento de templates agora fica em uma aba exclusiva.
+          }
         </p>
       </div>
       <button type="button" class="button secondary compact" (click)="openWhatsappTab.emit()">

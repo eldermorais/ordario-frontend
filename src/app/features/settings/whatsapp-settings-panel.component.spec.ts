@@ -221,4 +221,211 @@ describe('WhatsappSettingsPanelComponent', () => {
       delete (window as unknown as { FB?: unknown }).FB;
     }
   });
+
+  it('should fallback to backend completion after 2.5s when FB.login returns code without WA_EMBEDDED_SIGNUP message', () => {
+    vi.useFakeTimers();
+    const fbInit = vi.fn();
+    const fbLogin = vi.fn((cb: (resp: { authResponse?: { code?: string } }) => void) => {
+      cb({ authResponse: { code: 'oauth_code_1' } });
+    });
+    (window as unknown as { FB?: unknown }).FB = { init: fbInit, login: fbLogin };
+
+    try {
+      vi.spyOn(service, 'listIntegrations').mockReturnValue(of([]));
+      vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
+        providerCode: 'META_CLOUD_API',
+        enabled: false,
+        environment: 'PRODUCTION',
+        planCode: 'PRO',
+        quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+        qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+        metaPlatformConfigured: true,
+        evolutionPlatformConfigured: false,
+        metaEmbeddedSignupConfigured: true,
+        metaAppId: '2313481796268158',
+        metaEmbeddedSignupConfigId: '1173658742215658',
+        qrUiEnabled: false
+      }));
+      vi.spyOn(service, 'listWhatsappTemplates').mockReturnValue(of({
+        environment: 'PRODUCTION',
+        wabaId: null,
+        liveMetaSync: false,
+        templates: []
+      }));
+      const completeSpy = vi.spyOn(service, 'completeMetaEmbeddedSignup').mockReturnValue(of({
+        providerCode: 'META_CLOUD_API',
+        enabled: true,
+        environment: 'PRODUCTION',
+        planCode: 'PRO',
+        quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+        qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+        metaPlatformConfigured: true,
+        evolutionPlatformConfigured: false,
+        metaEmbeddedSignupConfigured: true,
+        metaWabaId: 'waba_resolved',
+        metaPhoneNumberId: 'phone_resolved',
+        qrUiEnabled: false
+      }));
+
+      const fixture = TestBed.createComponent(WhatsappSettingsPanelComponent);
+      fixture.detectChanges();
+      fixture.componentInstance.termsAcceptedValue = true;
+      fixture.detectChanges();
+
+      fixture.componentInstance.connectMetaEmbeddedSignup();
+      expect(completeSpy).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(2600);
+
+      expect(completeSpy).toHaveBeenCalledWith({
+        code: 'oauth_code_1',
+        wabaId: null,
+        phoneNumberId: null,
+        termsAccepted: true,
+        coexistence: false
+      });
+      expect(fixture.componentInstance.wabaIdValue).toBe('waba_resolved');
+      expect(fixture.componentInstance.phoneNumberIdValue).toBe('phone_resolved');
+    } finally {
+      vi.useRealTimers();
+      delete (window as unknown as { FB?: unknown }).FB;
+    }
+  });
+
+  it('should complete immediately on WA_EMBEDDED_SIGNUP coexistence postMessage and cancel cleanly on CANCEL', () => {
+    let loginCb: ((resp: { authResponse?: { code?: string } }) => void) | null = null;
+    const fbInit = vi.fn();
+    const fbLogin = vi.fn((cb: (resp: { authResponse?: { code?: string } }) => void) => {
+      loginCb = cb;
+    });
+    (window as unknown as { FB?: unknown }).FB = { init: fbInit, login: fbLogin };
+
+    try {
+      vi.spyOn(service, 'listIntegrations').mockReturnValue(of([]));
+      vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
+        providerCode: 'META_CLOUD_API',
+        enabled: false,
+        environment: 'PRODUCTION',
+        planCode: 'PRO',
+        quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+        qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+        metaPlatformConfigured: true,
+        evolutionPlatformConfigured: false,
+        metaEmbeddedSignupConfigured: true,
+        metaAppId: '2313481796268158',
+        metaEmbeddedSignupConfigId: '1173658742215658',
+        qrUiEnabled: false
+      }));
+      vi.spyOn(service, 'listWhatsappTemplates').mockReturnValue(of({
+        environment: 'PRODUCTION',
+        wabaId: null,
+        liveMetaSync: false,
+        templates: []
+      }));
+      const completeSpy = vi.spyOn(service, 'completeMetaEmbeddedSignup').mockReturnValue(of({
+        providerCode: 'META_CLOUD_API',
+        enabled: true,
+        environment: 'PRODUCTION',
+        planCode: 'PRO',
+        quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+        qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+        metaPlatformConfigured: true,
+        evolutionPlatformConfigured: false,
+        metaEmbeddedSignupConfigured: true,
+        metaAppId: '2313481796268158',
+        metaEmbeddedSignupConfigId: '1173658742215658',
+        metaWabaId: 'waba_coex',
+        metaPhoneNumberId: 'phone_coex',
+        qrUiEnabled: false
+      }));
+
+      const fixture = TestBed.createComponent(WhatsappSettingsPanelComponent);
+      fixture.detectChanges();
+      fixture.componentInstance.termsAcceptedValue = true;
+      fixture.detectChanges();
+
+      fixture.componentInstance.connectMetaEmbeddedSignup();
+      window.dispatchEvent(new MessageEvent('message', {
+        origin: 'https://www.facebook.com',
+        data: JSON.stringify({
+          type: 'WA_EMBEDDED_SIGNUP',
+          event: 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING',
+          data: { waba_id: 'waba_coex' }
+        })
+      }));
+      loginCb!({ authResponse: { code: 'code_coex' } });
+
+      expect(completeSpy).toHaveBeenCalledWith({
+        code: 'code_coex',
+        wabaId: 'waba_coex',
+        phoneNumberId: null,
+        termsAccepted: true,
+        coexistence: true
+      });
+
+      fixture.componentInstance.connectMetaEmbeddedSignup();
+      expect(fixture.componentInstance.metaConnecting()).toBe(true);
+      window.dispatchEvent(new MessageEvent('message', {
+        origin: 'https://www.facebook.com',
+        data: JSON.stringify({ type: 'WA_EMBEDDED_SIGNUP', event: 'CANCEL' })
+      }));
+      expect(fixture.componentInstance.metaConnecting()).toBe(false);
+    } finally {
+      delete (window as unknown as { FB?: unknown }).FB;
+    }
+  });
+
+  it('should display Meta provider lastTestMessage and gate Save button on termsAcceptedValue', () => {
+    vi.spyOn(service, 'listIntegrations').mockReturnValue(of([
+      {
+        integrationType: 'WHATSAPP',
+        billingOwner: 'CLINIC_BYOC',
+        providerCode: 'META_CLOUD_API',
+        enabled: true,
+        environment: 'PRODUCTION',
+        publicConfig: { wabaId: 'waba_1', phoneNumberId: 'phone_1' },
+        hasSecrets: true,
+        maskedSecrets: { apiKey: '••••9999' },
+        termsAccepted: false,
+        configured: true,
+        lastTestStatus: 'SUCCESS',
+        lastTestMessage: 'Conexão validada na Meta.'
+      }
+    ]));
+    vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
+      providerCode: 'META_CLOUD_API',
+      enabled: true,
+      environment: 'PRODUCTION',
+      planCode: 'PRO',
+      quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+      qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+      metaPlatformConfigured: true,
+      evolutionPlatformConfigured: false,
+      metaEmbeddedSignupConfigured: false,
+      qrUiEnabled: false
+    }));
+    vi.spyOn(service, 'listWhatsappTemplates').mockReturnValue(of({
+      environment: 'PRODUCTION',
+      wabaId: 'waba_1',
+      liveMetaSync: false,
+      templates: []
+    }));
+
+    const fixture = TestBed.createComponent(WhatsappSettingsPanelComponent);
+    fixture.detectChanges();
+
+    const feedbackEl = fixture.nativeElement.querySelector('.test-feedback.ok') as HTMLElement | null;
+    expect(feedbackEl).not.toBeNull();
+    expect(feedbackEl?.textContent).toContain('Conexão validada na Meta.');
+
+    const saveBtn = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find((b) => b.textContent?.includes('Salvar configuração'));
+    expect(saveBtn).toBeDefined();
+    expect(saveBtn?.disabled).toBe(true);
+
+    const termsCheckbox = fixture.nativeElement.querySelector('input[name="waTermsAccepted"]') as HTMLInputElement;
+    termsCheckbox.click();
+    fixture.detectChanges();
+    expect(saveBtn?.disabled).toBe(false);
+  });
 });

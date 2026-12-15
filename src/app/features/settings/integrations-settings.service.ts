@@ -215,7 +215,7 @@ export class IntegrationsSettingsService {
 
   completeMetaEmbeddedSignup(dto: {
     code: string;
-    wabaId: string;
+    wabaId?: string | null;
     phoneNumberId?: string | null;
     termsAccepted: boolean;
     coexistence: boolean;

@@ -121,6 +121,8 @@ export interface WhatsAppTemplateDto {
   rejectedReason?: string | null;
   boundFlow?: WhatsAppTemplateFlow | null;
   systemDefault: boolean;
+  submittedAt?: string | null;
+  statusUpdatedAt?: string | null;
 }
 
 export interface WhatsAppTemplatesOverviewDto {
@@ -131,6 +133,8 @@ export interface WhatsAppTemplatesOverviewDto {
   templateDocument?: string | null;
   templateReturn?: string | null;
   templates: WhatsAppTemplateDto[];
+  syncedAt?: string | null;
+  warnings?: string[] | null;
 }
 
 export interface UpsertWhatsAppTemplateRequestDto {

@@ -528,4 +528,53 @@ describe('WhatsappSettingsPanelComponent', () => {
       delete (window as unknown as { FB?: unknown }).FB;
     }
   });
+
+  it('should display template submission/update dates, sync timestamp, and Meta warnings', () => {
+    vi.spyOn(service, 'listIntegrations').mockReturnValue(of([]));
+    vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
+      providerCode: 'META_CLOUD_API',
+      enabled: true,
+      environment: 'PRODUCTION',
+      planCode: 'PRO',
+      quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+      qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+      metaPlatformConfigured: true,
+      evolutionPlatformConfigured: false,
+      metaEmbeddedSignupConfigured: true,
+      qrUiEnabled: false
+    }));
+    vi.spyOn(service, 'listWhatsappTemplates').mockReturnValue(of({
+      environment: 'PRODUCTION',
+      wabaId: 'waba_1',
+      liveMetaSync: true,
+      syncedAt: '2026-12-15T14:10:00Z',
+      warnings: ['ordario_lembrete_retorno: Template name was recently deleted'],
+      templates: [
+        {
+          id: 't1',
+          name: 'ordario_confirmacao_consulta',
+          category: 'UTILITY',
+          language: 'pt_BR',
+          status: 'PENDING',
+          bodyText: 'Olá {{1}}.',
+          sampleValues: ['Maria'],
+          buttons: [],
+          boundFlow: 'CONFIRMATION',
+          systemDefault: true,
+          submittedAt: '2026-12-15T14:00:00Z',
+          statusUpdatedAt: '2026-12-15T14:05:00Z'
+        }
+      ]
+    }));
+
+    const fixture = TestBed.createComponent(WhatsappSettingsPanelComponent);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Última atualização:');
+    expect(text).toContain('Submissão:');
+    expect(text).toContain('Atualização:');
+    expect(text).toContain('15/12/2026');
+    expect(text).toContain('Template name was recently deleted');
+  });
 });

@@ -436,6 +436,9 @@ import {
                 <h2>Templates HSM &amp; Regra da Janela de 24h da Meta</h2>
                 <p class="section-desc">
                   Cadastre templates dinâmicos com cabeçalho, rodapé e botões interativos na sua conta Meta e vincule aos fluxos do sistema.
+                  @if (templatesOverview()?.syncedAt) {
+                    <span class="wa-sync-time"> · Última atualização: {{ formatDateTime(templatesOverview()?.syncedAt) }}</span>
+                  }
                 </p>
               } @else {
                 <h2>Modelos de Mensagem da Clínica (Evolution API)</h2>
@@ -552,6 +555,17 @@ import {
           </div>
 
           <!-- Lista de Templates -->
+          @if (templatesOverview()?.warnings?.length) {
+            <div class="wa-warning-box" style="margin-bottom: 12px;">
+              <strong>Aviso ao provisionar templates na Meta:</strong>
+              <ul style="margin: 6px 0 0; padding-left: 18px;">
+                @for (w of templatesOverview()!.warnings!; track w) {
+                  <li>{{ w }}</li>
+                }
+              </ul>
+            </div>
+          }
+
           @if (templatesLoading()) {
             <p class="section-desc">Consultando {{ mode() === 'META_OFFICIAL' ? 'templates' : 'modelos' }}...</p>
           } @else if (templates().length === 0) {
@@ -573,6 +587,7 @@ import {
                     <th>Mensagem</th>
                     <th>Fluxo</th>
                     <th>Status</th>
+                    <th>Submissão / Atualização</th>
                     <th>Ações</th>
                   </tr>
                 </thead>
@@ -623,6 +638,12 @@ import {
                         } @else {
                           <span class="badge status-1">Ativo no Ordário</span>
                         }
+                      </td>
+                      <td class="nowrap">
+                        <div class="tpl-dates">
+                          <small>Submissão: {{ formatDateTime(tpl.submittedAt) }}</small>
+                          <small>Atualização: {{ formatDateTime(tpl.statusUpdatedAt) }}</small>
+                        </div>
                       </td>
                       <td class="nowrap">
                         <div style="display: flex; gap: 6px;">
@@ -1089,6 +1110,8 @@ import {
     .wa-templates-table tbody tr:last-child td { border-bottom: none; }
     .wa-templates-table td.nowrap { white-space: nowrap; }
     .tpl-lang { display: block; color: var(--muted); font-size: 11px; }
+    .tpl-dates { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 11.5px; }
+    .wa-sync-time { font-weight: 600; color: var(--ink); }
     .tpl-body-cell { max-width: 340px; }
     .tpl-reject { display: block; color: #b91c1c; font-size: 11.5px; margin-top: 4px; }
     .wa-empty-templates {
@@ -1397,7 +1420,11 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
       next: (ov) => {
         this.templatesBusy.set(false);
         this.applyTemplatesOverview(ov);
-        this.toast.show('Templates padrão criados e vinculados com sucesso.');
+        if (ov.warnings?.length) {
+          this.toast.show('Alguns templates padrão não puderam ser criados na Meta. Confira o aviso abaixo.');
+        } else {
+          this.toast.show('Templates padrão criados e vinculados com sucesso.');
+        }
       },
       error: (err) => {
         this.templatesBusy.set(false);
@@ -1867,6 +1894,19 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
       case 'RETURN': return 'Retornos';
       default: return '—';
     }
+  }
+
+  formatDateTime(iso?: string | null): string {
+    if (!iso) return '—';
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return '—';
+    return new Intl.DateTimeFormat('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(dt);
   }
 
   private applyConfigDto(dto: IntegrationConfigResponseDto): void {

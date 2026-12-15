@@ -96,7 +96,7 @@ describe('WhatsappSettingsPanelComponent', () => {
     expect(evoText).toContain('Ativo no Ordário');
   });
 
-  it('should hide Evolution API option and force META_OFFICIAL when qrUiEnabled is false', () => {
+  it('should hide Evolution API option, hide leaked QR feedback, collapse manual fields, and force META_OFFICIAL when qrUiEnabled is false', () => {
     vi.spyOn(service, 'listIntegrations').mockReturnValue(of([
       {
         integrationType: 'WHATSAPP',
@@ -108,7 +108,9 @@ describe('WhatsappSettingsPanelComponent', () => {
         hasSecrets: false,
         maskedSecrets: {},
         termsAccepted: true,
-        configured: true
+        configured: true,
+        lastTestStatus: 'FAILED',
+        lastTestMessage: 'Instância conectada em produção'
       }
     ]));
     vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
@@ -136,17 +138,24 @@ describe('WhatsappSettingsPanelComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('API Oficial (Meta / Facebook Empresas)');
+    expect(text).toContain('Conexão API Oficial da Meta');
     expect(text).toContain('Conectar com Facebook');
+    expect(text).not.toContain('Canal WhatsApp da Clínica');
+    expect(text).not.toContain('Instância conectada em produção');
     expect(text).not.toContain('API Não Oficial');
     expect(text).not.toContain('Evolution API');
     expect(fixture.componentInstance.mode()).toBe('META_OFFICIAL');
+
+    const detailsEl = fixture.nativeElement.querySelector('details.wa-advanced-box') as HTMLDetailsElement | null;
+    expect(detailsEl).not.toBeNull();
+    expect(detailsEl?.open).toBe(false);
+    expect(detailsEl?.textContent).toContain('Configuração manual (avançado)');
 
     fixture.componentInstance.selectMode('EVOLUTION');
     expect(fixture.componentInstance.mode()).toBe('META_OFFICIAL');
   });
 
-  it('should invoke preloaded FB.login synchronously with official Embedded Signup extras', () => {
+  it('should gate Facebook login behind termsAcceptedValue and invoke preloaded FB.login synchronously when accepted', () => {
     const fbInit = vi.fn();
     const fbLogin = vi.fn();
     (window as unknown as { FB?: unknown }).FB = { init: fbInit, login: fbLogin };
@@ -178,6 +187,22 @@ describe('WhatsappSettingsPanelComponent', () => {
       fixture.detectChanges();
 
       expect(fbInit).toHaveBeenCalledWith(expect.objectContaining({ appId: '2313481796268158', version: 'v21.0' }));
+
+      const fbButton = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+        .find((b) => b.textContent?.includes('Conectar com Facebook'));
+      expect(fbButton).toBeDefined();
+      expect(fbButton?.disabled).toBe(true);
+
+      fixture.componentInstance.connectMetaEmbeddedSignup();
+      expect(fbLogin).not.toHaveBeenCalled();
+
+      const termsCheckbox = fixture.nativeElement.querySelector('input[name="waTermsAccepted"]') as HTMLInputElement | null;
+      expect(termsCheckbox).not.toBeNull();
+      termsCheckbox!.click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.termsAcceptedValue).toBe(true);
+      expect(fbButton?.disabled).toBe(false);
+
       fixture.componentInstance.connectMetaEmbeddedSignup();
 
       expect(fbLogin).toHaveBeenCalledTimes(1);

@@ -24,35 +24,35 @@ import {
       <section class="settings-card"><p>Carregando configurações do WhatsApp...</p></section>
     } @else {
       <div class="wa-workspace">
-        <!-- 1. Seleção do Canal WhatsApp -->
-        <section class="settings-card">
-          <div class="card-header-row">
-            <div>
-              <h2>Canal WhatsApp da Clínica</h2>
-              <p class="section-desc">
-                Escolha como a clínica envia confirmações de consulta, receitas, documentos e lembretes de retorno. O Ordário não cobra taxa por disparo.
-              </p>
-            </div>
-            <span class="badge" [class.status-1]="enabled()" [class.status-3]="!enabled()">
-              {{ enabled() ? 'Ativo' : 'Inativo' }}
-            </span>
-          </div>
-
-          <div class="wa-mode-grid" role="radiogroup" aria-label="Modo de envio WhatsApp">
-            <button
-              type="button"
-              class="wa-mode-option"
-              [class.is-selected]="mode() === 'META_OFFICIAL'"
-              (click)="selectMode('META_OFFICIAL')"
-            >
-              <div class="wa-mode-top">
-                <strong>API Oficial (Meta / Facebook Empresas)</strong>
-                <span class="wa-pill wa-pill-pro">Oficial</span>
+        @if (qrUiEnabled()) {
+          <!-- 1. Seleção do Canal WhatsApp -->
+          <section class="settings-card">
+            <div class="card-header-row">
+              <div>
+                <h2>Canal WhatsApp da Clínica</h2>
+                <p class="section-desc">
+                  Escolha como a clínica envia confirmações de consulta, receitas, documentos e lembretes de retorno. O Ordário não cobra taxa por disparo.
+                </p>
               </div>
-              <small>Conecte sua conta WhatsApp Business da Meta. Tarifas de mensagens da Meta são faturadas direto para a clínica.</small>
-            </button>
+              <span class="badge" [class.status-1]="enabled()" [class.status-3]="!enabled()">
+                {{ enabled() ? 'Ativo' : 'Inativo' }}
+              </span>
+            </div>
 
-            @if (qrUiEnabled()) {
+            <div class="wa-mode-grid" role="radiogroup" aria-label="Modo de envio WhatsApp">
+              <button
+                type="button"
+                class="wa-mode-option"
+                [class.is-selected]="mode() === 'META_OFFICIAL'"
+                (click)="selectMode('META_OFFICIAL')"
+              >
+                <div class="wa-mode-top">
+                  <strong>API Oficial (Meta / Facebook Empresas)</strong>
+                  <span class="wa-pill wa-pill-pro">Oficial</span>
+                </div>
+                <small>Conecte sua conta WhatsApp Business da Meta. Tarifas de mensagens da Meta são faturadas direto para a clínica.</small>
+              </button>
+
               <button
                 type="button"
                 class="wa-mode-option"
@@ -65,9 +65,9 @@ import {
                 </div>
                 <small>Escaneie o QR Code com o celular da clínica por conta e risco da clínica.</small>
               </button>
-            }
-          </div>
-        </section>
+            </div>
+          </section>
+        }
 
         @if (mode() === 'META_OFFICIAL') {
           <!-- 2A. Conexão API Oficial da Meta -->
@@ -79,10 +79,22 @@ import {
                   A conta WhatsApp Business (WABA) pertence à clínica e eventuais tarifas de conversas/templates são cobradas diretamente pela Meta.
                 </p>
               </div>
-              <label class="wa-switch" title="Pausar ou ativar envios automáticos sem apagar suas credenciais">
-                <input type="checkbox" [(ngModel)]="enabledValue" name="waEnabled" />
-                <span class="wa-switch-track"></span>
-                <span class="wa-switch-label">{{ enabledValue ? 'Envios ativos' : 'Envios pausados' }}</span>
+              <div class="wa-header-controls">
+                <span class="badge" [class.status-1]="metaConnected()" [class.status-3]="!metaConnected()">
+                  {{ metaConnected() ? 'Conectado' : 'Não conectado' }}
+                </span>
+                <label class="wa-switch" title="Pausar ou ativar envios automáticos sem apagar suas credenciais">
+                  <input type="checkbox" [(ngModel)]="enabledValue" name="waEnabled" />
+                  <span class="wa-switch-track"></span>
+                  <span class="wa-switch-label">{{ enabledValue ? 'Envios ativos' : 'Envios pausados' }}</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="wa-terms-box">
+              <label class="check-field">
+                <input type="checkbox" [(ngModel)]="termsAcceptedValue" name="waTermsAccepted" />
+                <span>Declaro que a clínica é titular desta conta Meta e assume eventuais tarifas cobradas diretamente pela Meta.</span>
               </label>
             </div>
 
@@ -96,91 +108,166 @@ import {
                   <button
                     type="button"
                     class="button primary compact"
-                    [disabled]="metaConnecting()"
+                    [disabled]="metaConnecting() || !termsAcceptedValue"
                     (click)="connectMetaEmbeddedSignup()"
                   >
-                    {{ metaConnecting() ? 'Conectando com Facebook...' : 'Conectar com Facebook' }}
+                    {{
+                      metaConnecting()
+                        ? 'Conectando com Facebook...'
+                        : metaConnected()
+                          ? 'Reconectar com Facebook'
+                          : 'Conectar com Facebook'
+                    }}
                   </button>
-                  @if (waStatus()?.metaWabaId) {
-                    <small>WABA conectada: <code>{{ waStatus()!.metaWabaId }}</code></small>
+                  @if (metaConnected()) {
+                    <button
+                      type="button"
+                      class="button secondary compact"
+                      [disabled]="testing() || saving()"
+                      (click)="testConnection()"
+                    >
+                      {{ testing() ? 'Testando...' : 'Testar conexão' }}
+                    </button>
+                    <small>
+                      @if (waStatus()?.metaWabaId || wabaIdValue) {
+                        WABA: <code>{{ waStatus()?.metaWabaId || wabaIdValue }}</code>
+                      }
+                      @if (waStatus()?.metaPhoneNumberId || phoneNumberIdValue) {
+                        · Phone ID: <code>{{ waStatus()?.metaPhoneNumberId || phoneNumberIdValue }}</code>
+                      }
+                    </small>
+                  }
+                  @if (!termsAcceptedValue) {
+                    <small class="wa-terms-hint">Marque a declaração de titularidade acima para liberar a conexão.</small>
                   }
                 </div>
               </div>
+
+              <details class="wa-advanced-box">
+                <summary>Configuração manual (avançado) · Ambiente: {{ environmentValue === 'PRODUCTION' ? 'Produção' : 'Sandbox' }}</summary>
+                <div class="wa-form-grid" style="margin-top: 12px;">
+                  <label class="field">
+                    WABA ID (WhatsApp Business Account)
+                    <input
+                      type="text"
+                      [(ngModel)]="wabaIdValue"
+                      name="waWabaId"
+                      placeholder="Ex.: 109283746512345"
+                    />
+                  </label>
+
+                  <label class="field">
+                    Phone Number ID (Meta)
+                    <input
+                      type="text"
+                      [(ngModel)]="phoneNumberIdValue"
+                      name="waPhoneNumberId"
+                      placeholder="Ex.: 104928374651234"
+                    />
+                  </label>
+
+                  <label class="field">
+                    <span>
+                      Access Token (Meta Cloud API)
+                      @if (hasSecrets()) {
+                        <span class="secret-saved-pill">Credencial salva</span>
+                      }
+                    </span>
+                    <input
+                      type="password"
+                      [(ngModel)]="accessTokenValue"
+                      name="waAccessToken"
+                      [placeholder]="secretPlaceholder()"
+                      autocomplete="new-password"
+                    />
+                  </label>
+                </div>
+
+                <label class="field" style="margin-top: 6px; max-width: 280px;">
+                  Ambiente
+                  <select [(ngModel)]="environmentValue" name="waEnvironment">
+                    <option value="PRODUCTION">Produção (disparos reais na Meta)</option>
+                    <option value="SANDBOX">Sandbox (homologação local)</option>
+                  </select>
+                </label>
+
+                <div class="wa-actions-bar">
+                  <button type="button" class="button secondary compact" [disabled]="testing() || saving()" (click)="testConnection()">
+                    {{ testing() ? 'Testando...' : 'Testar conexão' }}
+                  </button>
+                  <button type="button" class="button primary compact" [disabled]="saving() || !termsAcceptedValue" (click)="saveMetaConfig()">
+                    {{ saving() ? 'Salvando...' : 'Salvar configuração' }}
+                  </button>
+                </div>
+              </details>
+            } @else {
+              <div class="wa-form-grid">
+                <label class="field">
+                  WABA ID (WhatsApp Business Account)
+                  <input
+                    type="text"
+                    [(ngModel)]="wabaIdValue"
+                    name="waWabaId"
+                    placeholder="Ex.: 109283746512345"
+                  />
+                </label>
+
+                <label class="field">
+                  Phone Number ID (Meta)
+                  <input
+                    type="text"
+                    [(ngModel)]="phoneNumberIdValue"
+                    name="waPhoneNumberId"
+                    placeholder="Ex.: 104928374651234"
+                  />
+                </label>
+
+                <label class="field">
+                  <span>
+                    Access Token (Meta Cloud API)
+                    @if (hasSecrets()) {
+                      <span class="secret-saved-pill">Credencial salva</span>
+                    }
+                  </span>
+                  <input
+                    type="password"
+                    [(ngModel)]="accessTokenValue"
+                    name="waAccessToken"
+                    [placeholder]="secretPlaceholder()"
+                    autocomplete="new-password"
+                  />
+                </label>
+              </div>
+
+              <details class="wa-advanced-box">
+                <summary>Opções avançadas de homologação (Ambiente: {{ environmentValue === 'PRODUCTION' ? 'Produção' : 'Sandbox' }})</summary>
+                <label class="field" style="margin-top: 10px; max-width: 280px;">
+                  Ambiente
+                  <select [(ngModel)]="environmentValue" name="waEnvironment">
+                    <option value="PRODUCTION">Produção (disparos reais na Meta)</option>
+                    <option value="SANDBOX">Sandbox (homologação local)</option>
+                  </select>
+                </label>
+              </details>
+
+              <div class="wa-actions-bar">
+                <button type="button" class="button secondary compact" [disabled]="testing() || saving()" (click)="testConnection()">
+                  {{ testing() ? 'Testando...' : 'Testar conexão' }}
+                </button>
+                <button type="button" class="button primary compact" [disabled]="saving() || !termsAcceptedValue" (click)="saveMetaConfig()">
+                  {{ saving() ? 'Salvando...' : 'Salvar configuração' }}
+                </button>
+              </div>
             }
 
-            <div class="wa-form-grid">
-              <label class="field">
-                WABA ID (WhatsApp Business Account)
-                <input
-                  type="text"
-                  [(ngModel)]="wabaIdValue"
-                  name="waWabaId"
-                  placeholder="Ex.: 109283746512345"
-                />
-              </label>
-
-              <label class="field">
-                Phone Number ID (Meta)
-                <input
-                  type="text"
-                  [(ngModel)]="phoneNumberIdValue"
-                  name="waPhoneNumberId"
-                  placeholder="Ex.: 104928374651234"
-                />
-              </label>
-
-              <label class="field">
-                <span>
-                  Access Token (Meta Cloud API)
-                  @if (hasSecrets()) {
-                    <span class="secret-saved-pill">Credencial salva</span>
-                  }
-                </span>
-                <input
-                  type="password"
-                  [(ngModel)]="accessTokenValue"
-                  name="waAccessToken"
-                  [placeholder]="secretPlaceholder()"
-                  autocomplete="new-password"
-                />
-              </label>
-            </div>
-
-            <details class="wa-advanced-box">
-              <summary>Opções avançadas de homologação (Ambiente: {{ environmentValue === 'PRODUCTION' ? 'Produção' : 'Sandbox' }})</summary>
-              <label class="field" style="margin-top: 10px; max-width: 280px;">
-                Ambiente
-                <select [(ngModel)]="environmentValue" name="waEnvironment">
-                  <option value="PRODUCTION">Produção (disparos reais na Meta)</option>
-                  <option value="SANDBOX">Sandbox (homologação local)</option>
-                </select>
-              </label>
-            </details>
-
-            <div class="wa-terms-box">
-              <label class="check-field">
-                <input type="checkbox" [(ngModel)]="termsAcceptedValue" name="waTermsAccepted" />
-                <span>Declaro que a clínica é titular desta conta Meta e assume eventuais tarifas cobradas diretamente pela Meta.</span>
-              </label>
-            </div>
-
-            @if (lastTestMessage() && !testMessageFeedback()) {
-              <div class="test-feedback" [class.ok]="lastTestStatus() === 'SUCCESS'" [class.fail]="lastTestStatus() !== 'SUCCESS'">
-                <strong>{{ lastTestStatus() === 'SUCCESS' ? 'Conexão OK:' : 'Atenção:' }}</strong>
+            @if (showMetaLastTestFeedback()) {
+              <div class="test-feedback" [class.ok]="lastTestOk()" [class.fail]="!lastTestOk()">
+                <strong>{{ lastTestOk() ? 'Conexão OK:' : 'Atenção:' }}</strong>
                 {{ lastTestMessage() }}
               </div>
             }
 
-            <div class="wa-actions-bar">
-              <button type="button" class="button secondary compact" [disabled]="testing() || saving()" (click)="testConnection()">
-                {{ testing() ? 'Testando...' : 'Testar conexão' }}
-              </button>
-              <button type="button" class="button primary compact" [disabled]="saving()" (click)="saveMetaConfig()">
-                {{ saving() ? 'Salvando...' : 'Salvar configuração' }}
-              </button>
-            </div>
-
-            @if (enabled() && (hasSecrets() || waStatus()?.metaPhoneNumberId)) {
+            @if (metaConnected() && enabled()) {
               <div class="wa-test-send-box">
                 <label class="field">
                   Testar disparo real agora (WhatsApp destino)
@@ -827,6 +914,19 @@ import {
       font-weight: 600;
       color: var(--ink);
     }
+    .wa-header-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .wa-terms-hint {
+      display: block;
+      width: 100%;
+      font-size: 12px;
+      color: #1e40af;
+      margin-top: 6px;
+    }
     .wa-switch {
       display: inline-flex;
       align-items: center;
@@ -1091,6 +1191,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   readonly templatesBusy = signal(false);
 
   readonly mode = signal<'META_OFFICIAL' | 'EVOLUTION'>('META_OFFICIAL');
+  readonly savedProviderCode = signal<string | null>(null);
   readonly enabled = signal(false);
   readonly hasSecrets = signal(false);
   readonly secretPlaceholder = signal('Informe o Access Token da Meta');
@@ -1102,6 +1203,18 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   readonly templatesOverview = signal<WhatsAppTemplatesOverviewDto | null>(null);
   readonly templates = computed(() => this.templatesOverview()?.templates ?? []);
   readonly qrUiEnabled = computed(() => this.waStatus()?.qrUiEnabled ?? true);
+  readonly isSavedMetaProvider = computed(() => {
+    const p = this.savedProviderCode();
+    return p === 'META_CLOUD_API' || p === 'META_CLOUD';
+  });
+  readonly metaConnected = computed(() =>
+    this.isSavedMetaProvider() &&
+    Boolean(this.hasSecrets() || this.waStatus()?.metaWabaId || this.waStatus()?.metaPhoneNumberId)
+  );
+  readonly showMetaLastTestFeedback = computed(() =>
+    this.isSavedMetaProvider() && Boolean(this.lastTestMessage()) && !this.testMessageFeedback()
+  );
+  readonly lastTestOk = computed(() => this.lastTestStatus() === 'SUCCESS' || this.lastTestStatus() === 'OK');
   readonly fbSdkReady = signal(false);
 
   environmentValue: IntegrationEnvironment = 'PRODUCTION';
@@ -1163,6 +1276,9 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     this.service.getWhatsappStatus().subscribe({
       next: (status) => {
         this.waStatus.set(status);
+        if (!this.savedProviderCode() && status.providerCode) {
+          this.savedProviderCode.set(status.providerCode);
+        }
         if (status.qrUiEnabled === false) {
           this.mode.set('META_OFFICIAL');
         }
@@ -1558,6 +1674,11 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   }
 
   connectMetaEmbeddedSignup(): void {
+    if (!this.termsAcceptedValue) {
+      this.toast.show('Confirme a declaração de titularidade da conta Meta antes de conectar.');
+      return;
+    }
+
     const st = this.waStatus();
     if (!st?.metaEmbeddedSignupConfigured || !st.metaAppId || !st.metaEmbeddedSignupConfigId) {
       return;
@@ -1599,17 +1720,19 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
           code: authCode,
           wabaId,
           phoneNumberId: phoneNumberId || null,
-          termsAccepted: true,
+          termsAccepted: this.termsAcceptedValue,
           coexistence
         })
         .subscribe({
           next: (updated) => {
             this.metaConnecting.set(false);
+            this.savedProviderCode.set('META_CLOUD_API');
+            this.lastTestStatus.set('OK');
+            this.lastTestMessage.set(null);
             this.waStatus.set(updated);
             this.enabled.set(true);
             this.enabledValue = true;
             this.environmentValue = 'PRODUCTION';
-            this.termsAcceptedValue = true;
             this.wabaIdValue = wabaId;
             this.phoneNumberIdValue = updated.metaPhoneNumberId || phoneNumberId;
             this.loadTemplates();
@@ -1725,6 +1848,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   }
 
   private applyConfigDto(dto: IntegrationConfigResponseDto): void {
+    this.savedProviderCode.set(dto.providerCode ?? null);
     const isEvo = dto.providerCode === 'ORDARIO_QR' || dto.providerCode === 'EVOLUTION_API';
     this.mode.set(isEvo && this.qrUiEnabled() ? 'EVOLUTION' : 'META_OFFICIAL');
     this.enabled.set(dto.enabled);

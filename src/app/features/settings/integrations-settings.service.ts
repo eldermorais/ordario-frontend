@@ -219,6 +219,7 @@ export class IntegrationsSettingsService {
     phoneNumberId?: string | null;
     termsAccepted: boolean;
     coexistence: boolean;
+    redirectUri?: string | null;
   }): Observable<WhatsAppSelfServiceStatusDto> {
     return this.http.post<WhatsAppSelfServiceStatusDto>('/api/settings/integrations/whatsapp/meta/embedded-signup', dto);
   }

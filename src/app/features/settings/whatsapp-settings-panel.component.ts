@@ -1724,7 +1724,8 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
           wabaId: wabaId || null,
           phoneNumberId: phoneNumberId || null,
           termsAccepted: this.termsAcceptedValue,
-          coexistence
+          coexistence,
+          redirectUri: window.location.href.split('#')[0]
         })
         .subscribe({
           next: (updated) => {

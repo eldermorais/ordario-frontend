@@ -282,7 +282,8 @@ describe('WhatsappSettingsPanelComponent', () => {
         wabaId: null,
         phoneNumberId: null,
         termsAccepted: true,
-        coexistence: false
+        coexistence: false,
+        redirectUri: expect.any(String)
       });
       expect(fixture.componentInstance.wabaIdValue).toBe('waba_resolved');
       expect(fixture.componentInstance.phoneNumberIdValue).toBe('phone_resolved');
@@ -360,7 +361,8 @@ describe('WhatsappSettingsPanelComponent', () => {
         wabaId: 'waba_coex',
         phoneNumberId: null,
         termsAccepted: true,
-        coexistence: true
+        coexistence: true,
+        redirectUri: expect.any(String)
       });
 
       fixture.componentInstance.connectMetaEmbeddedSignup();

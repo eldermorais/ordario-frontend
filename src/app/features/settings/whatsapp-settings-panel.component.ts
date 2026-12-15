@@ -119,6 +119,15 @@ import {
                           : 'Conectar com Facebook'
                     }}
                   </button>
+                  @if (metaConnecting()) {
+                    <button
+                      type="button"
+                      class="button secondary compact"
+                      (click)="cancelMetaEmbeddedSignup()"
+                    >
+                      Cancelar
+                    </button>
+                  }
                   @if (metaConnected()) {
                     <button
                       type="button"
@@ -1242,8 +1251,8 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef);
   private qrPollTimer: ReturnType<typeof setInterval> | null = null;
   private fbSdkPromise: Promise<void> | null = null;
-  private metaConnectTimeout: ReturnType<typeof setTimeout> | null = null;
   private metaFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  private activeMetaSessionCleanup: (() => void) | null = null;
 
   ngOnInit(): void {
     this.loadAll();
@@ -1251,7 +1260,8 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.stopQrPolling();
-    this.clearMetaConnectTimeout();
+    this.activeMetaSessionCleanup?.();
+    this.activeMetaSessionCleanup = null;
     this.clearMetaFallbackTimer();
   }
 
@@ -1675,6 +1685,12 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     });
   }
 
+  cancelMetaEmbeddedSignup(): void {
+    this.activeMetaSessionCleanup?.();
+    this.activeMetaSessionCleanup = null;
+    this.metaConnecting.set(false);
+  }
+
   connectMetaEmbeddedSignup(): void {
     if (!this.termsAcceptedValue) {
       this.toast.show('Confirme a declaração de titularidade da conta Meta antes de conectar.');
@@ -1699,6 +1715,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.activeMetaSessionCleanup?.();
     win.FB.init({ appId: st.metaAppId, autoLogAppEvents: true, xfbml: true, version: 'v21.0' });
     this.metaConnecting.set(true);
 
@@ -1710,8 +1727,8 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
 
     const cleanup = () => {
       window.removeEventListener('message', sessionListener);
-      this.clearMetaConnectTimeout();
       this.clearMetaFallbackTimer();
+      this.activeMetaSessionCleanup = null;
     };
 
     const tryComplete = (allowMissingWaba = false) => {
@@ -1776,15 +1793,10 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     };
 
     window.addEventListener('message', sessionListener);
-    this.clearMetaConnectTimeout();
-    this.metaConnectTimeout = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        cleanup();
-        this.metaConnecting.set(false);
-        this.toast.show('A janela do Facebook não respondeu ou foi bloqueada. Libere pop-ups para este site e tente novamente.');
-      }
-    }, 90000);
+    this.activeMetaSessionCleanup = () => {
+      settled = true;
+      cleanup();
+    };
 
     try {
       win.FB.login(
@@ -1813,6 +1825,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
           override_default_response_type: true,
           extras: {
             setup: {},
+            version: 'v4',
             featureType: 'whatsapp_business_app_onboarding',
             sessionInfoVersion: '3'
           }
@@ -1887,13 +1900,6 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
 
   private preloadFacebookSdk(appId: string): void {
     this.loadFacebookSdk(appId).catch(() => {});
-  }
-
-  private clearMetaConnectTimeout(): void {
-    if (this.metaConnectTimeout) {
-      clearTimeout(this.metaConnectTimeout);
-      this.metaConnectTimeout = null;
-    }
   }
 
   private clearMetaFallbackTimer(): void {

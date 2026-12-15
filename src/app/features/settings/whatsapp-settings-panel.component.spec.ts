@@ -213,6 +213,7 @@ describe('WhatsappSettingsPanelComponent', () => {
         override_default_response_type: true,
         extras: {
           setup: {},
+          version: 'v4',
           featureType: 'whatsapp_business_app_onboarding',
           sessionInfoVersion: '3'
         }
@@ -429,5 +430,102 @@ describe('WhatsappSettingsPanelComponent', () => {
     termsCheckbox.click();
     fixture.detectChanges();
     expect(saveBtn?.disabled).toBe(false);
+  });
+
+  it('should keep Meta Embedded Signup listener active without timeout and allow explicit Cancelar cleanup', () => {
+    vi.useFakeTimers();
+    let loginCb: ((resp: { authResponse?: { code?: string } }) => void) | null = null;
+    const fbInit = vi.fn();
+    const fbLogin = vi.fn((cb: (resp: { authResponse?: { code?: string } }) => void) => {
+      loginCb = cb;
+    });
+    (window as unknown as { FB?: unknown }).FB = { init: fbInit, login: fbLogin };
+
+    try {
+      vi.spyOn(service, 'listIntegrations').mockReturnValue(of([]));
+      vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
+        providerCode: 'META_CLOUD_API',
+        enabled: false,
+        environment: 'PRODUCTION',
+        planCode: 'PRO',
+        quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+        qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+        metaPlatformConfigured: true,
+        evolutionPlatformConfigured: false,
+        metaEmbeddedSignupConfigured: true,
+        metaAppId: '2313481796268158',
+        metaEmbeddedSignupConfigId: '1173658742215658',
+        qrUiEnabled: false
+      }));
+      vi.spyOn(service, 'listWhatsappTemplates').mockReturnValue(of({
+        environment: 'PRODUCTION',
+        wabaId: null,
+        liveMetaSync: false,
+        templates: []
+      }));
+      const completeSpy = vi.spyOn(service, 'completeMetaEmbeddedSignup').mockReturnValue(of({
+        providerCode: 'META_CLOUD_API',
+        enabled: true,
+        environment: 'PRODUCTION',
+        planCode: 'PRO',
+        quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+        qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+        metaPlatformConfigured: true,
+        evolutionPlatformConfigured: false,
+        metaEmbeddedSignupConfigured: true,
+        metaAppId: '2313481796268158',
+        metaEmbeddedSignupConfigId: '1173658742215658',
+        metaWabaId: 'waba_slow',
+        metaPhoneNumberId: 'phone_slow',
+        qrUiEnabled: false
+      }));
+
+      const fixture = TestBed.createComponent(WhatsappSettingsPanelComponent);
+      fixture.detectChanges();
+      fixture.componentInstance.termsAcceptedValue = true;
+      fixture.detectChanges();
+
+      fixture.componentInstance.connectMetaEmbeddedSignup();
+      vi.advanceTimersByTime(1200000);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.metaConnecting()).toBe(true);
+
+      const cancelBtn = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+        .find((b) => b.textContent?.trim() === 'Cancelar');
+      expect(cancelBtn).toBeDefined();
+
+      cancelBtn!.click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.metaConnecting()).toBe(false);
+
+      window.dispatchEvent(new MessageEvent('message', {
+        origin: 'https://www.facebook.com',
+        data: JSON.stringify({
+          type: 'WA_EMBEDDED_SIGNUP',
+          event: 'FINISH',
+          data: { waba_id: 'waba_slow', phone_number_id: 'phone_slow' }
+        })
+      }));
+      loginCb!({ authResponse: { code: 'code_slow' } });
+      expect(completeSpy).not.toHaveBeenCalled();
+
+      fixture.componentInstance.connectMetaEmbeddedSignup();
+      vi.advanceTimersByTime(1200000);
+      window.dispatchEvent(new MessageEvent('message', {
+        origin: 'https://www.facebook.com',
+        data: JSON.stringify({
+          type: 'WA_EMBEDDED_SIGNUP',
+          event: 'FINISH',
+          data: { waba_id: 'waba_slow', phone_number_id: 'phone_slow' }
+        })
+      }));
+      loginCb!({ authResponse: { code: 'code_slow' } });
+
+      expect(completeSpy).toHaveBeenCalledTimes(1);
+      expect(fixture.componentInstance.metaConnecting()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+      delete (window as unknown as { FB?: unknown }).FB;
+    }
   });
 });

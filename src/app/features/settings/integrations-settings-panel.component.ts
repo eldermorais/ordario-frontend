@@ -1055,15 +1055,19 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
 
       let wabaId = '';
       let phoneNumberId = '';
+      let coexistence = false;
       const sessionListener = (event: MessageEvent) => {
         if (event.origin !== 'https://www.facebook.com' && event.origin !== 'https://web.facebook.com') {
           return;
         }
         try {
           const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-          if (data?.type === 'WA_EMBEDDED_SIGNUP' && data?.event === 'FINISH') {
-            wabaId = data.data?.waba_id || wabaId;
-            phoneNumberId = data.data?.phone_number_id || phoneNumberId;
+          if (data?.type === 'WA_EMBEDDED_SIGNUP' &&
+              (data.event === 'FINISH' || data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') &&
+              data.data?.waba_id && data.data?.phone_number_id) {
+            wabaId = data.data.waba_id;
+            phoneNumberId = data.data.phone_number_id;
+            coexistence = data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING';
           }
         } catch {
           // ignore non-JSON messages
@@ -1085,7 +1089,8 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
               code,
               wabaId,
               phoneNumberId,
-              termsAccepted: true
+              termsAccepted: true,
+              coexistence
             })
             .subscribe({
               next: (updated) => {
@@ -1109,7 +1114,12 @@ export class IntegrationsSettingsPanelComponent implements OnInit, OnDestroy {
           config_id: st.metaEmbeddedSignupConfigId,
           response_type: 'code',
           override_default_response_type: true,
-          extras: { setup: {}, featureType: '', sessionInfoVersion: '3' }
+          extras: {
+            setup: {},
+            featureType: 'whatsapp_business_app_onboarding',
+            sessionInfoVersion: '3',
+            version: 'v4'
+          }
         }
       );
     } catch (err: unknown) {

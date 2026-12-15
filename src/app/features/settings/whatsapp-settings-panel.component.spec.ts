@@ -95,4 +95,54 @@ describe('WhatsappSettingsPanelComponent', () => {
     expect(evoText).toContain('Modelos de Mensagem da Clínica (Evolution API)');
     expect(evoText).toContain('Ativo no Ordário');
   });
+
+  it('should hide Evolution API option and force META_OFFICIAL when qrUiEnabled is false', () => {
+    vi.spyOn(service, 'listIntegrations').mockReturnValue(of([
+      {
+        integrationType: 'WHATSAPP',
+        billingOwner: 'CLINIC_BYOC',
+        providerCode: 'ORDARIO_QR',
+        enabled: true,
+        environment: 'PRODUCTION',
+        publicConfig: {},
+        hasSecrets: false,
+        maskedSecrets: {},
+        termsAccepted: true,
+        configured: true
+      }
+    ]));
+    vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
+      providerCode: 'ORDARIO_QR',
+      enabled: true,
+      environment: 'PRODUCTION',
+      planCode: 'PRO',
+      quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+      qrSession: { instanceName: 'ordario_1', connectionState: 'CONNECTED', simulatedMode: false, webhookConfigured: true },
+      metaPlatformConfigured: true,
+      evolutionPlatformConfigured: true,
+      metaEmbeddedSignupConfigured: true,
+      metaAppId: '2313481796268158',
+      metaEmbeddedSignupConfigId: '1173658742215658',
+      qrUiEnabled: false
+    }));
+    vi.spyOn(service, 'listWhatsappTemplates').mockReturnValue(of({
+      environment: 'PRODUCTION',
+      wabaId: null,
+      liveMetaSync: false,
+      templates: []
+    }));
+
+    const fixture = TestBed.createComponent(WhatsappSettingsPanelComponent);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('API Oficial (Meta / Facebook Empresas)');
+    expect(text).toContain('Conectar com Facebook');
+    expect(text).not.toContain('API Não Oficial');
+    expect(text).not.toContain('Evolution API');
+    expect(fixture.componentInstance.mode()).toBe('META_OFFICIAL');
+
+    fixture.componentInstance.selectMode('EVOLUTION');
+    expect(fixture.componentInstance.mode()).toBe('META_OFFICIAL');
+  });
 });

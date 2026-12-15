@@ -52,18 +52,20 @@ import {
               <small>Conecte sua conta WhatsApp Business da Meta. Tarifas de mensagens da Meta são faturadas direto para a clínica.</small>
             </button>
 
-            <button
-              type="button"
-              class="wa-mode-option"
-              [class.is-selected]="mode() === 'EVOLUTION'"
-              (click)="selectMode('EVOLUTION')"
-            >
-              <div class="wa-mode-top">
-                <strong>API Não Oficial (Evolution API)</strong>
-                <span class="wa-pill wa-pill-qr">QR Code</span>
-              </div>
-              <small>Escaneie o QR Code com o celular da clínica por conta e risco da clínica.</small>
-            </button>
+            @if (qrUiEnabled()) {
+              <button
+                type="button"
+                class="wa-mode-option"
+                [class.is-selected]="mode() === 'EVOLUTION'"
+                (click)="selectMode('EVOLUTION')"
+              >
+                <div class="wa-mode-top">
+                  <strong>API Não Oficial (Evolution API)</strong>
+                  <span class="wa-pill wa-pill-qr">QR Code</span>
+                </div>
+                <small>Escaneie o QR Code com o celular da clínica por conta e risco da clínica.</small>
+              </button>
+            }
           </div>
         </section>
 
@@ -1099,6 +1101,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   readonly testMessageFeedback = signal<WhatsAppTestMessageResultDto | null>(null);
   readonly templatesOverview = signal<WhatsAppTemplatesOverviewDto | null>(null);
   readonly templates = computed(() => this.templatesOverview()?.templates ?? []);
+  readonly qrUiEnabled = computed(() => this.waStatus()?.qrUiEnabled ?? true);
 
   environmentValue: IntegrationEnvironment = 'PRODUCTION';
   wabaIdValue = '';
@@ -1156,6 +1159,9 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     this.service.getWhatsappStatus().subscribe({
       next: (status) => {
         this.waStatus.set(status);
+        if (status.qrUiEnabled === false) {
+          this.mode.set('META_OFFICIAL');
+        }
         if (status.metaWabaId && !this.wabaIdValue) {
           this.wabaIdValue = status.metaWabaId;
         }
@@ -1183,6 +1189,9 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   }
 
   selectMode(nextMode: 'META_OFFICIAL' | 'EVOLUTION'): void {
+    if (nextMode === 'EVOLUTION' && !this.qrUiEnabled()) {
+      return;
+    }
     this.mode.set(nextMode);
     this.testMessageFeedback.set(null);
   }
@@ -1556,13 +1565,17 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
 
       let wabaId = '';
       let phoneNumberId = '';
+      let coexistence = false;
       const sessionListener = (event: MessageEvent) => {
         if (event.origin !== 'https://www.facebook.com' && event.origin !== 'https://web.facebook.com') return;
         try {
           const data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
-          if (data?.type === 'WA_EMBEDDED_SIGNUP' && data?.event === 'FINISH') {
-            wabaId = data.data?.waba_id || wabaId;
-            phoneNumberId = data.data?.phone_number_id || phoneNumberId;
+          if (data?.type === 'WA_EMBEDDED_SIGNUP' &&
+              (data.event === 'FINISH' || data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') &&
+              data.data?.waba_id && data.data?.phone_number_id) {
+            wabaId = data.data.waba_id;
+            phoneNumberId = data.data.phone_number_id;
+            coexistence = data.event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING';
           }
         } catch {
           // ignore
@@ -1579,7 +1592,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
             this.toast.show('Conexão com Facebook cancelada ou incompleta.');
             return;
           }
-          this.service.completeMetaEmbeddedSignup({ code, wabaId, phoneNumberId, termsAccepted: true }).subscribe({
+          this.service.completeMetaEmbeddedSignup({ code, wabaId, phoneNumberId, termsAccepted: true, coexistence }).subscribe({
             next: (updated) => {
               this.metaConnecting.set(false);
               this.waStatus.set(updated);
@@ -1602,7 +1615,12 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
           config_id: st.metaEmbeddedSignupConfigId,
           response_type: 'code',
           override_default_response_type: true,
-          extras: { setup: {}, featureType: '', sessionInfoVersion: '3' }
+          extras: {
+            setup: {},
+            featureType: 'whatsapp_business_app_onboarding',
+            sessionInfoVersion: '3',
+            version: 'v4'
+          }
         }
       );
     } catch (err: unknown) {
@@ -1640,7 +1658,8 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   }
 
   private applyConfigDto(dto: IntegrationConfigResponseDto): void {
-    this.mode.set(dto.providerCode === 'ORDARIO_QR' || dto.providerCode === 'EVOLUTION_API' ? 'EVOLUTION' : 'META_OFFICIAL');
+    const isEvo = dto.providerCode === 'ORDARIO_QR' || dto.providerCode === 'EVOLUTION_API';
+    this.mode.set(isEvo && this.qrUiEnabled() ? 'EVOLUTION' : 'META_OFFICIAL');
     this.enabled.set(dto.enabled);
     this.enabledValue = dto.enabled;
     this.environmentValue = dto.environment;

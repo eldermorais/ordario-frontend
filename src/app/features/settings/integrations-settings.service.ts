@@ -76,6 +76,7 @@ export interface WhatsAppSelfServiceStatusDto {
   metaEmbeddedSignupConfigId?: string | null;
   metaWabaId?: string | null;
   metaPhoneNumberId?: string | null;
+  qrUiEnabled?: boolean;
 }
 
 export interface WhatsAppTestMessageRequestDto {
@@ -217,6 +218,7 @@ export class IntegrationsSettingsService {
     wabaId: string;
     phoneNumberId: string;
     termsAccepted: boolean;
+    coexistence: boolean;
   }): Observable<WhatsAppSelfServiceStatusDto> {
     return this.http.post<WhatsAppSelfServiceStatusDto>('/api/settings/integrations/whatsapp/meta/embedded-signup', dto);
   }

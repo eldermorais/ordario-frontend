@@ -579,4 +579,69 @@ describe('WhatsappSettingsPanelComponent', () => {
     expect(text).toContain('Template name was recently deleted');
     expect(text).not.toContain('Motivo:');
   });
+
+  it('should default Meta test message to TEMPLATE mode and support switching to TEXT mode with custom message', () => {
+    vi.spyOn(service, 'listIntegrations').mockReturnValue(of([
+      {
+        integrationType: 'WHATSAPP',
+        providerCode: 'META_CLOUD_API',
+        environment: 'PRODUCTION',
+        billingOwner: 'CLINIC_BYOC',
+        enabled: true,
+        hasSecrets: true,
+        publicConfig: {},
+        maskedSecrets: {},
+        termsAccepted: true,
+        configured: true
+      }
+    ]));
+    vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
+      providerCode: 'META_CLOUD_API',
+      enabled: true,
+      environment: 'PRODUCTION',
+      planCode: 'PRO',
+      quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+      qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+      metaPlatformConfigured: true,
+      evolutionPlatformConfigured: false,
+      metaEmbeddedSignupConfigured: true,
+      qrUiEnabled: false
+    }));
+    vi.spyOn(service, 'listWhatsappTemplates').mockReturnValue(of({
+      environment: 'PRODUCTION',
+      wabaId: 'waba_1',
+      liveMetaSync: true,
+      warnings: [],
+      templates: []
+    }));
+    const sendSpy = vi.spyOn(service, 'sendWhatsappTestMessage').mockReturnValue(of({
+      ok: true,
+      providerCode: 'META_CLOUD_API',
+      status: 'SENT',
+      message: 'Enviado',
+      testedAt: '2026-12-15T18:00:00Z'
+    }));
+
+    const fixture = TestBed.createComponent(WhatsappSettingsPanelComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    component.testPhone.set('(83) 99999-0000');
+    component.sendWhatsappTestMessage();
+    expect(sendSpy).toHaveBeenCalledWith({ phone: '(83) 99999-0000', mode: 'TEMPLATE' });
+
+    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button.wa-test-mode-pill')) as HTMLButtonElement[];
+    const textModeBtn = buttons.find((b) => b.textContent?.includes('Mensagem simples'));
+    expect(textModeBtn).toBeTruthy();
+    textModeBtn!.click();
+    fixture.detectChanges();
+
+    component.testCustomMessage.set('Olá, teste janela 24h');
+    component.sendWhatsappTestMessage();
+    expect(sendSpy).toHaveBeenLastCalledWith({
+      phone: '(83) 99999-0000',
+      mode: 'TEXT',
+      message: 'Olá, teste janela 24h'
+    });
+  });
 });

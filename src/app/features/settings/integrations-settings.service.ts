@@ -79,9 +79,12 @@ export interface WhatsAppSelfServiceStatusDto {
   qrUiEnabled?: boolean;
 }
 
+export type WhatsAppTestMessageMode = 'TEMPLATE' | 'TEXT';
+
 export interface WhatsAppTestMessageRequestDto {
   phone: string;
   message?: string;
+  mode?: WhatsAppTestMessageMode;
 }
 
 export interface WhatsAppTestMessageResultDto {

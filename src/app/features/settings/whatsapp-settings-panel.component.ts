@@ -278,6 +278,44 @@ import {
 
             @if (metaConnected() && enabled()) {
               <div class="wa-test-send-box">
+                <div class="wa-test-mode-switch" role="group" aria-label="Tipo de mensagem de teste">
+                  <button
+                    type="button"
+                    class="wa-test-mode-pill"
+                    [class.active]="testMode() === 'TEMPLATE'"
+                    (click)="testMode.set('TEMPLATE')"
+                  >
+                    Template (fora da janela 24h)
+                  </button>
+                  <button
+                    type="button"
+                    class="wa-test-mode-pill"
+                    [class.active]="testMode() === 'TEXT'"
+                    (click)="testMode.set('TEXT')"
+                  >
+                    Mensagem simples (janela 24h)
+                  </button>
+                </div>
+                <p class="wa-test-mode-hint">
+                  @if (testMode() === 'TEMPLATE') {
+                    Usa o template vinculado em Confirmação de Consulta (requer template aprovado pela Meta).
+                  } @else {
+                    A mensagem simples exige que o número destino tenha enviado uma mensagem para a clínica nas últimas 24h.
+                  }
+                </p>
+                @if (testMode() === 'TEXT') {
+                  <label class="field wa-test-custom-msg">
+                    Mensagem de teste (opcional)
+                    <input
+                      type="text"
+                      [ngModel]="testCustomMessage()"
+                      (ngModelChange)="testCustomMessage.set($event)"
+                      name="waTestCustomMessage"
+                      placeholder="Mensagem opcional (deixe em branco para usar o texto padrão)"
+                      autocomplete="off"
+                    />
+                  </label>
+                }
                 <label class="field">
                   Testar disparo real agora (WhatsApp destino)
                   <div class="wa-test-send-row">
@@ -1135,6 +1173,24 @@ import {
     .wa-qr-img { width: 180px; height: 180px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
     .wa-qr-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
     .wa-test-send-box { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .wa-test-mode-switch { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    .wa-test-mode-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .wa-test-mode-pill.active {
+      border-color: #0f766e;
+      background: #f0fdfa;
+      color: #0f766e;
+    }
+    .wa-test-mode-hint { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+    .wa-test-custom-msg { margin-bottom: 10px; }
     .wa-test-send-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
     .test-feedback { margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
     .test-feedback.ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
@@ -1231,6 +1287,8 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   readonly lastTestMessage = signal<string | null>(null);
   readonly waStatus = signal<WhatsAppSelfServiceStatusDto | null>(null);
   readonly testPhone = signal('');
+  readonly testMode = signal<'TEMPLATE' | 'TEXT'>('TEMPLATE');
+  readonly testCustomMessage = signal('');
   readonly testMessageFeedback = signal<WhatsAppTestMessageResultDto | null>(null);
   readonly templatesOverview = signal<WhatsAppTemplatesOverviewDto | null>(null);
   readonly templates = computed(() => this.templatesOverview()?.templates ?? []);
@@ -1691,7 +1749,15 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     }
     this.sendingTest.set(true);
     this.testMessageFeedback.set(null);
-    this.service.sendWhatsappTestMessage({ phone }).subscribe({
+    const customMsg = this.testCustomMessage().trim();
+    const payload = this.isSavedMetaProvider()
+      ? {
+          phone,
+          mode: this.testMode(),
+          ...(this.testMode() === 'TEXT' && customMsg ? { message: customMsg } : {})
+        }
+      : { phone };
+    this.service.sendWhatsappTestMessage(payload).subscribe({
       next: (res) => {
         this.sendingTest.set(false);
         this.testMessageFeedback.set(res);

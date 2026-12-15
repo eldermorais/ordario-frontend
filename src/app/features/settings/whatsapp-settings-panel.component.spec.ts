@@ -561,6 +561,7 @@ describe('WhatsappSettingsPanelComponent', () => {
           buttons: [],
           boundFlow: 'CONFIRMATION',
           systemDefault: true,
+          rejectedReason: 'NONE',
           submittedAt: '2026-12-15T14:00:00Z',
           statusUpdatedAt: '2026-12-15T14:05:00Z'
         }
@@ -576,5 +577,6 @@ describe('WhatsappSettingsPanelComponent', () => {
     expect(text).toContain('Atualização:');
     expect(text).toContain('15/12/2026');
     expect(text).toContain('Template name was recently deleted');
+    expect(text).not.toContain('Motivo:');
   });
 });

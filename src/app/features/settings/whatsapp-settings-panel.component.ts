@@ -620,7 +620,7 @@ import {
                             }
                           </div>
                         }
-                        @if (mode() === 'META_OFFICIAL' && tpl.rejectedReason) {
+                        @if (mode() === 'META_OFFICIAL' && tpl.rejectedReason && tpl.rejectedReason !== 'NONE') {
                           <small class="tpl-reject">Motivo: {{ tpl.rejectedReason }}</small>
                         }
                       </td>
@@ -1460,7 +1460,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     this.formCategory = 'UTILITY';
     this.formBindToFlow = 'NONE';
     this.formHeaderText = 'Confirmação de Consulta';
-    this.formBodyText = 'Olá {{1}}, confirmamos seu atendimento na *{{2}}* para {{3}} às {{4}}.';
+    this.formBodyText = 'Olá {{1}}, confirmamos seu atendimento na *{{2}}* para {{3}} às {{4}}. Por favor, confirme sua presença abaixo.';
     this.formFooterText = 'Toque em uma opção abaixo para responder';
     this.formSamples = ['Maria Silva', 'Clínica Horizonte', '15/12/2026', '14:30'];
     this.formButtons = this.mode() === 'META_OFFICIAL'

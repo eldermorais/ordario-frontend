@@ -256,6 +256,21 @@ import { PlatformService } from './services/platform.service';
               </div>
             </div>
 
+            @if (waStatus()?.metaAppId && waStatus()?.metaEmbeddedSignupConfigId) {
+              <div class="wa-fb-plat-box">
+                <div>
+                  <strong>Conexão rápida com Facebook para Empresas</strong>
+                  <p>Autorize a WABA oficial do Ordário em poucos cliques para preencher WABA ID, Phone ID e Token automaticamente.</p>
+                </div>
+                <button type="button" class="button facebook-btn" [disabled]="waBusy()" (click)="connectPlatformMetaEmbeddedSignup()">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M22.675 0h-21.35c-.732 0-1.325.593-1.325 1.325v21.351c0 .731.593 1.324 1.325 1.324h11.495v-9.294h-3.128v-3.622h3.128v-2.671c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12v9.293h6.116c.73 0 1.323-.593 1.323-1.325v-21.35c0-.732-.593-1.325-1.325-1.325z"/>
+                  </svg>
+                  Conectar com Facebook
+                </button>
+              </div>
+            }
+
             <div class="wa-plat-form">
               <label class="field">
                 WABA ID
@@ -291,25 +306,11 @@ import { PlatformService } from './services/platform.service';
             </label>
 
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-              @if (waStatus()?.metaAppId && waStatus()?.metaEmbeddedSignupConfigId) {
-                <button type="button" class="button facebook-btn" [disabled]="waBusy()" (click)="connectPlatformMetaEmbeddedSignup()">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M22.675 0h-21.35c-.732 0-1.325.593-1.325 1.325v21.351c0 .731.593 1.324 1.325 1.324h11.495v-9.294h-3.128v-3.622h3.128v-2.671c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12v9.293h6.116c.73 0 1.323-.593 1.323-1.325v-21.35c0-.732-.593-1.325-1.325-1.325z"/>
-                  </svg>
-                  Conectar com Facebook
-                </button>
-              }
               <button type="button" class="button primary" [disabled]="waBusy()" (click)="savePlatformWhatsApp()">
                 {{ waBusy() ? 'Salvando...' : 'Salvar configuração' }}
               </button>
               <button type="button" class="button" [disabled]="waBusy()" (click)="testPlatformWhatsAppConnection()">
                 Testar conexão
-              </button>
-              <button type="button" class="button" [disabled]="waBusy()" (click)="provisionPlatformTemplates()">
-                Criar Templates Padrão
-              </button>
-              <button type="button" class="button" [disabled]="waBusy()" (click)="loadPlatformWhatsAppTemplates()">
-                Atualizar Status
               </button>
             </div>
 
@@ -396,9 +397,19 @@ import { PlatformService } from './services/platform.service';
         </div>
 
         <section class="patients-card" style="margin-top: 20px;">
-          <div style="padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center;">
-            <h3 style="margin: 0;">Templates HSM da Plataforma</h3>
-            <small style="color: var(--muted);">WABA: {{ waTemplatesOverview()?.wabaId || '—' }}</small>
+          <div style="padding: 16px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <div>
+              <h3 style="margin: 0 0 2px;">Templates HSM da Plataforma</h3>
+              <small style="color: var(--muted);">WABA: {{ waTemplatesOverview()?.wabaId || '—' }}</small>
+            </div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="button" [disabled]="waBusy()" (click)="provisionPlatformTemplates()">
+                Criar Templates Padrão
+              </button>
+              <button type="button" class="button" [disabled]="waBusy()" (click)="loadPlatformWhatsAppTemplates()">
+                Atualizar Status
+              </button>
+            </div>
           </div>
           @if (waTemplatesOverview()?.warnings?.length) {
             <div style="margin: 14px 20px 0; padding: 10px 14px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 13px;">
@@ -705,6 +716,28 @@ import { PlatformService } from './services/platform.service';
       align-items: flex-start;
       gap: 12px;
       margin-bottom: 16px;
+    }
+    .wa-fb-plat-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 14px 16px;
+      border-radius: 10px;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      margin-bottom: 16px;
+    }
+    .wa-fb-plat-box strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 2px;
+    }
+    .wa-fb-plat-box p {
+      margin: 0;
+      font-size: 12.5px;
+      color: var(--muted);
     }
     .wa-plat-form {
       display: grid;

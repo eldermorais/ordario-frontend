@@ -77,6 +77,11 @@ export interface WhatsAppSelfServiceStatusDto {
   metaWabaId?: string | null;
   metaPhoneNumberId?: string | null;
   qrUiEnabled?: boolean;
+  managedAddonEnabled?: boolean;
+  managedPlatformAvailable?: boolean;
+  managedDisplayPhone?: string | null;
+  managedDisplayName?: string | null;
+  ownMetaConnected?: boolean;
 }
 
 export type WhatsAppTestMessageMode = 'TEMPLATE' | 'TEXT';
@@ -202,6 +207,13 @@ export class IntegrationsSettingsService {
 
   getWhatsappStatus(): Observable<WhatsAppSelfServiceStatusDto> {
     return this.http.get<WhatsAppSelfServiceStatusDto>('/api/settings/integrations/whatsapp/status');
+  }
+
+  switchWhatsappActiveMode(dto: {
+    providerCode: 'ORDARIO_MANAGED' | 'META_CLOUD_API';
+    receptionWhatsapp?: string | null;
+  }): Observable<WhatsAppSelfServiceStatusDto> {
+    return this.http.put<WhatsAppSelfServiceStatusDto>('/api/settings/integrations/whatsapp/active-mode', dto);
   }
 
   connectWhatsappQr(): Observable<WhatsAppSelfServiceStatusDto> {

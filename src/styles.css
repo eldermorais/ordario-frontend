@@ -376,5 +376,8 @@ select::picker-icon{display:none}
   body:has(#document-print-root) .document-paper + .document-paper{page-break-before:always;break-before:page}
   body:has(#document-print-root) .rx-official-paper,body:has(#document-print-root) .rx-consent-paper{box-shadow:none!important;border:0!important;min-height:0!important;padding:0!important;max-width:none!important}
 }
+.button.facebook-btn{background:#1877F2;border-color:#1877F2;color:#ffffff;display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.button.facebook-btn:hover:not(:disabled){background:#166fe5;border-color:#166fe5;color:#ffffff;filter:none}
+.button.facebook-btn svg{flex-shrink:0}
 
 

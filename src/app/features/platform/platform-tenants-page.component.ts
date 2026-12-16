@@ -271,34 +271,40 @@ import { PlatformService } from './services/platform.service';
               </div>
             }
 
-            <div class="wa-plat-form">
+            <div class="wa-plat-form" style="margin-bottom: 12px;">
               <label class="field">
-                WABA ID
-                <input type="text" [ngModel]="waWabaId()" (ngModelChange)="waWabaId.set($event)" placeholder="Ex.: 4543738792547171" />
-              </label>
-              <label class="field">
-                Phone Number ID
-                <input type="text" [ngModel]="waPhoneNumberId()" (ngModelChange)="waPhoneNumberId.set($event)" placeholder="Ex.: 1564129333445067" />
-              </label>
-              <label class="field">
-                Nome de exibição
+                Nome de exibição (visto pelas clínicas)
                 <input type="text" [ngModel]="waDisplayName()" (ngModelChange)="waDisplayName.set($event)" placeholder="Ordário · Agendamentos" />
               </label>
               <label class="field">
                 Número exibido
                 <input type="text" [ngModel]="waDisplayPhone()" (ngModelChange)="waDisplayPhone.set($event)" placeholder="+55 41 99999-8986" />
               </label>
-              <label class="field" style="grid-column: 1 / -1;">
-                Access Token (Meta Cloud API)
-                <input
-                  type="password"
-                  [ngModel]="waAccessToken()"
-                  (ngModelChange)="waAccessToken.set($event)"
-                  [placeholder]="waStatus()?.maskedAccessToken ? 'Salvo (' + waStatus()?.maskedAccessToken + ') — deixe vazio para manter' : 'Cole o System User Token da Meta'"
-                  autocomplete="new-password"
-                />
-              </label>
             </div>
+
+            <details class="wa-advanced-box">
+              <summary>Configuração manual / System User Token (avançado)</summary>
+              <div class="wa-plat-form" style="margin-top: 12px;">
+                <label class="field">
+                  WABA ID
+                  <input type="text" [ngModel]="waWabaId()" (ngModelChange)="waWabaId.set($event)" placeholder="Ex.: 4543738792547171" />
+                </label>
+                <label class="field">
+                  Phone Number ID
+                  <input type="text" [ngModel]="waPhoneNumberId()" (ngModelChange)="waPhoneNumberId.set($event)" placeholder="Ex.: 1564129333445067" />
+                </label>
+                <label class="field" style="grid-column: 1 / -1;">
+                  Access Token (Meta Cloud API)
+                  <input
+                    type="password"
+                    [ngModel]="waAccessToken()"
+                    (ngModelChange)="waAccessToken.set($event)"
+                    [placeholder]="waStatus()?.maskedAccessToken ? 'Salvo (' + waStatus()?.maskedAccessToken + ') — deixe vazio para manter' : 'Cole o System User Token da Meta'"
+                    autocomplete="new-password"
+                  />
+                </label>
+              </div>
+            </details>
 
             <label class="check-field" style="margin: 12px 0 16px;">
               <input type="checkbox" [ngModel]="waEnabled()" (ngModelChange)="waEnabled.set($event)" />
@@ -739,6 +745,18 @@ import { PlatformService } from './services/platform.service';
       font-size: 12.5px;
       color: var(--muted);
     }
+    .wa-advanced-box {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 14px;
+      background: #f8fafc;
+    }
+    .wa-advanced-box summary {
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+    }
     .wa-plat-form {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -866,6 +884,7 @@ export class PlatformTenantsPageComponent implements OnInit {
   readonly waTestResult = signal<WhatsAppTestMessageResultDto | null>(null);
   readonly waTemplatesOverview = signal<WhatsAppTemplatesOverviewDto | null>(null);
   readonly waTemplates = signal<WhatsAppTemplateDto[]>([]);
+  private fbSdkPromise: Promise<void> | null = null;
 
   readonly suspendDrawerOpen = signal<boolean>(false);
   readonly suspendReason = signal<string>('');
@@ -1124,6 +1143,44 @@ export class PlatformTenantsPageComponent implements OnInit {
     this.waQuotaPro.set(status.quotaPro);
     this.waQuotaEscala.set(status.quotaEscala);
     this.waQuotaEnterprise.set(status.quotaEnterprise);
+    if (status.metaAppId && status.metaEmbeddedSignupConfigId) {
+      this.loadFacebookSdk(status.metaAppId).catch(() => {});
+    }
+  }
+
+  private loadFacebookSdk(appId: string): Promise<void> {
+    const win = window as unknown as {
+      FB?: { init: (cfg: Record<string, unknown>) => void };
+      fbAsyncInit?: () => void;
+    };
+    if (win.FB) {
+      win.FB.init({ appId, autoLogAppEvents: true, xfbml: true, version: 'v21.0' });
+      return Promise.resolve();
+    }
+    if (this.fbSdkPromise) {
+      return this.fbSdkPromise;
+    }
+    this.fbSdkPromise = new Promise((resolve, reject) => {
+      win.fbAsyncInit = () => {
+        win.FB?.init({ appId, autoLogAppEvents: true, xfbml: true, version: 'v21.0' });
+        resolve();
+      };
+      if (document.getElementById('facebook-jssdk')) {
+        return;
+      }
+      const script = document.createElement('script');
+      script.id = 'facebook-jssdk';
+      script.src = 'https://connect.facebook.net/pt_BR/sdk.js';
+      script.async = true;
+      script.defer = true;
+      script.crossOrigin = 'anonymous';
+      script.onerror = () => {
+        this.fbSdkPromise = null;
+        reject(new Error('Não foi possível carregar o SDK do Facebook.'));
+      };
+      document.body.appendChild(script);
+    });
+    return this.fbSdkPromise;
   }
 
   savePlan(): void {

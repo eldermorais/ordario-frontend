@@ -397,6 +397,13 @@ import { PlatformService } from './services/platform.service';
             <h3 style="margin: 0;">Templates HSM da Plataforma</h3>
             <small style="color: var(--muted);">WABA: {{ waTemplatesOverview()?.wabaId || '—' }}</small>
           </div>
+          @if (waTemplatesOverview()?.warnings?.length) {
+            <div style="margin: 14px 20px 0; padding: 10px 14px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 13px;">
+              @for (w of waTemplatesOverview()?.warnings || []; track $index) {
+                <div>{{ w }}</div>
+              }
+            </div>
+          }
           @if (waTemplates().length === 0) {
             <div class="patient-state">
               <p>Nenhum template carregado. Configure WABA/Token e clique em "Criar Templates Padrão" ou "Atualizar Status".</p>

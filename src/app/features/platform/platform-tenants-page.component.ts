@@ -317,27 +317,36 @@ import { PlatformService } from './services/platform.service';
             }
 
             <div class="wa-plat-test-box">
-              <h3 style="margin: 0 0 8px; font-size: 14px;">Enviar teste agora</h3>
-              <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-                <input
-                  type="text"
-                  [ngModel]="waTestPhone()"
-                  (ngModelChange)="waTestPhone.set($event)"
-                  placeholder="(41) 99999-8986"
-                  style="max-width: 190px;"
-                />
-                <select [ngModel]="waTestMode()" (ngModelChange)="waTestMode.set($event)" style="max-width: 190px;">
-                  <option value="TEMPLATE">Template (fora janela 24h)</option>
-                  <option value="TEXT">Mensagem simples (24h)</option>
-                </select>
-                <input
-                  type="text"
-                  [ngModel]="waTestMsg()"
-                  (ngModelChange)="waTestMsg.set($event)"
-                  placeholder="Texto opcional..."
-                  style="flex: 1; min-width: 180px;"
-                />
-                <button type="button" class="button primary" [disabled]="waBusy()" (click)="sendPlatformTestMessage()">
+              <h3 style="margin: 0 0 10px; font-size: 14px;">Enviar teste agora</h3>
+              <div class="wa-plat-test-grid">
+                <label class="field" style="margin: 0;">
+                  Telefone de destino
+                  <input
+                    type="text"
+                    [ngModel]="waTestPhone()"
+                    (ngModelChange)="waTestPhone.set($event)"
+                    placeholder="(41) 99999-8986"
+                  />
+                </label>
+                <label class="field" style="margin: 0;">
+                  Modo de envio
+                  <select [ngModel]="waTestMode()" (ngModelChange)="waTestMode.set($event)">
+                    <option value="TEMPLATE">Template (janela 24h+)</option>
+                    <option value="TEXT">Mensagem simples (24h)</option>
+                  </select>
+                </label>
+              </div>
+              <div class="wa-plat-test-actions">
+                <label class="field" style="flex: 1; margin: 0;">
+                  Mensagem (opcional)
+                  <input
+                    type="text"
+                    [ngModel]="waTestMsg()"
+                    (ngModelChange)="waTestMsg.set($event)"
+                    placeholder="Texto opcional..."
+                  />
+                </label>
+                <button type="button" class="button primary" style="min-height: 42px;" [disabled]="waBusy()" (click)="sendPlatformTestMessage()">
                   Enviar teste agora
                 </button>
               </div>
@@ -356,7 +365,6 @@ import { PlatformService } from './services/platform.service';
             </p>
             <div class="wa-quotas-grid">
               <label class="field">TRIAL<input type="number" min="0" [ngModel]="waQuotaTrial()" (ngModelChange)="waQuotaTrial.set($event)" /></label>
-              <label class="field">STARTER<input type="number" min="0" [ngModel]="waQuotaStarter()" (ngModelChange)="waQuotaStarter.set($event)" /></label>
               <label class="field">ESSENCIAL<input type="number" min="0" [ngModel]="waQuotaEssencial()" (ngModelChange)="waQuotaEssencial.set($event)" /></label>
               <label class="field">PRO<input type="number" min="0" [ngModel]="waQuotaPro()" (ngModelChange)="waQuotaPro.set($event)" /></label>
               <label class="field">ESCALA<input type="number" min="0" [ngModel]="waQuotaEscala()" (ngModelChange)="waQuotaEscala.set($event)" /></label>
@@ -702,6 +710,18 @@ import { PlatformService } from './services/platform.service';
       margin-top: 18px;
       padding-top: 16px;
       border-top: 1px solid var(--line);
+    }
+    .wa-plat-test-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .wa-plat-test-actions {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      flex-wrap: wrap;
     }
     .wa-test-note {
       margin-top: 12px;

@@ -82,12 +82,20 @@ import {
                 </div>
               </div>
 
-              <div class="wa-dual-grid">
-                <div class="wa-dual-card" [class.is-active]="isManagedActive()">
+              <div class="wa-dual-grid" role="radiogroup" aria-label="Canal oficial WhatsApp">
+                <button
+                  type="button"
+                  role="radio"
+                  class="wa-dual-card"
+                  [class.is-active]="isManagedActive()"
+                  [attr.aria-checked]="isManagedActive()"
+                  [disabled]="switchingMode() || (!isManagedActive() && !managedPlatformAvailable())"
+                  (click)="!isManagedActive() && switchActiveMode('ORDARIO_MANAGED')"
+                >
                   <div class="wa-mode-top">
                     <strong>WhatsApp Oficial do Ordário</strong>
                     @if (isManagedActive()) {
-                      <span class="badge status-1">Ativo</span>
+                      <span class="badge status-1">Em uso</span>
                     } @else {
                       <span class="wa-pill wa-pill-pro">Add-on ativo</span>
                     }
@@ -98,26 +106,32 @@ import {
                       <br />Número de envio: <strong>{{ waStatus()?.managedDisplayName || 'Ordário' }} ({{ waStatus()?.managedDisplayPhone }})</strong>
                     }
                   </p>
-                  @if (!isManagedActive()) {
-                    <button
-                      type="button"
-                      class="button primary compact"
-                      [disabled]="switchingMode() || !managedPlatformAvailable()"
-                      (click)="switchActiveMode('ORDARIO_MANAGED')"
-                    >
-                      {{ switchingMode() ? 'Alternando...' : 'Usar número do Ordário' }}
-                    </button>
-                    @if (!managedPlatformAvailable()) {
-                      <small class="field-hint">O número oficial da plataforma está sendo provisionado pelo suporte.</small>
+                  <div class="wa-dual-foot">
+                    @if (isManagedActive()) {
+                      <span class="wa-dual-state is-selected">✓ Canal selecionado</span>
+                    } @else if (managedPlatformAvailable()) {
+                      <span class="wa-dual-state">Clique para usar este canal →</span>
+                    } @else {
+                      <span class="wa-dual-state is-muted">Aguardando ativação na plataforma</span>
                     }
-                  }
-                </div>
+                  </div>
+                </button>
 
-                <div class="wa-dual-card" [class.is-active]="!isManagedActive()">
+                <button
+                  type="button"
+                  role="radio"
+                  class="wa-dual-card"
+                  [class.is-active]="!isManagedActive()"
+                  [attr.aria-checked]="!isManagedActive()"
+                  [disabled]="switchingMode()"
+                  (click)="isManagedActive() && switchActiveMode('META_CLOUD_API')"
+                >
                   <div class="wa-mode-top">
                     <strong>Número Próprio da Clínica</strong>
                     @if (!isManagedActive() && ownMetaConnected()) {
-                      <span class="badge status-1">Ativo</span>
+                      <span class="badge status-1">Em uso</span>
+                    } @else if (!isManagedActive()) {
+                      <span class="badge status-2">Selecionado</span>
                     } @else if (ownMetaConnected()) {
                       <span class="badge status-1">Conectado</span>
                     } @else {
@@ -125,22 +139,21 @@ import {
                     }
                   </div>
                   <p class="wa-dual-desc">
-                    Conecte seu próprio número WhatsApp Business via Facebook para Empresas.
-                    @if (ownMetaConnected() && isManagedActive()) {
+                    Use sua própria conta WhatsApp Business da Meta.
+                    @if (ownMetaConnected()) {
                       <br /><small>Suas credenciais próprias estão salvas e prontas.</small>
                     }
                   </p>
-                  @if (isManagedActive()) {
-                    <button
-                      type="button"
-                      class="button secondary compact"
-                      [disabled]="switchingMode()"
-                      (click)="switchActiveMode('META_CLOUD_API')"
-                    >
-                      {{ switchingMode() ? 'Alternando...' : (ownMetaConnected() ? 'Usar meu número próprio' : 'Configurar número próprio') }}
-                    </button>
-                  }
-                </div>
+                  <div class="wa-dual-foot">
+                    @if (!isManagedActive()) {
+                      <span class="wa-dual-state is-selected">✓ Canal selecionado · Configure abaixo</span>
+                    } @else if (ownMetaConnected()) {
+                      <span class="wa-dual-state">Clique para usar meu número próprio →</span>
+                    } @else {
+                      <span class="wa-dual-state">Clique para configurar abaixo →</span>
+                    }
+                  </div>
+                </button>
               </div>
 
               @if (isManagedActive()) {
@@ -1390,17 +1403,35 @@ import {
     .wa-dual-card {
       border: 1px solid var(--line);
       border-radius: 10px;
-      padding: 14px 16px;
+      padding: 16px;
       background: #fafcfb;
       display: flex;
       flex-direction: column;
       gap: 10px;
+      text-align: left;
+      width: 100%;
+      cursor: pointer;
+      transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    .wa-dual-card:hover:not(:disabled):not(.is-active) {
+      border-color: #94a3b8;
+      background: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    .wa-dual-card:disabled {
+      opacity: 0.72;
+      cursor: not-allowed;
     }
     .wa-dual-card.is-active {
-      border-color: var(--primary);
+      border: 2px solid var(--primary);
       background: #f0fdfa;
+      cursor: default;
     }
-    .wa-dual-desc { margin: 0; font-size: 13px; color: var(--muted); }
+    .wa-dual-desc { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; flex: 1; }
+    .wa-dual-foot { padding-top: 8px; border-top: 1px solid rgba(148, 163, 184, 0.25); }
+    .wa-dual-state { font-size: 12.5px; font-weight: 600; color: var(--primary); }
+    .wa-dual-state.is-selected { color: #0f766e; }
+    .wa-dual-state.is-muted { color: var(--muted); font-weight: 500; }
     .wa-managed-panel { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
     .wa-quota-track { width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
     .wa-quota-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.25s ease; }

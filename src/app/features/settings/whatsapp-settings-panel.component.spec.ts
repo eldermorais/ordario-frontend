@@ -710,7 +710,7 @@ describe('WhatsappSettingsPanelComponent', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('WhatsApp Oficial do Ordário');
     expect(text).toContain('Número Próprio da Clínica');
-    expect(text).toContain('Usar número do Ordário');
+    expect(text).toContain('Clique para usar este canal');
 
     component.receptionWhatsappValue = '(41) 98888-7777';
     component.switchActiveMode('ORDARIO_MANAGED');

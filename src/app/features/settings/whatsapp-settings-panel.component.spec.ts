@@ -724,4 +724,48 @@ describe('WhatsappSettingsPanelComponent', () => {
     expect(component.ownMetaConnected()).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Franquia mensal (2026-12)');
   });
+
+  it('should display Rascunho local instead of Aprovado when liveMetaSync is false', () => {
+    vi.spyOn(service, 'listIntegrations').mockReturnValue(of([]));
+    vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
+      providerCode: 'META_CLOUD_API',
+      enabled: false,
+      environment: 'SANDBOX',
+      planCode: 'PRO',
+      quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+      qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+      metaPlatformConfigured: true,
+      evolutionPlatformConfigured: false,
+      metaEmbeddedSignupConfigured: true,
+      qrUiEnabled: false
+    }));
+    vi.spyOn(service, 'listWhatsappTemplates').mockReturnValue(of({
+      environment: 'SANDBOX',
+      wabaId: null,
+      liveMetaSync: false,
+      warnings: [],
+      templates: [
+        {
+          id: 'sbx_1',
+          name: 'ordario_confirmacao_consulta',
+          category: 'UTILITY',
+          language: 'pt_BR',
+          status: 'APPROVED',
+          bodyText: 'Olá {{1}}.',
+          sampleValues: ['Maria'],
+          buttons: [],
+          boundFlow: 'CONFIRMATION',
+          systemDefault: true
+        }
+      ]
+    }));
+
+    const fixture = TestBed.createComponent(WhatsappSettingsPanelComponent);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Modo rascunho local');
+    expect(text).toContain('Rascunho local');
+    expect(text).not.toContain('Aprovado');
+  });
 });

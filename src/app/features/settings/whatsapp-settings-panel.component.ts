@@ -755,7 +755,7 @@ import {
                     <option value="ordario_confirmacao_consulta">Padrão (ordario_confirmacao_consulta)</option>
                   }
                   @for (tpl of templates(); track tpl.name) {
-                    <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + templateStatusLabel(tpl.status) + ')' : '' }}</option>
+                    <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + (isLiveMetaTemplates() ? templateStatusLabel(tpl.status) : 'Rascunho local') + ')' : '' }}</option>
                   }
                   @if (bindConfirmation && !hasTemplateNamed(bindConfirmation) && bindConfirmation !== 'ordario_confirmacao_consulta') {
                     <option [value]="bindConfirmation">{{ bindConfirmation }}</option>
@@ -771,7 +771,7 @@ import {
                     <option value="ordario_envio_documento">Padrão (ordario_envio_documento)</option>
                   }
                   @for (tpl of templates(); track tpl.name) {
-                    <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + templateStatusLabel(tpl.status) + ')' : '' }}</option>
+                    <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + (isLiveMetaTemplates() ? templateStatusLabel(tpl.status) : 'Rascunho local') + ')' : '' }}</option>
                   }
                   @if (bindDocument && !hasTemplateNamed(bindDocument) && bindDocument !== 'ordario_envio_documento') {
                     <option [value]="bindDocument">{{ bindDocument }}</option>
@@ -787,7 +787,7 @@ import {
                     <option value="ordario_lembrete_retorno">Padrão (ordario_lembrete_retorno)</option>
                   }
                   @for (tpl of templates(); track tpl.name) {
-                    <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + templateStatusLabel(tpl.status) + ')' : '' }}</option>
+                    <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + (isLiveMetaTemplates() ? templateStatusLabel(tpl.status) : 'Rascunho local') + ')' : '' }}</option>
                   }
                   @if (bindReturn && !hasTemplateNamed(bindReturn) && bindReturn !== 'ordario_lembrete_retorno') {
                     <option [value]="bindReturn">{{ bindReturn }}</option>
@@ -799,6 +799,11 @@ import {
           </div>
 
           <!-- Lista de Templates -->
+          @if (mode() === 'META_OFFICIAL' && !isLiveMetaTemplates() && templates().length > 0) {
+            <div class="wa-warning-box" style="margin-bottom: 12px;">
+              <strong>Modo rascunho local:</strong> estes modelos ainda não foram enviados à Meta. Ao conectar sua conta Meta acima, os templates padrão e seus rascunhos personalizados serão submetidos automaticamente para aprovação.
+            </div>
+          }
           @if (templatesOverview()?.warnings?.length) {
             <div class="wa-warning-box" style="margin-bottom: 12px;">
               <strong>Aviso ao provisionar templates na Meta:</strong>
@@ -871,14 +876,20 @@ import {
                       <td class="nowrap">{{ flowLabel(tpl.boundFlow) }}</td>
                       <td class="nowrap">
                         @if (mode() === 'META_OFFICIAL') {
-                          <span
-                            class="badge"
-                            [class.status-1]="tpl.status === 'APPROVED'"
-                            [class.status-2]="tpl.status === 'PENDING'"
-                            [class.status-4]="tpl.status === 'REJECTED' || tpl.status === 'DISABLED'"
-                          >
-                            {{ templateStatusLabel(tpl.status) }}
-                          </span>
+                          @if (isLiveMetaTemplates()) {
+                            <span
+                              class="badge"
+                              [class.status-1]="tpl.status === 'APPROVED'"
+                              [class.status-2]="tpl.status === 'PENDING'"
+                              [class.status-4]="tpl.status === 'REJECTED' || tpl.status === 'DISABLED'"
+                            >
+                              {{ templateStatusLabel(tpl.status) }}
+                            </span>
+                          } @else {
+                            <span class="badge status-2" title="Modelo salvo apenas localmente; ainda não enviado à Meta">
+                              Rascunho local
+                            </span>
+                          }
                         } @else {
                           <span class="badge status-1">Ativo no Ordário</span>
                         }
@@ -1546,6 +1557,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   readonly testMessageFeedback = signal<WhatsAppTestMessageResultDto | null>(null);
   readonly templatesOverview = signal<WhatsAppTemplatesOverviewDto | null>(null);
   readonly templates = computed(() => this.templatesOverview()?.templates ?? []);
+  readonly isLiveMetaTemplates = computed(() => Boolean(this.templatesOverview()?.liveMetaSync));
   readonly qrUiEnabled = computed(() => this.waStatus()?.qrUiEnabled ?? true);
   readonly managedAddonEnabled = computed(() => Boolean(this.waStatus()?.managedAddonEnabled));
   readonly managedPlatformAvailable = computed(() => Boolean(this.waStatus()?.managedPlatformAvailable));
@@ -1949,11 +1961,16 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
         ? (this.bindDocument || 'ordario_envio_documento')
         : (this.bindReturn || 'ordario_lembrete_retorno');
     const found = this.templates().find((t) => t.name === targetName);
-    return found?.status || 'MISSING';
+    if (!found) return 'MISSING';
+    if (this.mode() === 'META_OFFICIAL' && !this.isLiveMetaTemplates()) {
+      return 'LOCAL_DRAFT';
+    }
+    return found.status || 'MISSING';
   }
 
   readinessLabel(flow: 'CONFIRMATION' | 'DOCUMENT' | 'RETURN'): string {
     const status = this.flowReadiness(flow);
+    if (status === 'LOCAL_DRAFT') return 'Rascunho local';
     if (status === 'APPROVED') return 'Aprovado';
     if (status === 'PENDING') return 'Em análise';
     if (status === 'REJECTED') return 'Rejeitado';

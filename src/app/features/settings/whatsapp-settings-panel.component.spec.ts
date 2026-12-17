@@ -644,4 +644,128 @@ describe('WhatsappSettingsPanelComponent', () => {
       message: 'Olá, teste janela 24h'
     });
   });
+
+  it('should render dual official selector when managedAddonEnabled=true and switch active mode without losing own credentials', () => {
+    vi.spyOn(service, 'listIntegrations').mockReturnValue(of([
+      {
+        integrationType: 'WHATSAPP',
+        providerCode: 'META_CLOUD_API',
+        environment: 'PRODUCTION',
+        billingOwner: 'CLINIC_BYOC',
+        enabled: true,
+        hasSecrets: true,
+        publicConfig: { wabaId: 'own_waba', phoneNumberId: 'own_phone' },
+        maskedSecrets: {},
+        termsAccepted: true,
+        configured: true
+      }
+    ]));
+    vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
+      providerCode: 'META_CLOUD_API',
+      enabled: true,
+      environment: 'PRODUCTION',
+      planCode: 'PRO',
+      quota: { usedThisMonth: 120, monthlyLimit: 1500, remaining: 1380, usageMonth: '2026-12', percentUsed: 8 },
+      qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+      metaPlatformConfigured: true,
+      evolutionPlatformConfigured: false,
+      metaEmbeddedSignupConfigured: true,
+      qrUiEnabled: false,
+      managedAddonEnabled: true,
+      managedPlatformAvailable: true,
+      managedDisplayPhone: '+55 41 99999-8986',
+      managedDisplayName: 'Ordário · Agendamentos',
+      ownMetaConnected: true
+    }));
+    vi.spyOn(service, 'listWhatsappTemplates').mockReturnValue(of({
+      environment: 'PRODUCTION',
+      wabaId: 'own_waba',
+      liveMetaSync: true,
+      warnings: [],
+      templates: []
+    }));
+    const switchSpy = vi.spyOn(service, 'switchWhatsappActiveMode').mockReturnValue(of({
+      providerCode: 'ORDARIO_MANAGED',
+      enabled: true,
+      environment: 'PRODUCTION',
+      planCode: 'PRO',
+      quota: { usedThisMonth: 120, monthlyLimit: 1500, remaining: 1380, usageMonth: '2026-12', percentUsed: 8 },
+      qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+      metaPlatformConfigured: true,
+      evolutionPlatformConfigured: false,
+      metaEmbeddedSignupConfigured: true,
+      qrUiEnabled: false,
+      managedAddonEnabled: true,
+      managedPlatformAvailable: true,
+      managedDisplayPhone: '+55 41 99999-8986',
+      managedDisplayName: 'Ordário · Agendamentos',
+      ownMetaConnected: true,
+      receptionWhatsapp: '(41) 98888-7777'
+    }));
+
+    const fixture = TestBed.createComponent(WhatsappSettingsPanelComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('WhatsApp Oficial do Ordário');
+    expect(text).toContain('Número Próprio da Clínica');
+    expect(text).toContain('Clique para usar este canal');
+
+    component.receptionWhatsappValue = '(41) 98888-7777';
+    component.switchActiveMode('ORDARIO_MANAGED');
+    fixture.detectChanges();
+
+    expect(switchSpy).toHaveBeenCalledWith({
+      providerCode: 'ORDARIO_MANAGED',
+      receptionWhatsapp: '(41) 98888-7777'
+    });
+    expect(component.isManagedActive()).toBe(true);
+    expect(component.ownMetaConnected()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('Franquia mensal (2026-12)');
+  });
+
+  it('should display Rascunho local instead of Aprovado when liveMetaSync is false', () => {
+    vi.spyOn(service, 'listIntegrations').mockReturnValue(of([]));
+    vi.spyOn(service, 'getWhatsappStatus').mockReturnValue(of({
+      providerCode: 'META_CLOUD_API',
+      enabled: false,
+      environment: 'SANDBOX',
+      planCode: 'PRO',
+      quota: { usedThisMonth: 0, monthlyLimit: 300, remaining: 300, usageMonth: '2026-12', percentUsed: 0 },
+      qrSession: { instanceName: 'ordario_1', connectionState: 'DISCONNECTED', simulatedMode: false, webhookConfigured: false },
+      metaPlatformConfigured: true,
+      evolutionPlatformConfigured: false,
+      metaEmbeddedSignupConfigured: true,
+      qrUiEnabled: false
+    }));
+    vi.spyOn(service, 'listWhatsappTemplates').mockReturnValue(of({
+      environment: 'SANDBOX',
+      wabaId: null,
+      liveMetaSync: false,
+      warnings: [],
+      templates: [
+        {
+          id: 'sbx_1',
+          name: 'ordario_confirmacao_consulta',
+          category: 'UTILITY',
+          language: 'pt_BR',
+          status: 'APPROVED',
+          bodyText: 'Olá {{1}}.',
+          sampleValues: ['Maria'],
+          buttons: [],
+          boundFlow: 'CONFIRMATION',
+          systemDefault: true
+        }
+      ]
+    }));
+
+    const fixture = TestBed.createComponent(WhatsappSettingsPanelComponent);
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Modo rascunho local');
+    expect(text).toContain('Rascunho local');
+    expect(text).not.toContain('Aprovado');
+  });
 });

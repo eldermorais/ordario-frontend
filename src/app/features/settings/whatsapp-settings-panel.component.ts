@@ -70,6 +70,207 @@ import {
         }
 
         @if (mode() === 'META_OFFICIAL') {
+          @if (managedAddonEnabled()) {
+            <!-- Seletor Dual Oficial (Número do Ordário vs Número Próprio) -->
+            <section class="settings-card">
+              <div class="card-header-row">
+                <div>
+                  <h2>Canal Oficial WhatsApp</h2>
+                  <p class="section-desc">
+                    Alterne livremente entre o número oficial do Ordário (Add-on ativo) e o número próprio da clínica sem perder suas credenciais.
+                  </p>
+                </div>
+              </div>
+
+              <div class="wa-dual-grid" role="radiogroup" aria-label="Canal oficial WhatsApp">
+                <button
+                  type="button"
+                  role="radio"
+                  class="wa-dual-card"
+                  [class.is-active]="isManagedActive()"
+                  [attr.aria-checked]="isManagedActive()"
+                  [disabled]="switchingMode() || (!isManagedActive() && !managedPlatformAvailable())"
+                  (click)="!isManagedActive() && switchActiveMode('ORDARIO_MANAGED')"
+                >
+                  <div class="wa-mode-top">
+                    <strong>WhatsApp Oficial do Ordário</strong>
+                    @if (isManagedActive()) {
+                      <span class="badge status-1">Em uso</span>
+                    } @else {
+                      <span class="wa-pill wa-pill-pro">Add-on ativo</span>
+                    }
+                  </div>
+                  <p class="wa-dual-desc">
+                    Pronto para uso sem configurar conta na Meta.
+                    @if (waStatus()?.managedDisplayPhone) {
+                      <br />Número de envio: <strong>{{ waStatus()?.managedDisplayName || 'Ordário' }} ({{ waStatus()?.managedDisplayPhone }})</strong>
+                    }
+                  </p>
+                  <div class="wa-dual-foot">
+                    @if (isManagedActive()) {
+                      <span class="wa-dual-state is-selected">✓ Canal selecionado</span>
+                    } @else if (managedPlatformAvailable()) {
+                      <span class="wa-dual-state">Clique para usar este canal →</span>
+                    } @else {
+                      <span class="wa-dual-state is-muted">Aguardando ativação na plataforma</span>
+                    }
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  role="radio"
+                  class="wa-dual-card"
+                  [class.is-active]="!isManagedActive()"
+                  [attr.aria-checked]="!isManagedActive()"
+                  [disabled]="switchingMode()"
+                  (click)="isManagedActive() && switchActiveMode('META_CLOUD_API')"
+                >
+                  <div class="wa-mode-top">
+                    <strong>Número Próprio da Clínica</strong>
+                    @if (!isManagedActive() && ownMetaConnected()) {
+                      <span class="badge status-1">Em uso</span>
+                    } @else if (!isManagedActive()) {
+                      <span class="badge status-2">Selecionado</span>
+                    } @else if (ownMetaConnected()) {
+                      <span class="badge status-1">Conectado</span>
+                    } @else {
+                      <span class="wa-pill">API Oficial Meta</span>
+                    }
+                  </div>
+                  <p class="wa-dual-desc">
+                    Use sua própria conta WhatsApp Business da Meta.
+                    @if (ownMetaConnected()) {
+                      <br /><small>Suas credenciais próprias estão salvas e prontas.</small>
+                    }
+                  </p>
+                  <div class="wa-dual-foot">
+                    @if (!isManagedActive()) {
+                      <span class="wa-dual-state is-selected">✓ Canal selecionado · Configure abaixo</span>
+                    } @else if (ownMetaConnected()) {
+                      <span class="wa-dual-state">Clique para usar meu número próprio →</span>
+                    } @else {
+                      <span class="wa-dual-state">Clique para configurar abaixo →</span>
+                    }
+                  </div>
+                </button>
+              </div>
+
+              @if (isManagedActive()) {
+                <div class="wa-managed-panel">
+                  <div class="wa-managed-row">
+                    <label class="field" style="flex: 1; margin: 0;">
+                      WhatsApp da Recepção (para onde o paciente é direcionado se responder texto livre)
+                      <div style="display: flex; gap: 8px; margin-top: 6px;">
+                        <input
+                          type="text"
+                          [(ngModel)]="receptionWhatsappValue"
+                          name="waReceptionPhone"
+                          placeholder="(41) 99999-8888"
+                        />
+                        <button
+                          type="button"
+                          class="button secondary compact"
+                          [disabled]="switchingMode()"
+                          (click)="switchActiveMode('ORDARIO_MANAGED')"
+                        >
+                          Salvar número
+                        </button>
+                      </div>
+                    </label>
+                  </div>
+
+                  @if (waStatus()?.quota; as q) {
+                    <div class="wa-quota-box" style="margin-top: 14px;">
+                      <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
+                        <strong>Franquia mensal ({{ q.usageMonth }})</strong>
+                        <span>{{ q.usedThisMonth }} / {{ q.monthlyLimit }} envios ({{ q.percentUsed }}%)</span>
+                      </div>
+                      <div class="wa-quota-track">
+                        <div
+                          class="wa-quota-fill"
+                          [class.is-warn]="q.percentUsed >= 80 && q.percentUsed < 100"
+                          [class.is-full]="q.percentUsed >= 100"
+                          [style.width.%]="q.percentUsed > 100 ? 100 : q.percentUsed"
+                        ></div>
+                      </div>
+                      @if (q.percentUsed >= 100) {
+                        <small style="color: #b91c1c; display: block; margin-top: 6px;">
+                          Franquia mensal atingida. Solicite créditos extras ou alterne para seu número próprio.
+                        </small>
+                      } @else if (q.percentUsed >= 80) {
+                        <small style="color: #92400e; display: block; margin-top: 6px;">
+                          Você atingiu {{ q.percentUsed }}% da franquia mensal.
+                        </small>
+                      }
+                    </div>
+                  }
+
+                  <div class="wa-test-send-box">
+                    <label class="field">
+                      <span>Testar disparo real agora (WhatsApp Oficial do Ordário)</span>
+                      <div class="wa-test-mode-switch" role="group" aria-label="Tipo de envio de teste">
+                        <button
+                          type="button"
+                          class="wa-test-mode-pill"
+                          [class.active]="testMode() === 'TEMPLATE'"
+                          (click)="testMode.set('TEMPLATE')"
+                        >
+                          Template (fora da janela 24h)
+                        </button>
+                        <button
+                          type="button"
+                          class="wa-test-mode-pill"
+                          [class.active]="testMode() === 'TEXT'"
+                          (click)="testMode.set('TEXT')"
+                        >
+                          Mensagem simples (janela 24h)
+                        </button>
+                      </div>
+                      @if (testMode() === 'TEXT') {
+                        <textarea
+                          rows="2"
+                          class="wa-test-custom-msg"
+                          [ngModel]="testCustomMessage()"
+                          (ngModelChange)="testCustomMessage.set($event)"
+                          name="waManagedTestCustomMsg"
+                          placeholder="Mensagem personalizada opcional..."
+                        ></textarea>
+                      }
+                      <div class="wa-test-send-row">
+                        <input
+                          type="text"
+                          [ngModel]="testPhone()"
+                          (ngModelChange)="testPhone.set($event)"
+                          name="waManagedTestPhone"
+                          placeholder="(11) 99999-8888"
+                        />
+                        <button
+                          type="button"
+                          class="button primary compact"
+                          [disabled]="sendingTest()"
+                          (click)="sendWhatsappTestMessage()"
+                        >
+                          {{ sendingTest() ? 'Enviando...' : 'Enviar teste' }}
+                        </button>
+                      </div>
+                    </label>
+                    @if (testMessageFeedback(); as fb) {
+                      <div class="test-feedback" [class.ok]="fb.ok" [class.fail]="!fb.ok">
+                        <strong>{{ fb.ok ? 'Sucesso:' : 'Falha:' }}</strong> {{ fb.message }}
+                      </div>
+                    }
+                  </div>
+                </div>
+              }
+            </section>
+          } @else {
+            <div class="wa-addon-promo">
+              <span>Quer enviar confirmações e documentos sem precisar configurar conta na Meta? Solicite a ativação do <strong>Add-on WhatsApp Oficial do Ordário</strong> junto ao suporte.</span>
+            </div>
+          }
+
+          @if (!isManagedActive()) {
           <!-- 2A. Conexão API Oficial da Meta -->
           <section class="settings-card">
             <div class="card-header-row">
@@ -107,10 +308,13 @@ import {
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                   <button
                     type="button"
-                    class="button primary compact"
+                    class="button facebook-btn compact"
                     [disabled]="metaConnecting() || !termsAcceptedValue"
                     (click)="connectMetaEmbeddedSignup()"
                   >
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M22.675 0h-21.35c-.732 0-1.325.593-1.325 1.325v21.351c0 .731.593 1.324 1.325 1.324h11.495v-9.294h-3.128v-3.622h3.128v-2.671c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12v9.293h6.116c.73 0 1.323-.593 1.323-1.325v-21.35c0-.732-.593-1.325-1.325-1.325z"/>
+                    </svg>
                     {{
                       metaConnecting()
                         ? 'Conectando com Facebook...'
@@ -346,6 +550,7 @@ import {
               </div>
             }
           </section>
+          }
         } @else {
           <!-- 2B. Evolution API (QR Code) -->
           <section class="settings-card">
@@ -467,6 +672,7 @@ import {
         }
 
         <!-- 3. Templates HSM (Meta) / Modelos de Mensagem (Evolution) -->
+        @if (mode() !== 'META_OFFICIAL' || !isManagedActive()) {
         <section class="settings-card">
           <div class="card-header-row">
             <div>
@@ -549,7 +755,7 @@ import {
                     <option value="ordario_confirmacao_consulta">Padrão (ordario_confirmacao_consulta)</option>
                   }
                   @for (tpl of templates(); track tpl.name) {
-                    <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + templateStatusLabel(tpl.status) + ')' : '' }}</option>
+                    <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + (isLiveMetaTemplates() ? templateStatusLabel(tpl.status) : 'Rascunho local') + ')' : '' }}</option>
                   }
                   @if (bindConfirmation && !hasTemplateNamed(bindConfirmation) && bindConfirmation !== 'ordario_confirmacao_consulta') {
                     <option [value]="bindConfirmation">{{ bindConfirmation }}</option>
@@ -565,7 +771,7 @@ import {
                     <option value="ordario_envio_documento">Padrão (ordario_envio_documento)</option>
                   }
                   @for (tpl of templates(); track tpl.name) {
-                    <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + templateStatusLabel(tpl.status) + ')' : '' }}</option>
+                    <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + (isLiveMetaTemplates() ? templateStatusLabel(tpl.status) : 'Rascunho local') + ')' : '' }}</option>
                   }
                   @if (bindDocument && !hasTemplateNamed(bindDocument) && bindDocument !== 'ordario_envio_documento') {
                     <option [value]="bindDocument">{{ bindDocument }}</option>
@@ -581,7 +787,7 @@ import {
                     <option value="ordario_lembrete_retorno">Padrão (ordario_lembrete_retorno)</option>
                   }
                   @for (tpl of templates(); track tpl.name) {
-                    <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + templateStatusLabel(tpl.status) + ')' : '' }}</option>
+                    <option [value]="tpl.name">{{ tpl.name }}{{ mode() === 'META_OFFICIAL' ? ' (' + (isLiveMetaTemplates() ? templateStatusLabel(tpl.status) : 'Rascunho local') + ')' : '' }}</option>
                   }
                   @if (bindReturn && !hasTemplateNamed(bindReturn) && bindReturn !== 'ordario_lembrete_retorno') {
                     <option [value]="bindReturn">{{ bindReturn }}</option>
@@ -593,6 +799,11 @@ import {
           </div>
 
           <!-- Lista de Templates -->
+          @if (mode() === 'META_OFFICIAL' && !isLiveMetaTemplates() && templates().length > 0) {
+            <div class="wa-warning-box" style="margin-bottom: 12px;">
+              <strong>Modo rascunho local:</strong> estes modelos ainda não foram enviados à Meta. Ao conectar sua conta Meta acima, os templates padrão e seus rascunhos personalizados serão submetidos automaticamente para aprovação.
+            </div>
+          }
           @if (templatesOverview()?.warnings?.length) {
             <div class="wa-warning-box" style="margin-bottom: 12px;">
               <strong>Aviso ao provisionar templates na Meta:</strong>
@@ -665,14 +876,20 @@ import {
                       <td class="nowrap">{{ flowLabel(tpl.boundFlow) }}</td>
                       <td class="nowrap">
                         @if (mode() === 'META_OFFICIAL') {
-                          <span
-                            class="badge"
-                            [class.status-1]="tpl.status === 'APPROVED'"
-                            [class.status-2]="tpl.status === 'PENDING'"
-                            [class.status-4]="tpl.status === 'REJECTED' || tpl.status === 'DISABLED'"
-                          >
-                            {{ templateStatusLabel(tpl.status) }}
-                          </span>
+                          @if (isLiveMetaTemplates()) {
+                            <span
+                              class="badge"
+                              [class.status-1]="tpl.status === 'APPROVED'"
+                              [class.status-2]="tpl.status === 'PENDING'"
+                              [class.status-4]="tpl.status === 'REJECTED' || tpl.status === 'DISABLED'"
+                            >
+                              {{ templateStatusLabel(tpl.status) }}
+                            </span>
+                          } @else {
+                            <span class="badge status-2" title="Modelo salvo apenas localmente; ainda não enviado à Meta">
+                              Rascunho local
+                            </span>
+                          }
                         } @else {
                           <span class="badge status-1">Ativo no Ordário</span>
                         }
@@ -700,6 +917,7 @@ import {
             </div>
           }
         </section>
+        }
       </div>
 
       <!-- Drawer: Criar / Editar Template HSM ou Modelo -->
@@ -1192,6 +1410,52 @@ import {
     .wa-test-mode-hint { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
     .wa-test-custom-msg { margin-bottom: 10px; }
     .wa-test-send-row { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+    .wa-dual-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .wa-dual-card {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px;
+      background: #fafcfb;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+      width: 100%;
+      cursor: pointer;
+      transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    .wa-dual-card:hover:not(:disabled):not(.is-active) {
+      border-color: #94a3b8;
+      background: #ffffff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    .wa-dual-card:disabled {
+      opacity: 0.72;
+      cursor: not-allowed;
+    }
+    .wa-dual-card.is-active {
+      border: 2px solid var(--primary);
+      background: #f0fdfa;
+      cursor: default;
+    }
+    .wa-dual-desc { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; flex: 1; }
+    .wa-dual-foot { padding-top: 8px; border-top: 1px solid rgba(148, 163, 184, 0.25); }
+    .wa-dual-state { font-size: 12.5px; font-weight: 600; color: var(--primary); }
+    .wa-dual-state.is-selected { color: #0f766e; }
+    .wa-dual-state.is-muted { color: var(--muted); font-weight: 500; }
+    .wa-managed-panel { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .wa-quota-track { width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .wa-quota-fill { height: 100%; background: var(--primary); border-radius: 999px; transition: width 0.25s ease; }
+    .wa-quota-fill.is-warn { background: #d97706; }
+    .wa-quota-fill.is-full { background: #dc2626; }
+    .wa-addon-promo {
+      background: #f8fafc;
+      border: 1px dashed var(--line);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
     .test-feedback { margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
     .test-feedback.ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
     .test-feedback.fail { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
@@ -1275,6 +1539,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   readonly qrBusy = signal(false);
   readonly metaConnecting = signal(false);
   readonly sendingTest = signal(false);
+  readonly switchingMode = signal(false);
   readonly templatesLoading = signal(false);
   readonly templatesBusy = signal(false);
 
@@ -1292,7 +1557,12 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   readonly testMessageFeedback = signal<WhatsAppTestMessageResultDto | null>(null);
   readonly templatesOverview = signal<WhatsAppTemplatesOverviewDto | null>(null);
   readonly templates = computed(() => this.templatesOverview()?.templates ?? []);
+  readonly isLiveMetaTemplates = computed(() => Boolean(this.templatesOverview()?.liveMetaSync));
   readonly qrUiEnabled = computed(() => this.waStatus()?.qrUiEnabled ?? true);
+  readonly managedAddonEnabled = computed(() => Boolean(this.waStatus()?.managedAddonEnabled));
+  readonly managedPlatformAvailable = computed(() => Boolean(this.waStatus()?.managedPlatformAvailable));
+  readonly isManagedActive = computed(() => (this.waStatus()?.providerCode || this.savedProviderCode()) === 'ORDARIO_MANAGED');
+  readonly ownMetaConnected = computed(() => Boolean(this.waStatus()?.ownMetaConnected) || this.metaConnected());
   readonly isSavedMetaProvider = computed(() => {
     const p = this.savedProviderCode();
     return p === 'META_CLOUD_API' || p === 'META_CLOUD';
@@ -1313,6 +1583,7 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   accessTokenValue = '';
   enabledValue = false;
   termsAcceptedValue = false;
+  receptionWhatsappValue = '';
 
   bindConfirmation = '';
   bindDocument = '';
@@ -1381,6 +1652,9 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
         if (status.metaPhoneNumberId && !this.phoneNumberIdValue) {
           this.phoneNumberIdValue = status.metaPhoneNumberId;
         }
+        if (status.receptionWhatsapp && !this.receptionWhatsappValue) {
+          this.receptionWhatsappValue = status.receptionWhatsapp;
+        }
         if (status.metaEmbeddedSignupConfigured && status.metaAppId) {
           this.preloadFacebookSdk(status.metaAppId);
         }
@@ -1410,6 +1684,37 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     }
     this.mode.set(nextMode);
     this.testMessageFeedback.set(null);
+  }
+
+  switchActiveMode(providerCode: 'ORDARIO_MANAGED' | 'META_CLOUD_API'): void {
+    this.switchingMode.set(true);
+    this.testMessageFeedback.set(null);
+    this.service
+      .switchWhatsappActiveMode({
+        providerCode,
+        receptionWhatsapp: this.receptionWhatsappValue.trim() || null
+      })
+      .subscribe({
+        next: (status) => {
+          this.switchingMode.set(false);
+          this.waStatus.set(status);
+          this.savedProviderCode.set(status.providerCode);
+          this.enabled.set(status.enabled);
+          this.enabledValue = status.enabled;
+          if (status.receptionWhatsapp) {
+            this.receptionWhatsappValue = status.receptionWhatsapp;
+          }
+          this.toast.show(
+            providerCode === 'ORDARIO_MANAGED'
+              ? 'WhatsApp Oficial do Ordário ativado.'
+              : 'Canal alternado para número próprio da clínica.'
+          );
+        },
+        error: (err) => {
+          this.switchingMode.set(false);
+          this.toast.show(err?.error?.detail || 'Não foi possível alternar o canal WhatsApp.');
+        }
+      });
   }
 
   saveMetaConfig(): void {
@@ -1656,11 +1961,16 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
         ? (this.bindDocument || 'ordario_envio_documento')
         : (this.bindReturn || 'ordario_lembrete_retorno');
     const found = this.templates().find((t) => t.name === targetName);
-    return found?.status || 'MISSING';
+    if (!found) return 'MISSING';
+    if (this.mode() === 'META_OFFICIAL' && !this.isLiveMetaTemplates()) {
+      return 'LOCAL_DRAFT';
+    }
+    return found.status || 'MISSING';
   }
 
   readinessLabel(flow: 'CONFIRMATION' | 'DOCUMENT' | 'RETURN'): string {
     const status = this.flowReadiness(flow);
+    if (status === 'LOCAL_DRAFT') return 'Rascunho local';
     if (status === 'APPROVED') return 'Aprovado';
     if (status === 'PENDING') return 'Em análise';
     if (status === 'REJECTED') return 'Rejeitado';

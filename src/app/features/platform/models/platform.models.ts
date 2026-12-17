@@ -28,6 +28,11 @@ export interface PlatformClinicSummaryDto {
   showPoweredBy: boolean;
   primaryColor: string;
   createdAt: string;
+  whatsappManagedAddonEnabled?: boolean;
+  whatsappManagedQuotaOverride?: number | null;
+  whatsappManagedExtraCredits?: number;
+  whatsappManagedAddonPriceCents?: number | null;
+  whatsappManagedUsedThisMonth?: number;
 }
 
 export interface PlatformAuditLogDto {
@@ -51,6 +56,63 @@ export interface PlatformClinicPlanUpdateDto {
   maxUsers?: number;
   whiteLabelEnabled?: boolean;
   showPoweredBy?: boolean;
+  whatsappManagedAddonEnabled?: boolean;
+  whatsappManagedQuotaOverride?: number | null;
+  clearWhatsappManagedQuotaOverride?: boolean;
+  whatsappManagedExtraCredits?: number;
+  whatsappManagedAddonPriceCents?: number | null;
+}
+
+export interface PlatformWhatsAppClinicUsageDto {
+  clinicId: string;
+  clinicName: string;
+  usedCount: number;
+}
+
+export interface PlatformWhatsAppStatusDto {
+  enabled: boolean;
+  wabaId?: string | null;
+  phoneNumberId?: string | null;
+  displayPhoneNumber?: string | null;
+  displayName?: string | null;
+  hasAccessToken: boolean;
+  maskedAccessToken?: string | null;
+  templateConfirmation: string;
+  templateDocument: string;
+  templateReturn: string;
+  qualityRating?: string | null;
+  quotaTrial: number;
+  quotaStarter: number;
+  quotaEssencial: number;
+  quotaPro: number;
+  quotaEscala: number;
+  quotaEnterprise: number;
+  lastTestedAt?: string | null;
+  lastTestStatus?: string | null;
+  lastTestMessage?: string | null;
+  updatedAt?: string | null;
+  monthlyUsedCount: number;
+  topClinics: PlatformWhatsAppClinicUsageDto[];
+  metaAppId?: string | null;
+  metaEmbeddedSignupConfigId?: string | null;
+}
+
+export interface PlatformWhatsAppUpdateDto {
+  enabled?: boolean;
+  wabaId?: string | null;
+  phoneNumberId?: string | null;
+  displayPhoneNumber?: string | null;
+  displayName?: string | null;
+  accessToken?: string | null;
+  templateConfirmation?: string | null;
+  templateDocument?: string | null;
+  templateReturn?: string | null;
+  quotaTrial?: number;
+  quotaStarter?: number;
+  quotaEssencial?: number;
+  quotaPro?: number;
+  quotaEscala?: number;
+  quotaEnterprise?: number;
 }
 
 export interface PlatformAssistedAccessResponseDto {

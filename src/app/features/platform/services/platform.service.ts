@@ -8,8 +8,15 @@ import {
   PlatformClinicDetailDto,
   PlatformClinicPlanUpdateDto,
   PlatformClinicSummaryDto,
-  PlatformOverviewDto
+  PlatformOverviewDto,
+  PlatformWhatsAppStatusDto,
+  PlatformWhatsAppUpdateDto
 } from '../models/platform.models';
+import {
+  WhatsAppTemplatesOverviewDto,
+  WhatsAppTestMessageRequestDto,
+  WhatsAppTestMessageResultDto
+} from '../../settings/integrations-settings.service';
 
 @Injectable({
   providedIn: 'root'
@@ -54,5 +61,40 @@ export class PlatformService {
       `/api/platform/clinics/${id}/assisted-access`,
       reason ? { reason } : {}
     );
+  }
+
+  getPlatformWhatsApp(): Observable<PlatformWhatsAppStatusDto> {
+    return this.http.get<PlatformWhatsAppStatusDto>('/api/platform/whatsapp');
+  }
+
+  updatePlatformWhatsApp(dto: PlatformWhatsAppUpdateDto): Observable<PlatformWhatsAppStatusDto> {
+    return this.http.put<PlatformWhatsAppStatusDto>('/api/platform/whatsapp', dto);
+  }
+
+  completePlatformWhatsAppEmbeddedSignup(dto: {
+    code: string;
+    wabaId?: string | null;
+    phoneNumberId?: string | null;
+    termsAccepted: boolean;
+    coexistence: boolean;
+    redirectUri?: string | null;
+  }): Observable<PlatformWhatsAppStatusDto> {
+    return this.http.post<PlatformWhatsAppStatusDto>('/api/platform/whatsapp/embedded-signup', dto);
+  }
+
+  testPlatformWhatsAppConnection(): Observable<PlatformWhatsAppStatusDto> {
+    return this.http.post<PlatformWhatsAppStatusDto>('/api/platform/whatsapp/test-connection', {});
+  }
+
+  sendPlatformWhatsAppTestMessage(dto: WhatsAppTestMessageRequestDto): Observable<WhatsAppTestMessageResultDto> {
+    return this.http.post<WhatsAppTestMessageResultDto>('/api/platform/whatsapp/test-message', dto);
+  }
+
+  listPlatformWhatsAppTemplates(): Observable<WhatsAppTemplatesOverviewDto> {
+    return this.http.get<WhatsAppTemplatesOverviewDto>('/api/platform/whatsapp/templates');
+  }
+
+  provisionPlatformWhatsAppDefaultTemplates(): Observable<WhatsAppTemplatesOverviewDto> {
+    return this.http.post<WhatsAppTemplatesOverviewDto>('/api/platform/whatsapp/templates/provision-defaults', {});
   }
 }

@@ -129,4 +129,82 @@ describe('PlatformTenantsPageComponent', () => {
       clinicName: 'Clínica Horizonte'
     }));
   });
+
+  it('deve carregar aba WhatsApp da Plataforma, salvar configuração e enviar add-on no plano', () => {
+    component.selectTab('whatsapp');
+
+    const waReq = httpMock.expectOne('/api/platform/whatsapp');
+    expect(waReq.request.method).toBe('GET');
+    waReq.flush({
+      enabled: true,
+      wabaId: 'waba-plat-1',
+      phoneNumberId: 'phone-plat-1',
+      displayPhoneNumber: '+55 41 99999-8986',
+      displayName: 'Ordário · Agendamentos',
+      hasAccessToken: true,
+      maskedAccessToken: '••••8986',
+      templateConfirmation: 'ordario_confirmacao_consulta',
+      templateDocument: 'ordario_envio_documento',
+      templateReturn: 'ordario_lembrete_retorno',
+      qualityRating: 'GREEN',
+      quotaTrial: 100,
+      quotaStarter: 500,
+      quotaEssencial: 1000,
+      quotaPro: 1500,
+      quotaEscala: 2500,
+      quotaEnterprise: 4000,
+      monthlyUsedCount: 45,
+      topClinics: [{ clinicId: 'c1', clinicName: 'Clínica Horizonte', usedCount: 45 }]
+    });
+
+    const tplReq = httpMock.expectOne('/api/platform/whatsapp/templates');
+    tplReq.flush({
+      environment: 'PRODUCTION',
+      wabaId: 'waba-plat-1',
+      liveMetaSync: true,
+      templates: []
+    });
+
+    component.waQuotaPro.set(1800);
+    component.savePlatformWhatsApp();
+
+    const putWaReq = httpMock.expectOne('/api/platform/whatsapp');
+    expect(putWaReq.request.method).toBe('PUT');
+    expect(putWaReq.request.body.quotaPro).toBe(1800);
+    putWaReq.flush({
+      enabled: true,
+      wabaId: 'waba-plat-1',
+      phoneNumberId: 'phone-plat-1',
+      hasAccessToken: true,
+      templateConfirmation: 'ordario_confirmacao_consulta',
+      templateDocument: 'ordario_envio_documento',
+      templateReturn: 'ordario_lembrete_retorno',
+      quotaTrial: 100,
+      quotaStarter: 500,
+      quotaEssencial: 1000,
+      quotaPro: 1800,
+      quotaEscala: 2500,
+      quotaEnterprise: 4000,
+      monthlyUsedCount: 45,
+      topClinics: []
+    });
+
+    component.selectTab('clinics');
+    component.openManageDrawer(mockClinic);
+    httpMock.expectOne('/api/platform/clinics/c1').flush({ clinic: mockClinic, auditLogs: [] });
+
+    component.editWaAddonEnabled.set(true);
+    component.addWaExtraCredits(500);
+    component.savePlan();
+
+    const planReq = httpMock.expectOne('/api/platform/clinics/c1/plan');
+    expect(planReq.request.body.whatsappManagedAddonEnabled).toBe(true);
+    expect(planReq.request.body.whatsappManagedExtraCredits).toBe(500);
+    planReq.flush({ ...mockClinic, whatsappManagedAddonEnabled: true, whatsappManagedExtraCredits: 500 });
+
+    httpMock.expectOne('/api/platform/overview').flush({
+      totalClinics: 1, activeClinics: 1, trialClinics: 0, suspendedClinics: 0, totalUsers: 8, totalPatients: 40
+    });
+    httpMock.expectOne('/api/platform/clinics').flush([mockClinic]);
+  });
 });

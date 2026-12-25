@@ -89,4 +89,133 @@ describe('ManagerialFinancePanelComponent', () => {
     expect(dreSpy).toHaveBeenCalled();
     expect(comp.dre()?.operatingResultCents).toBe(150000);
   });
+
+  it('should generate batch payouts and apply manual adjustment on draft statement', () => {
+    vi.spyOn(service, 'listRules').mockReturnValue(of([]));
+    vi.spyOn(service, 'listStatements').mockReturnValue(of([]));
+    vi.spyOn(service, 'listCategories').mockReturnValue(of([]));
+    vi.spyOn(service, 'listExpenses').mockReturnValue(of([]));
+
+    const draftStatement = {
+      id: 'st-1',
+      doctorId: 'doc-1',
+      doctorName: 'Dra. Helena',
+      unitName: 'Centro',
+      periodStart: '2026-12-01',
+      periodEnd: '2026-12-25',
+      grossCollectedCents: 20000,
+      deductionsCents: 0,
+      adjustmentsCents: 0,
+      netPayoutCents: 12000,
+      status: 'DRAFT' as const,
+      createdBy: 'Admin',
+      createdAt: '2026-12-25T10:00:00Z',
+      items: [],
+      adjustments: []
+    };
+
+    const batchSpy = vi.spyOn(service, 'generateBatch').mockReturnValue(of({
+      generatedCount: 1,
+      skippedCount: 0,
+      statements: [draftStatement],
+      skippedDoctors: []
+    }));
+
+    const adjSpy = vi.spyOn(service, 'addAdjustment').mockReturnValue(of({
+      ...draftStatement,
+      adjustmentsCents: -2000,
+      netPayoutCents: 10000
+    }));
+
+    const fixture = TestBed.createComponent(ManagerialFinancePanelComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    comp.generateBatch();
+    expect(batchSpy).toHaveBeenCalled();
+    expect(comp.statements().length).toBe(1);
+
+    comp.openStatementDetail(draftStatement);
+    comp.newAdj = { adjustmentType: 'ADVANCE', description: 'Vale' };
+    comp.newAdjReais = 20;
+    comp.addAdjustment(draftStatement);
+    expect(adjSpy).toHaveBeenCalledWith('st-1', {
+      adjustmentType: 'ADVANCE',
+      description: 'Vale',
+      amountCents: -2000
+    });
+    expect(comp.selectedStatement()?.netPayoutCents).toBe(10000);
+  });
+
+  it('should remove adjustment, approve with payable expense, and notify doctor', () => {
+    vi.spyOn(service, 'listRules').mockReturnValue(of([]));
+    vi.spyOn(service, 'listStatements').mockReturnValue(of([]));
+    vi.spyOn(service, 'listCategories').mockReturnValue(of([]));
+    vi.spyOn(service, 'listExpenses').mockReturnValue(of([]));
+
+    const draftStatement = {
+      id: 'st-2',
+      doctorId: 'doc-1',
+      doctorName: 'Dra. Helena',
+      unitName: 'Centro',
+      periodStart: '2026-12-01',
+      periodEnd: '2026-12-25',
+      grossCollectedCents: 20000,
+      deductionsCents: 0,
+      adjustmentsCents: -2000,
+      netPayoutCents: 10000,
+      status: 'DRAFT' as const,
+      createdBy: 'Admin',
+      createdAt: '2026-12-25T10:00:00Z',
+      items: [],
+      adjustments: [{
+        id: 'adj-1',
+        adjustmentType: 'ADVANCE' as const,
+        description: 'Vale',
+        amountCents: -2000,
+        createdBy: 'Admin',
+        createdAt: '2026-12-25T10:00:00Z'
+      }]
+    };
+
+    const removeAdjSpy = vi.spyOn(service, 'removeAdjustment').mockReturnValue(of({
+      ...draftStatement,
+      adjustmentsCents: 0,
+      netPayoutCents: 12000,
+      adjustments: []
+    }));
+    const approveSpy = vi.spyOn(service, 'approveStatement').mockReturnValue(of({
+      ...draftStatement,
+      adjustmentsCents: 0,
+      netPayoutCents: 12000,
+      status: 'APPROVED',
+      payableExpenseId: 'exp-99'
+    }));
+    const notifySpy = vi.spyOn(service, 'notifyStatement').mockReturnValue(of({
+      channel: 'EMAIL',
+      destination: 'helena@clinica.com',
+      message: 'Demonstrativo enviado por e-mail.'
+    }));
+
+    const fixture = TestBed.createComponent(ManagerialFinancePanelComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    comp.openStatementDetail(draftStatement);
+    comp.removeAdjustment(draftStatement, 'adj-1');
+    expect(removeAdjSpy).toHaveBeenCalledWith('st-2', 'adj-1');
+    expect(comp.selectedStatement()?.netPayoutCents).toBe(12000);
+
+    comp.approveCreatePayable = true;
+    comp.approveDueDate = '2026-12-30';
+    comp.approveStatement(comp.selectedStatement()!);
+    expect(approveSpy).toHaveBeenCalledWith('st-2', {
+      createPayableExpense: true,
+      dueDate: '2026-12-30'
+    });
+    expect(comp.selectedStatement()?.status).toBe('APPROVED');
+
+    comp.notifyStatement(comp.selectedStatement()!, 'EMAIL');
+    expect(notifySpy).toHaveBeenCalledWith('st-2', 'EMAIL');
+  });
 });

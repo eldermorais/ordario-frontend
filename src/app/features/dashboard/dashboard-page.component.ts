@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { DashboardService } from './services/dashboard.service';
 import { AgendaService } from '../agenda/services/agenda.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -31,6 +32,9 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
           <p>Visão executiva da operação, finanças e continuidade de cuidado.</p>
         </div>
         <div class="heading-actions">
+          <button type="button" class="button" id="dashboard-goals-btn" (click)="openGoalDrawer()">
+            Metas do mês
+          </button>
           <button type="button" class="button" id="dashboard-refresh" (click)="refresh()">
             Atualizar dados
           </button>
@@ -155,6 +159,121 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
         </section>
       } @else if (data(); as d) {
         <section class="dashboard-page">
+          <!-- Alertas Acionáveis ("Atenção imediata") -->
+          @if (hasAlerts()) {
+            <section class="dashboard-section" style="margin-bottom: 24px;" aria-label="Alertas acionáveis">
+              <div class="dashboard-section-title">
+                <div>
+                  <span class="eyebrow">ATENÇÃO IMEDIATA</span>
+                  <h2>Pendências com impacto direto no caixa</h2>
+                </div>
+                <p>Clique em um cartão para agir diretamente</p>
+              </div>
+
+              <div class="dashboard-grid financial">
+                @if ((d.alerts?.unchargedAppointmentsCount ?? 0) > 0) {
+                  <button type="button" class="dashboard-card" data-dashboard-alert="uncharged" (click)="navigateToAlert('uncharged')">
+                    <span>Consultas finalizadas sem cobrança</span>
+                    <strong>{{ d.alerts!.unchargedAppointmentsCount }}</strong>
+                    <small>Estimativa: {{ formatMoney(d.alerts!.unchargedEstimatedCents) }} · Faturar agora</small>
+                  </button>
+                }
+
+                @if ((d.alerts?.overduePayablesCount ?? 0) > 0 || (d.alerts?.payablesDueNext7DaysCount ?? 0) > 0) {
+                  <button type="button" class="dashboard-card" data-dashboard-alert="payables" (click)="navigateToAlert('payables')">
+                    <span>Contas a pagar (vencidas / 7 dias)</span>
+                    <strong>{{ (d.alerts!.overduePayablesCount) + (d.alerts!.payablesDueNext7DaysCount) }}</strong>
+                    <small>
+                      @if (d.alerts!.overduePayablesCount > 0) {
+                        {{ d.alerts!.overduePayablesCount }} vencida(s) ({{ formatMoney(d.alerts!.overduePayablesCents) }}) ·
+                      }
+                      Próx. 7d: {{ formatMoney(d.alerts!.payablesDueNext7DaysCents) }}
+                    </small>
+                  </button>
+                }
+
+                @if ((d.alerts?.openDisallowancesCount ?? 0) > 0) {
+                  <button type="button" class="dashboard-card" data-dashboard-alert="disallowances" (click)="navigateToAlert('disallowances')">
+                    <span>Glosas TISS em aberto</span>
+                    <strong>{{ d.alerts!.openDisallowancesCount }}</strong>
+                    <small>{{ formatMoney(d.alerts!.openDisallowancesCents) }} aguardando recurso</small>
+                  </button>
+                }
+
+                @if ((d.alerts?.overdueReturnsCount ?? 0) > 0) {
+                  <button type="button" class="dashboard-card" data-dashboard-alert="returns" (click)="navigateToAlert('returns')">
+                    <span>Retornos atrasados</span>
+                    <strong>{{ d.alerts!.overdueReturnsCount }}</strong>
+                    <small>Reativar pacientes na fila de retornos</small>
+                  </button>
+                }
+              </div>
+            </section>
+          }
+
+          <!-- Meta do Mês e Projeção -->
+          @if (d.monthlyGoal; as goal) {
+            <section class="dashboard-section" style="margin-bottom: 24px;" aria-label="Meta do mês">
+              <div class="dashboard-section-title">
+                <div>
+                  <span class="eyebrow">METAS DO MÊS ({{ goal.yearMonth }})</span>
+                  <h2>Acompanhamento e projeção de fechamento</h2>
+                </div>
+                <button type="button" class="button compact" (click)="openGoalDrawer()">
+                  {{ goal.configured ? 'Editar meta' : 'Definir meta do mês' }}
+                </button>
+              </div>
+
+              @if (!goal.configured) {
+                <div class="dashboard-card static" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+                  <div>
+                    <span>Nenhuma meta definida para {{ goal.yearMonth }}</span>
+                    <small style="display: block; margin-top: 4px;">
+                      Receita acumulada no mês: <strong>{{ formatMoney(goal.currentMonthRevenueCents) }}</strong> ·
+                      Projeção atual (dia {{ goal.daysElapsed }}/{{ goal.daysInMonth }}): <strong>{{ formatMoney(goal.projectedMonthRevenueCents) }}</strong>
+                    </small>
+                  </div>
+                  <button type="button" class="button primary compact" (click)="openGoalDrawer()">
+                    Definir meta do mês
+                  </button>
+                </div>
+              } @else {
+                <div class="dashboard-grid financial" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+                  <div class="dashboard-card static">
+                    <span>Receita do mês vs. meta</span>
+                    <strong>{{ formatMoney(goal.currentMonthRevenueCents) }}</strong>
+                    <small>Meta: {{ formatMoney(goal.revenueGoalCents) }} ({{ formatPercent(goal.revenueProgressPercent) }})</small>
+                    <div style="margin-top: 8px; height: 8px; background: var(--line); border-radius: 999px; overflow: hidden;">
+                      <div [style.width.%]="goalProgressBarPercent(goal.revenueProgressPercent)" style="height: 100%; background: var(--primary);"></div>
+                    </div>
+                  </div>
+
+                  <div class="dashboard-card static">
+                    <span>Projeção de fechamento</span>
+                    <strong>{{ formatMoney(goal.projectedMonthRevenueCents) }}</strong>
+                    <small>Ritmo atual · Dia {{ goal.daysElapsed }} de {{ goal.daysInMonth }}</small>
+                  </div>
+
+                  @if (goal.finishedAppointmentsGoal) {
+                    <div class="dashboard-card static">
+                      <span>Atendimentos no mês</span>
+                      <strong>{{ goal.currentMonthFinished }} / {{ goal.finishedAppointmentsGoal }}</strong>
+                      <small>Meta de consultas finalizadas</small>
+                    </div>
+                  }
+
+                  @if (goal.maxNoshowPercent !== null && goal.maxNoshowPercent !== undefined) {
+                    <div class="dashboard-card static">
+                      <span>Taxa de faltas no mês</span>
+                      <strong>{{ formatPercent(goal.currentMonthAbsenceRate) }}</strong>
+                      <small>Limite desejado: até {{ formatPercent(goal.maxNoshowPercent) }}</small>
+                    </div>
+                  }
+                </div>
+              }
+            </section>
+          }
+
           <!-- Grade Operacional -->
           <div class="dashboard-grid operational" aria-label="Indicadores operacionais">
             <button type="button" class="dashboard-card" data-dashboard-detail="total" (click)="openDetail('total', 'Consultas previstas')">
@@ -419,6 +538,50 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
           </div>
         </app-drawer>
       }
+
+      <!-- Drawer de Metas Mensais -->
+      @if (isGoalDrawerOpen()) {
+        <app-drawer
+          [isOpen]="isGoalDrawerOpen()"
+          title="Metas do mês"
+          kicker="GESTÃO E INDICADORES"
+          width="460px"
+          (closed)="closeGoalDrawer()"
+        >
+          <form class="panel-body" (ngSubmit)="saveGoal()" style="display: flex; flex-direction: column; gap: 14px;">
+            <p class="info-note" style="margin: 0;">
+              Defina os objetivos para acompanhar o ritmo de faturamento e ocupação no painel.
+            </p>
+
+            <label class="field">
+              Mês de referência *
+              <input type="month" [(ngModel)]="goalForm.yearMonth" name="goalYearMonth" required />
+            </label>
+
+            <label class="field">
+              Meta de receita líquida (R$) *
+              <input type="number" [(ngModel)]="goalForm.revenueGoalReais" name="goalRevenue" min="0" step="100" required />
+            </label>
+
+            <label class="field">
+              Meta de atendimentos finalizados (opcional)
+              <input type="number" [(ngModel)]="goalForm.finishedAppointmentsGoal" name="goalFinished" min="0" step="1" />
+            </label>
+
+            <label class="field">
+              Limite máximo de faltas (%) (opcional)
+              <input type="number" [(ngModel)]="goalForm.maxNoshowPercent" name="goalNoshow" min="0" max="100" step="0.5" />
+            </label>
+
+            <div class="panel-footer" style="display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line);">
+              <button type="button" class="button" (click)="closeGoalDrawer()">Cancelar</button>
+              <button type="submit" class="button primary" [disabled]="savingGoal()">
+                {{ savingGoal() ? 'Salvando...' : 'Salvar meta' }}
+              </button>
+            </div>
+          </form>
+        </app-drawer>
+      }
     }
   `
 })
@@ -428,6 +591,7 @@ export class DashboardPageComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly contextService = inject(ClinicContextService);
   private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
 
   readonly data = signal<DashboardResponseDto | null>(null);
   readonly professionals = signal<ProfessionalResponseDto[]>([]);
@@ -448,6 +612,28 @@ export class DashboardPageComponent implements OnInit {
   readonly isDetailOpen = signal<boolean>(false);
   detailTitle = '';
   readonly detailRows = signal<{ label: string; value: string }[]>([]);
+
+  // Goal Drawer
+  readonly isGoalDrawerOpen = signal<boolean>(false);
+  readonly savingGoal = signal<boolean>(false);
+  goalForm = {
+    yearMonth: new Date().toISOString().slice(0, 7),
+    revenueGoalReais: 0,
+    finishedAppointmentsGoal: null as number | null,
+    maxNoshowPercent: null as number | null
+  };
+
+  readonly hasAlerts = computed(() => {
+    const a = this.data()?.alerts;
+    if (!a) return false;
+    return (
+      a.unchargedAppointmentsCount > 0 ||
+      a.overduePayablesCount > 0 ||
+      a.payablesDueNext7DaysCount > 0 ||
+      a.openDisallowancesCount > 0 ||
+      a.overdueReturnsCount > 0
+    );
+  });
 
   readonly isAdmin = computed(() => {
     const user = this.authService.currentUser();
@@ -649,6 +835,67 @@ export class DashboardPageComponent implements OnInit {
 
   closeDetail(): void {
     this.isDetailOpen.set(false);
+  }
+
+  openGoalDrawer(): void {
+    const goal = this.data()?.monthlyGoal;
+    const ym = goal?.yearMonth || new Date().toISOString().slice(0, 7);
+    this.goalForm = {
+      yearMonth: ym,
+      revenueGoalReais: goal?.revenueGoalCents ? Math.round(goal.revenueGoalCents / 100) : 0,
+      finishedAppointmentsGoal: goal?.finishedAppointmentsGoal ?? null,
+      maxNoshowPercent: goal?.maxNoshowPercent ?? null
+    };
+    this.isGoalDrawerOpen.set(true);
+  }
+
+  closeGoalDrawer(): void {
+    this.isGoalDrawerOpen.set(false);
+  }
+
+  saveGoal(): void {
+    this.savingGoal.set(true);
+    const unitId = this.filterUnit !== 'all' ? this.filterUnit : null;
+    this.dashboardService.saveMonthlyGoal({
+      unitId,
+      yearMonth: this.goalForm.yearMonth,
+      revenueGoalCents: Math.round((this.goalForm.revenueGoalReais || 0) * 100),
+      finishedAppointmentsGoal: this.goalForm.finishedAppointmentsGoal,
+      maxNoshowPercent: this.goalForm.maxNoshowPercent
+    }).subscribe({
+      next: () => {
+        this.savingGoal.set(false);
+        this.closeGoalDrawer();
+        this.toast.show('Meta mensal salva com sucesso.');
+        this.loadDashboard();
+      },
+      error: (err) => {
+        this.savingGoal.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao salvar meta mensal.');
+      }
+    });
+  }
+
+  navigateToAlert(kind: 'uncharged' | 'payables' | 'disallowances' | 'returns'): void {
+    switch (kind) {
+      case 'uncharged':
+        this.router.navigate(['/financeiro'], { queryParams: { tab: 'charges', status: 'UNBILLED' } });
+        break;
+      case 'payables':
+        this.router.navigate(['/financeiro'], { queryParams: { tab: 'managerial', subtab: 'expenses' } });
+        break;
+      case 'disallowances':
+        this.router.navigate(['/financeiro'], { queryParams: { tab: 'tiss' } });
+        break;
+      case 'returns':
+        this.router.navigate(['/retornos']);
+        break;
+    }
+  }
+
+  goalProgressBarPercent(val?: number | null): number {
+    if (!val || val <= 0) return 0;
+    return Math.min(100, Math.max(0, Math.round(val)));
   }
 
   formatMoney(cents?: number): string {

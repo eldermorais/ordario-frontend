@@ -3,7 +3,10 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 export type CommissionCalculationMode = 'PERCENTAGE' | 'FIXED_CENTS';
+export type CommissionBillingSource = 'ALL' | 'PRIVATE' | 'INSURANCE';
+export type CommissionBasisMode = 'CASH' | 'ACCRUAL';
 export type PayoutStatementStatus = 'DRAFT' | 'APPROVED' | 'PAID' | 'CANCELLED';
+export type PayoutAdjustmentType = 'BONUS' | 'DEDUCTION' | 'ADVANCE' | 'ROOM_FEE' | 'DISALLOWANCE_CLAWBACK';
 export type PayableExpenseStatus = 'OPEN' | 'PAID' | 'CANCELLED';
 
 export interface CommissionRuleDto {
@@ -12,12 +15,38 @@ export interface CommissionRuleDto {
   doctorName: string;
   procedureId?: string | null;
   procedureName: string;
+  billingSource?: CommissionBillingSource;
+  insurerId?: string | null;
+  insurerName?: string | null;
+  basisMode?: CommissionBasisMode;
   calculationMode: CommissionCalculationMode;
   percentageValue?: number | null;
   fixedCents?: number | null;
   deductCardFeePercent: number;
   deductTaxPercent: number;
   active: boolean;
+  createdAt: string;
+}
+
+export interface PayoutItemDto {
+  id: string;
+  paymentId?: string | null;
+  chargeId?: string | null;
+  serviceDate: string;
+  patientName: string;
+  procedureName: string;
+  collectedCents: number;
+  deductionCents: number;
+  payoutCents: number;
+  ruleSummary: string;
+}
+
+export interface PayoutAdjustmentDto {
+  id: string;
+  adjustmentType: PayoutAdjustmentType;
+  description: string;
+  amountCents: number;
+  createdBy: string;
   createdAt: string;
 }
 
@@ -31,13 +60,32 @@ export interface PayoutStatementDto {
   periodEnd: string;
   grossCollectedCents: number;
   deductionsCents: number;
+  adjustmentsCents?: number;
   netPayoutCents: number;
   status: PayoutStatementStatus;
+  approvedAt?: string | null;
+  approvedBy?: string | null;
+  payableExpenseId?: string | null;
   paidAt?: string | null;
   paymentMethod?: string | null;
   paymentNote?: string | null;
   createdBy: string;
   createdAt: string;
+  items?: PayoutItemDto[];
+  adjustments?: PayoutAdjustmentDto[];
+}
+
+export interface BatchPayoutResultDto {
+  generatedCount: number;
+  skippedCount: number;
+  statements: PayoutStatementDto[];
+  skippedDoctors: string[];
+}
+
+export interface NotifyPayoutResultDto {
+  channel: string;
+  destination: string;
+  message: string;
 }
 
 export interface ExpenseCategoryDto {
@@ -94,6 +142,9 @@ export class ManagerialFinanceService {
   createRule(dto: {
     doctorId?: string | null;
     procedureId?: string | null;
+    billingSource?: CommissionBillingSource;
+    insurerId?: string | null;
+    basisMode?: CommissionBasisMode;
     calculationMode: CommissionCalculationMode;
     percentageValue?: number;
     fixedCents?: number;
@@ -111,16 +162,48 @@ export class ManagerialFinanceService {
     return this.http.get<PayoutStatementDto[]>('/api/finance/payouts');
   }
 
+  listMyStatements(): Observable<PayoutStatementDto[]> {
+    return this.http.get<PayoutStatementDto[]>('/api/finance/payouts/my');
+  }
+
   generateStatement(dto: { doctorId: string; unitId?: string | null; periodStart: string; periodEnd: string }): Observable<PayoutStatementDto> {
     return this.http.post<PayoutStatementDto>('/api/finance/payouts/generate', dto);
   }
 
-  approveStatement(id: string): Observable<PayoutStatementDto> {
-    return this.http.post<PayoutStatementDto>(`/api/finance/payouts/${id}/approve`, {});
+  generateBatch(dto: { unitId?: string | null; periodStart: string; periodEnd: string }): Observable<BatchPayoutResultDto> {
+    return this.http.post<BatchPayoutResultDto>('/api/finance/payouts/generate-batch', dto);
+  }
+
+  addAdjustment(statementId: string, dto: {
+    adjustmentType: PayoutAdjustmentType;
+    description: string;
+    amountCents: number;
+  }): Observable<PayoutStatementDto> {
+    return this.http.post<PayoutStatementDto>(`/api/finance/payouts/${statementId}/adjustments`, dto);
+  }
+
+  removeAdjustment(statementId: string, adjustmentId: string): Observable<PayoutStatementDto> {
+    return this.http.delete<PayoutStatementDto>(`/api/finance/payouts/${statementId}/adjustments/${adjustmentId}`);
+  }
+
+  approveStatement(id: string, dto?: { createPayableExpense?: boolean; dueDate?: string | null }): Observable<PayoutStatementDto> {
+    return this.http.post<PayoutStatementDto>(`/api/finance/payouts/${id}/approve`, dto ?? {});
   }
 
   payStatement(id: string, paymentMethod: string, paymentNote?: string): Observable<PayoutStatementDto> {
     return this.http.post<PayoutStatementDto>(`/api/finance/payouts/${id}/pay`, { paymentMethod, paymentNote });
+  }
+
+  downloadPayoutPdf(id: string): Observable<Blob> {
+    return this.http.get(`/api/finance/payouts/${id}/pdf`, { responseType: 'blob' });
+  }
+
+  downloadMyPayoutPdf(id: string): Observable<Blob> {
+    return this.http.get(`/api/finance/payouts/my/${id}/pdf`, { responseType: 'blob' });
+  }
+
+  notifyStatement(id: string, channel: 'EMAIL' | 'WHATSAPP'): Observable<NotifyPayoutResultDto> {
+    return this.http.post<NotifyPayoutResultDto>(`/api/finance/payouts/${id}/notify`, { channel });
   }
 
   listCategories(): Observable<ExpenseCategoryDto[]> {

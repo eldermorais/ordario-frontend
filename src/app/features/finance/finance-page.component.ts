@@ -254,7 +254,7 @@ interface FinanceTableRow {
         <app-fiscal-invoices-panel [charges]="allCharges()" />
       -->
       } @else if (activeTab() === 'managerial' && auth.isAdmin()) {
-        <app-managerial-finance-panel [unitId]="context.selectedUnitId()" />
+        <app-managerial-finance-panel [unitId]="context.selectedUnitId()" [initialSubTab]="managerialSubTab()" />
       } @else {
       <!-- Filtros Administrativos -->
       <section class="finance-filter-card" aria-label="Filtros financeiros">
@@ -480,6 +480,7 @@ export class FinancePageComponent implements OnInit {
 
   readonly nfseEnabled = signal(false);
   readonly activeTab = signal<'charges' | 'cash-register' | 'tiss' | 'invoices' | 'managerial'>('charges');
+  readonly managerialSubTab = signal<'payouts' | 'expenses' | 'dre' | null>(null);
   readonly metrics = signal<FinanceMetricsDto | null>(null);
   readonly allRows = signal<FinanceTableRow[]>([]);
   readonly allCharges = computed(() =>
@@ -528,10 +529,19 @@ export class FinancePageComponent implements OnInit {
     //   error: () => this.nfseEnabled.set(false)
     // });
 
-    // Ler ?patient= da rota se vier do botão na ficha do paciente
+    // Ler ?patient=, ?tab=, ?subtab= e ?status= da rota
     this.route.queryParams.subscribe((params) => {
       if (params['patient']) {
         this.searchPatient = params['patient'];
+      }
+      if (params['tab'] && ['charges', 'cash-register', 'tiss', 'managerial'].includes(params['tab'])) {
+        this.activeTab.set(params['tab']);
+      }
+      if (params['subtab'] && ['payouts', 'expenses', 'dre'].includes(params['subtab'])) {
+        this.managerialSubTab.set(params['subtab']);
+      }
+      if (params['status']) {
+        this.filterStatus = params['status'] === 'UNCHARGED' ? 'UNBILLED' : params['status'];
       }
       this.hasInitialized = true;
       this.loadData();

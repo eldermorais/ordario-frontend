@@ -134,7 +134,8 @@ export class SidebarComponent {
         { label: 'Agenda', icon: 'calendar', route: '/agenda' },
         { label: 'Pacientes', icon: 'users', route: '/pacientes' },
         { label: 'Confirmações', icon: 'clock', route: '/confirmacoes' },
-        { label: 'Documentos', icon: 'document', route: '/documentos' }
+        { label: 'Documentos', icon: 'document', route: '/documentos' },
+        { label: 'Meus Repasses', icon: 'wallet', route: '/meus-repasses' }
       ];
     }
 

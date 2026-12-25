@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { DashboardResponseDto } from '../../../models/dashboard.models';
+import { DashboardResponseDto, MonthlyGoalDto } from '../../../models/dashboard.models';
 
 @Injectable({
   providedIn: 'root'
@@ -26,6 +26,23 @@ export class DashboardService {
     if (filters?.to) params = params.set('to', filters.to);
 
     return this.http.get<DashboardResponseDto>('/api/dashboard', { params });
+  }
+
+  getMonthlyGoal(yearMonth?: string, unitId?: string): Observable<MonthlyGoalDto> {
+    let params = new HttpParams();
+    if (yearMonth) params = params.set('yearMonth', yearMonth);
+    if (unitId && unitId !== 'all') params = params.set('unitId', unitId);
+    return this.http.get<MonthlyGoalDto>('/api/dashboard/goals', { params });
+  }
+
+  saveMonthlyGoal(dto: {
+    unitId?: string | null;
+    yearMonth: string;
+    revenueGoalCents: number;
+    finishedAppointmentsGoal?: number | null;
+    maxNoshowPercent?: number | null;
+  }): Observable<MonthlyGoalDto> {
+    return this.http.put<MonthlyGoalDto>('/api/dashboard/goals', dto);
   }
 
   exportCsv(filters?: {

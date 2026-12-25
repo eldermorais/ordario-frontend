@@ -111,6 +111,12 @@ export const routes: Routes = [
       import('./features/finance/finance-page.component').then((m) => m.FinancePageComponent)
   },
   {
+    path: 'meus-repasses',
+    canActivate: [authGuard, roleGuard(['DOCTOR'])],
+    loadComponent: () =>
+      import('./features/finance/my-payouts-page.component').then((m) => m.MyPayoutsPageComponent)
+  },
+  {
     path: 'usuarios',
     canActivate: [authGuard, roleGuard(['ADMIN'])],
     loadComponent: () =>

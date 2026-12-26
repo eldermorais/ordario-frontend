@@ -160,6 +160,11 @@ export class QuotesPackagesService {
     return this.http.get<SessionPackageDto[]>('/api/finance/packages', { params });
   }
 
+  listActivePackagesByPatient(patientId: string): Observable<SessionPackageDto[]> {
+    const params = new HttpParams().set('patientId', patientId);
+    return this.http.get<SessionPackageDto[]>('/api/finance/packages/active', { params });
+  }
+
   createPackage(payload: SessionPackageCreateRequestDto): Observable<SessionPackageDto> {
     return this.http.post<SessionPackageDto>('/api/finance/packages', payload);
   }

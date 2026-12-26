@@ -5,6 +5,7 @@ import { DrawerComponent } from '../../../shared/components/drawer/drawer.compon
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { AgendaService } from '../services/agenda.service';
 import { PatientsService } from '../../patients/services/patients.service';
+import { QuotesPackagesService, SessionPackageDto } from '../../finance/services/quotes-packages.service';
 import { ClinicContextService } from '../../../core/context/clinic-context.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { DialogService } from '../../../core/services/dialog.service';
@@ -124,6 +125,21 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
             <p class="field-hint" style="margin-top: -12px; margin-bottom: 16px; color: var(--muted); font-size: 13px;">
               {{ combinationFeedback() }}
             </p>
+          }
+
+          <!-- Pacote de Sessões Ativo -->
+          @if (activePackages().length > 0) {
+            <label class="field" for="booking-package">
+              Vincular a pacote de sessões ativo (opcional)
+              <select id="booking-package" formControlName="sessionPackageId">
+                <option value="">Avulso (não vincular a pacote)</option>
+                @for (pkg of activePackages(); track pkg.id) {
+                  <option [value]="pkg.id">
+                    {{ pkg.name }} ({{ pkg.usedSessions }}/{{ pkg.totalSessions }} sessões usadas)
+                  </option>
+                }
+              </select>
+            </label>
           }
 
           <!-- Data e Duração -->
@@ -262,6 +278,7 @@ import { formatLocalDate } from '../../../shared/utils/date-utils';
 export class AppointmentFormDrawerComponent {
   private readonly agendaService = inject(AgendaService);
   private readonly patientsService = inject(PatientsService);
+  private readonly quotesPackagesService = inject(QuotesPackagesService);
   private readonly context = inject(ClinicContextService);
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(DialogService);
@@ -285,6 +302,7 @@ export class AppointmentFormDrawerComponent {
   readonly patientSearchQuery = signal<string>('');
   readonly patientResults = signal<PatientSummaryDto[]>([]);
   readonly selectedPatient = signal<{ id: string; name: string } | null>(null);
+  readonly activePackages = signal<SessionPackageDto[]>([]);
 
   readonly combinationFeedback = signal<string>('');
   readonly isSubmitting = signal<boolean>(false);
@@ -298,7 +316,8 @@ export class AppointmentFormDrawerComponent {
     time: new FormControl('09:00', [Validators.required]),
     durationMinutes: new FormControl(30, [Validators.required, Validators.min(15)]),
     reason: new FormControl(''),
-    administrativeNotes: new FormControl('')
+    administrativeNotes: new FormControl(''),
+    sessionPackageId: new FormControl('')
   });
 
   private searchDebounce: any = null;
@@ -347,8 +366,10 @@ export class AppointmentFormDrawerComponent {
             time: (appt.time || '09:00').slice(0, 5),
             durationMinutes: appt.durationMinutes,
             reason: '',
-            administrativeNotes: appt.administrativeNotes || ''
+            administrativeNotes: appt.administrativeNotes || '',
+            sessionPackageId: appt.sessionPackageId || ''
           });
+          this.loadActivePackages(appt.patientId);
           this.bookingForm.get('reason')?.setValidators([Validators.required]);
         } else {
           const patient = this.initialPatient();
@@ -360,8 +381,14 @@ export class AppointmentFormDrawerComponent {
             procedureId: '',
             date: this.initialDate() || formatLocalDate(),
             time: (this.initialTime() || '09:00').slice(0, 5),
-            durationMinutes: 30
+            durationMinutes: 30,
+            sessionPackageId: ''
           });
+          if (patient?.id) {
+            this.loadActivePackages(patient.id);
+          } else {
+            this.activePackages.set([]);
+          }
           this.bookingForm.get('reason')?.clearValidators();
         }
         this.bookingForm.get('reason')?.updateValueAndValidity();
@@ -410,12 +437,23 @@ export class AppointmentFormDrawerComponent {
     this.selectedPatient.set({ id: p.id, name: p.name });
     this.patientSearchQuery.set(p.name);
     this.patientResults.set([]);
+    this.bookingForm.patchValue({ sessionPackageId: '' });
+    this.loadActivePackages(p.id);
   }
 
   clearPatient(): void {
     this.selectedPatient.set(null);
     this.patientSearchQuery.set('');
     this.patientResults.set([]);
+    this.activePackages.set([]);
+    this.bookingForm.patchValue({ sessionPackageId: '' });
+  }
+
+  private loadActivePackages(patientId: string): void {
+    this.quotesPackagesService.listActivePackagesByPatient(patientId).subscribe({
+      next: (pkgs) => this.activePackages.set(pkgs || []),
+      error: () => this.activePackages.set([])
+    });
   }
 
   onDoctorChange(): void {
@@ -498,7 +536,8 @@ export class AppointmentFormDrawerComponent {
         newDurationMinutes: Number(f.durationMinutes),
         newDoctorId: f.doctorId || undefined,
         newProcedureId: f.procedureId || undefined,
-        reason: f.reason?.trim() || 'Remarcação solicitada'
+        reason: f.reason?.trim() || 'Remarcação solicitada',
+        sessionPackageId: f.sessionPackageId || null
       }).subscribe({
         next: (res) => {
           this.isSubmitting.set(false);
@@ -522,7 +561,8 @@ export class AppointmentFormDrawerComponent {
         date: f.date!,
         time: f.time!,
         durationMinutes: Number(f.durationMinutes),
-        administrativeNotes: f.administrativeNotes || undefined
+        administrativeNotes: f.administrativeNotes || undefined,
+        sessionPackageId: f.sessionPackageId || null
       };
 
       this.agendaService.create(dto).subscribe({

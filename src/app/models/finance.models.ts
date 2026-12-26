@@ -78,6 +78,8 @@ export interface ChargeResponseDto {
   paymentMethodPlanned?: PaymentMethod;
   note?: string;
   cancelReason?: string;
+  payerName?: string | null;
+  payerCpf?: string | null;
   payments?: PaymentResponseDto[];
   discounts?: DiscountResponseDto[];
   refunds?: RefundResponseDto[];
@@ -96,6 +98,8 @@ export interface ChargeCreateDto {
   discountCents?: number;
   paymentMethodPlanned?: PaymentMethod;
   note?: string;
+  payerName?: string;
+  payerCpf?: string;
 }
 
 export interface DiscountApplyDto {

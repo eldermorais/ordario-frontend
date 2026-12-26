@@ -140,6 +140,37 @@ import {
                 </button>
               </section>
 
+              <!-- 1.5 Dados do Pagador (Receita Saúde) -->
+              <details class="clinical-section" style="border-top: 1px solid var(--line); padding-top: 14px; margin-top: 18px;">
+                <summary style="cursor: pointer; color: var(--primary); font-weight: 600; font-size: 14px;">
+                  Pagador para Recibo / Receita Saúde
+                  @if (c.payerName || c.payerCpf) {
+                    <span class="badge neutral" style="margin-left: 8px; font-size: 11px;">{{ c.payerName || 'Responsável' }}</span>
+                  }
+                </summary>
+                <div style="margin-top: 14px;">
+                  <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 12px; cursor: pointer;">
+                    <input type="checkbox" [(ngModel)]="payerIsPatient" (ngModelChange)="onPayerToggle($event)" />
+                    Pagador é o próprio paciente
+                  </label>
+                  @if (!payerIsPatient) {
+                    <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px; margin-bottom: 12px;">
+                      <label class="field" style="margin: 0;">
+                        Nome do pagador
+                        <input type="text" [(ngModel)]="payerName" placeholder="Nome completo" />
+                      </label>
+                      <label class="field" style="margin: 0;">
+                        CPF do pagador
+                        <input type="text" [(ngModel)]="payerCpf" placeholder="000.000.000-00" maxlength="14" />
+                      </label>
+                    </div>
+                  }
+                  <button type="button" class="button compact" [disabled]="isProcessing()" (click)="savePayer(c)">
+                    Salvar pagador no recibo
+                  </button>
+                </div>
+              </details>
+
               <!-- 2. Aplicar Desconto -->
               <details class="clinical-section" style="border-top: 1px solid var(--line); padding-top: 14px; margin-top: 18px;">
                 <summary style="cursor: pointer; color: var(--primary); font-weight: 600; font-size: 14px;">
@@ -482,6 +513,10 @@ export class ChargeDetailModalComponent {
   refundAmountReals: number = 0;
   refundReason: string = '';
 
+  payerIsPatient: boolean = true;
+  payerName: string = '';
+  payerCpf: string = '';
+
   constructor() {
     effect(() => {
       const c = this.charge();
@@ -495,6 +530,9 @@ export class ChargeDetailModalComponent {
         this.cancelReason = '';
         this.refundAmountReals = 0;
         this.refundReason = '';
+        this.payerIsPatient = !c.payerName && !c.payerCpf;
+        this.payerName = c.payerName || '';
+        this.payerCpf = c.payerCpf || '';
         this.showReceiptPreview.set(false);
       }
     });
@@ -698,6 +736,31 @@ export class ChargeDetailModalComponent {
     const norm = actor.trim().toLowerCase();
     if (norm === 'system' || norm === 'sistema') return 'Sistema';
     return actor;
+  }
+
+  onPayerToggle(isPatient: boolean): void {
+    if (isPatient) {
+      this.payerName = '';
+      this.payerCpf = '';
+    }
+  }
+
+  savePayer(c: ChargeResponseDto): void {
+    this.isProcessing.set(true);
+    this.financeService.updateChargePayer(c.id, {
+      payerName: this.payerIsPatient ? null : (this.payerName.trim() || null),
+      payerCpf: this.payerIsPatient ? null : (this.payerCpf.trim() || null)
+    }).subscribe({
+      next: (updated) => {
+        this.isProcessing.set(false);
+        this.updated.emit(updated);
+        this.toast.show('Dados do pagador atualizados.');
+      },
+      error: (err) => {
+        this.isProcessing.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao atualizar pagador.');
+      }
+    });
   }
 
   downloadReceipt(c: ChargeResponseDto): void {

@@ -56,6 +56,10 @@ export class FinanceService {
     return this.http.post<ChargeResponseDto>(`/api/finance/charges/${id}/cancel`, { reason });
   }
 
+  updateChargePayer(id: string, dto: { payerName?: string | null; payerCpf?: string | null }): Observable<ChargeResponseDto> {
+    return this.http.patch<ChargeResponseDto>(`/api/finance/charges/${id}/payer`, dto);
+  }
+
   getMetrics(unitId?: string): Observable<FinanceMetricsDto> {
     let params = new HttpParams();
     if (unitId) params = params.set('unitId', unitId);

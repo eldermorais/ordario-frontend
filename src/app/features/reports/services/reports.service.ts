@@ -87,4 +87,10 @@ export class ReportsService {
     if (unitId) params = params.set('unitId', unitId);
     return this.http.get('/api/reports/accountant-package', { params, responseType: 'blob' });
   }
+
+  downloadReceiptsBundle(yearMonth: string, unitId?: string | null): Observable<Blob> {
+    let params = new HttpParams().set('yearMonth', yearMonth);
+    if (unitId) params = params.set('unitId', unitId);
+    return this.http.get('/api/reports/receipts-bundle', { params, responseType: 'blob' });
+  }
 }

@@ -45,6 +45,10 @@ export interface AppointmentResponseDto {
   departureReason?: string | null;
   administrativeNotes?: string | null;
   version: number;
+  sessionPackageId?: string | null;
+  sessionPackageName?: string | null;
+  sessionPackageUsedSessions?: number | null;
+  sessionPackageTotalSessions?: number | null;
 }
 
 export interface AppointmentCreateDto {
@@ -56,6 +60,7 @@ export interface AppointmentCreateDto {
   time: string;
   durationMinutes: number;
   administrativeNotes?: string;
+  sessionPackageId?: string | null;
 }
 
 export interface AppointmentRescheduleDto {
@@ -65,6 +70,7 @@ export interface AppointmentRescheduleDto {
   newDoctorId?: string;
   newProcedureId?: string;
   reason?: string;
+  sessionPackageId?: string | null;
 }
 
 export interface AppointmentCancelDto {

@@ -139,6 +139,26 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
           </select>
         </label>
 
+        <!-- Pagador (Receita Saúde) -->
+        <div style="margin-bottom: 20px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: #fafbfc;">
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer;">
+            <input type="checkbox" [(ngModel)]="payerIsPatient" (ngModelChange)="onPayerToggle($event)" />
+            Pagador é o próprio paciente (Receita Saúde)
+          </label>
+          @if (!payerIsPatient) {
+            <div class="form-row" style="margin-top: 12px;">
+              <label class="field" style="margin: 0;">
+                Nome completo do pagador *
+                <input type="text" [(ngModel)]="payerName" placeholder="Ex: Responsável financeiro" />
+              </label>
+              <label class="field" style="margin: 0;">
+                CPF do pagador *
+                <input type="text" [(ngModel)]="payerCpf" placeholder="000.000.000-00" maxlength="14" />
+              </label>
+            </div>
+          }
+        </div>
+
         <!-- Observação -->
         <label class="field">
           Observação administrativa
@@ -218,6 +238,9 @@ export class ChargeCreateDrawerComponent {
   discountReason = '';
   paymentMethodPlanned: PaymentMethod | null = null;
   note = '';
+  payerIsPatient = true;
+  payerName = '';
+  payerCpf = '';
 
   readonly suggestionText = signal<string>('Selecione a consulta para consultar o preço cadastrado.');
 
@@ -280,6 +303,14 @@ export class ChargeCreateDrawerComponent {
     this.formTick.update(v => v + 1);
   }
 
+  onPayerToggle(isPatient: boolean): void {
+    if (isPatient) {
+      this.payerName = '';
+      this.payerCpf = '';
+    }
+    this.bumpTick();
+  }
+
   private resetForm(): void {
     this.selectedPatient.set(null);
     this.selectedAppointmentId = null;
@@ -292,6 +323,9 @@ export class ChargeCreateDrawerComponent {
     this.discountReason = '';
     this.paymentMethodPlanned = null;
     this.note = '';
+    this.payerIsPatient = true;
+    this.payerName = '';
+    this.payerCpf = '';
     this.suggestionText.set('Selecione a consulta para consultar o preço cadastrado.');
     this.bumpTick();
   }
@@ -455,7 +489,9 @@ export class ChargeCreateDrawerComponent {
       grossCents: Math.round((this.grossAmountInput || 0) * 100),
       discountCents: Math.round((this.discountAmountInput || 0) * 100),
       paymentMethodPlanned: this.paymentMethodPlanned || undefined,
-      note: fullNote || undefined
+      note: fullNote || undefined,
+      payerName: !this.payerIsPatient && this.payerName.trim() ? this.payerName.trim() : undefined,
+      payerCpf: !this.payerIsPatient && this.payerCpf.trim() ? this.payerCpf.trim() : undefined
     };
 
     this.financeService.createCharge(dto).subscribe({

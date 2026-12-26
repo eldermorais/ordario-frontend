@@ -254,9 +254,9 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
         </section>
 
         <section class="patients-card" style="padding: 20px;">
-          <h2 style="margin: 0 0 6px;">Pacote do Contador (1 clique)</h2>
+          <h2 style="margin: 0 0 6px;">Pacote do Contador &amp; Receita Saúde</h2>
           <p style="margin: 0 0 14px; font-size: 13px; color: var(--muted);">
-            Planilha multi-abas com Resumo DRE, Receitas por Forma de Pagamento, Despesas Pagas e Repasses Liquidados.
+            Planilha com 5 abas (DRE, Receitas por Forma, Despesas Pagas, Repasses Liquidados e Receita Saúde - Recibos) ou lote de recibos em PDF.
           </p>
           <div style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin-bottom: 14px;">
             <label class="field" style="margin: 0;">
@@ -264,9 +264,14 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
               <input type="month" [(ngModel)]="accountantMonth" name="accMonth" />
             </label>
           </div>
-          <button type="button" class="button primary compact" (click)="downloadAccountantPackage()">
-            Baixar Pacote do Contador (.xlsx)
-          </button>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="button primary compact" (click)="downloadAccountantPackage()">
+              Baixar Pacote do Contador (.xlsx)
+            </button>
+            <button type="button" class="button compact" (click)="downloadReceiptsBundle()">
+              Baixar Lote de Recibos (.zip)
+            </button>
+          </div>
         </section>
       </div>
     }
@@ -338,6 +343,13 @@ export class ReportsPageComponent implements OnInit {
     this.reportsService.downloadAccountantPackage(this.accountantMonth, this.context.selectedUnitId()).subscribe({
       next: (blob) => this.saveBlob(blob, `pacote-contador-${this.accountantMonth}.xlsx`),
       error: () => this.toast.show('Erro ao baixar Pacote do Contador.')
+    });
+  }
+
+  downloadReceiptsBundle(): void {
+    this.reportsService.downloadReceiptsBundle(this.accountantMonth, this.context.selectedUnitId()).subscribe({
+      next: (blob) => this.saveBlob(blob, `recibos-receita-saude-${this.accountantMonth}.zip`),
+      error: () => this.toast.show('Nenhum pagamento recebido encontrado na competência ou erro ao gerar ZIP.')
     });
   }
 

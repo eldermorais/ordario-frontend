@@ -44,7 +44,9 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
         </div>
       </div>
 
-      <app-onboarding-checklist />
+      @if (isStrictAdmin()) {
+        <app-onboarding-checklist />
+      }
 
       <!-- Filtros -->
       <section class="dashboard-filters" aria-label="Filtros do painel">
@@ -676,6 +678,8 @@ export class DashboardPageComponent implements OnInit {
     const user = this.authService.currentUser();
     return user?.role === 'ADMIN' || user?.role === 'FINANCE_MANAGER';
   });
+
+  readonly isStrictAdmin = computed(() => this.authService.isAdmin());
 
   readonly authorizedUnits = computed(() => {
     return this.contextService.units();

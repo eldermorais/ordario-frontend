@@ -132,6 +132,10 @@ export class QuotesPackagesService {
     return this.http.post<TreatmentQuoteDto>('/api/finance/quotes', payload);
   }
 
+  updateQuote(id: string, payload: TreatmentQuoteCreateRequestDto): Observable<TreatmentQuoteDto> {
+    return this.http.put<TreatmentQuoteDto>(`/api/finance/quotes/${id}`, payload);
+  }
+
   updateQuoteStatus(id: string, status: TreatmentQuoteStatus): Observable<TreatmentQuoteDto> {
     return this.http.patch<TreatmentQuoteDto>(`/api/finance/quotes/${id}/status`, { status });
   }
@@ -158,6 +162,14 @@ export class QuotesPackagesService {
 
   createPackage(payload: SessionPackageCreateRequestDto): Observable<SessionPackageDto> {
     return this.http.post<SessionPackageDto>('/api/finance/packages', payload);
+  }
+
+  updatePackage(id: string, payload: SessionPackageCreateRequestDto): Observable<SessionPackageDto> {
+    return this.http.put<SessionPackageDto>(`/api/finance/packages/${id}`, payload);
+  }
+
+  deletePackage(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/finance/packages/${id}`);
   }
 
   consumeSession(id: string, note?: string): Observable<SessionPackageDto> {

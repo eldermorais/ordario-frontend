@@ -204,6 +204,7 @@ export interface PayableExpenseDto {
   paidAt?: string | null;
   paymentMethod?: string | null;
   recurrenceGroupId?: string | null;
+  sourceType?: 'MANUAL' | 'DOCTOR_PAYOUT';
   createdAt: string;
 }
 
@@ -338,6 +339,10 @@ export class ManagerialFinanceService {
     return this.http.post<PayoutStatementDto>(`/api/finance/payouts/${id}/pay`, { paymentMethod, paymentNote });
   }
 
+  deleteStatement(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/finance/payouts/${id}`);
+  }
+
   downloadPayoutPdf(id: string): Observable<Blob> {
     return this.http.get(`/api/finance/payouts/${id}/pdf`, { responseType: 'blob' });
   }
@@ -373,6 +378,17 @@ export class ManagerialFinanceService {
     recurrenceType?: ExpenseRecurrenceType;
   }): Observable<PayableExpenseDto[]> {
     return this.http.post<PayableExpenseDto[]>('/api/finance/expenses', dto);
+  }
+
+  updateExpense(id: string, dto: {
+    unitId?: string | null;
+    categoryId: string;
+    supplierName: string;
+    description: string;
+    dueDate: string;
+    amountCents: number;
+  }): Observable<PayableExpenseDto> {
+    return this.http.put<PayableExpenseDto>(`/api/finance/expenses/${id}`, dto);
   }
 
   getCashFlow(from: string, to: string, unitId?: string | null, granularity?: string): Observable<CashFlowReportDto> {

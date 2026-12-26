@@ -123,7 +123,7 @@ interface DraftQuoteItem {
                 <option value="EXPIRED">Expirado</option>
               </select>
             </label>
-            <button type="button" class="button primary compact" (click)="isQuoteDrawerOpen.set(true)">
+            <button type="button" class="button primary compact" (click)="openCreateQuoteDrawer()">
               Novo Orçamento
             </button>
           </div>
@@ -169,6 +169,7 @@ interface DraftQuoteItem {
                         <button type="button" class="button compact" (click)="changeQuoteStatus(q, 'SENT')">Enviar</button>
                       }
                       @if (q.status === 'DRAFT' || q.status === 'SENT') {
+                        <button type="button" class="button compact" (click)="startEditQuote(q)">Editar</button>
                         <button type="button" class="button compact primary" (click)="startApproveQuote(q)">Aprovar</button>
                         <button type="button" class="button compact" (click)="changeQuoteStatus(q, 'REJECTED')">Recusar</button>
                       }
@@ -186,10 +187,10 @@ interface DraftQuoteItem {
 
       <app-drawer
         [isOpen]="isQuoteDrawerOpen()"
-        title="Novo Orçamento / Plano de Tratamento"
+        [title]="editingQuoteId() ? 'Editar Orçamento / Plano de Tratamento' : 'Novo Orçamento / Plano de Tratamento'"
         kicker="ORÇAMENTOS"
         width="660px"
-        (closed)="isQuoteDrawerOpen.set(false)"
+        (closed)="closeQuoteDrawer()"
       >
         <div class="panel-body">
           <form (ngSubmit)="createQuote()">
@@ -309,9 +310,9 @@ interface DraftQuoteItem {
             </label>
 
             <div class="panel-footer" style="padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
-              <button type="button" class="button" (click)="isQuoteDrawerOpen.set(false)">Cancelar</button>
+              <button type="button" class="button" (click)="closeQuoteDrawer()">Cancelar</button>
               <button type="submit" class="button primary" [disabled]="savingQuote()">
-                {{ savingQuote() ? 'Salvando...' : 'Criar Orçamento' }}
+                {{ savingQuote() ? 'Salvando...' : (editingQuoteId() ? 'Salvar Alterações' : 'Criar Orçamento') }}
               </button>
             </div>
           </form>
@@ -389,7 +390,7 @@ interface DraftQuoteItem {
                 <option value="CANCELLED">Cancelado</option>
               </select>
             </label>
-            <button type="button" class="button primary compact" (click)="isPackageDrawerOpen.set(true)">
+            <button type="button" class="button primary compact" (click)="openCreatePackageDrawer()">
               Novo Pacote
             </button>
           </div>
@@ -439,7 +440,11 @@ interface DraftQuoteItem {
                         {{ expandedPackageId() === pkg.id ? 'Ocultar histórico' : 'Histórico (' + pkg.consumptions.length + ')' }}
                       </button>
                       @if (pkg.status === 'ACTIVE') {
+                        <button type="button" class="button compact" (click)="startEditPackage(pkg)">Editar</button>
                         <button type="button" class="button compact" (click)="cancelPackage(pkg)">Cancelar</button>
+                      }
+                      @if (pkg.usedSessions === 0) {
+                        <button type="button" class="button compact danger" (click)="deletePackage(pkg)">Excluir</button>
                       }
                     </td>
                   </tr>
@@ -470,10 +475,10 @@ interface DraftQuoteItem {
 
       <app-drawer
         [isOpen]="isPackageDrawerOpen()"
-        title="Novo Pacote de Sessões"
+        [title]="editingPackageId() ? 'Editar Pacote de Sessões' : 'Novo Pacote de Sessões'"
         kicker="PACOTES"
         width="540px"
-        (closed)="isPackageDrawerOpen.set(false)"
+        (closed)="closePackageDrawer()"
       >
         <div class="panel-body">
           <form (ngSubmit)="createPackage()" style="display: flex; flex-direction: column; gap: 12px;">
@@ -536,9 +541,9 @@ interface DraftQuoteItem {
               </label>
             </div>
             <div class="panel-footer" style="padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px;">
-              <button type="button" class="button" (click)="isPackageDrawerOpen.set(false)">Cancelar</button>
+              <button type="button" class="button" (click)="closePackageDrawer()">Cancelar</button>
               <button type="submit" class="button primary" [disabled]="savingPkg()">
-                {{ savingPkg() ? 'Criando...' : 'Criar Pacote' }}
+                {{ savingPkg() ? 'Salvando...' : (editingPackageId() ? 'Salvar Alterações' : 'Criar Pacote') }}
               </button>
             </div>
           </form>
@@ -568,6 +573,8 @@ export class QuotesPackagesPanelComponent implements OnInit {
   readonly savingPkg = signal(false);
   readonly isQuoteDrawerOpen = signal(false);
   readonly isPackageDrawerOpen = signal(false);
+  readonly editingQuoteId = signal<string | null>(null);
+  readonly editingPackageId = signal<string | null>(null);
   readonly approvingQuote = signal<TreatmentQuoteDto | null>(null);
   readonly expandedPackageId = signal<string | null>(null);
 
@@ -680,6 +687,52 @@ export class QuotesPackagesPanelComponent implements OnInit {
     );
   }
 
+  openCreateQuoteDrawer(): void {
+    this.editingQuoteId.set(null);
+    this.newQuote = {
+      unitId: '',
+      patientId: '',
+      doctorId: '',
+      title: '',
+      validUntil: '',
+      installmentsCount: 1,
+      paymentMethodPlanned: '',
+      discountReais: 0,
+      notes: ''
+    };
+    this.quoteItems.set([{ procedureId: '', description: '', quantity: 1, unitPriceReais: 0 }]);
+    this.isQuoteDrawerOpen.set(true);
+  }
+
+  startEditQuote(quote: TreatmentQuoteDto): void {
+    this.editingQuoteId.set(quote.id);
+    this.newQuote = {
+      unitId: quote.unitId,
+      patientId: quote.patientId,
+      doctorId: quote.doctorId,
+      title: quote.title,
+      validUntil: quote.validUntil || '',
+      installmentsCount: quote.installmentsCount || 1,
+      paymentMethodPlanned: quote.paymentMethodPlanned || '',
+      discountReais: quote.discountCents ? quote.discountCents / 100 : 0,
+      notes: quote.notes || ''
+    };
+    this.quoteItems.set(
+      quote.items.map((i) => ({
+        procedureId: i.procedureId || '',
+        description: i.description,
+        quantity: i.quantity,
+        unitPriceReais: i.unitPriceCents / 100
+      }))
+    );
+    this.isQuoteDrawerOpen.set(true);
+  }
+
+  closeQuoteDrawer(): void {
+    this.isQuoteDrawerOpen.set(false);
+    this.editingQuoteId.set(null);
+  }
+
   createQuote(): void {
     const resolvedUnitId = this.unitId() || this.newQuote.unitId || this.context.units()[0]?.id || '';
     if (!resolvedUnitId || !this.newQuote.patientId || !this.newQuote.doctorId || !this.newQuote.title.trim()) {
@@ -701,36 +754,53 @@ export class QuotesPackagesPanelComponent implements OnInit {
       return;
     }
 
+    const payload = {
+      unitId: resolvedUnitId,
+      patientId: this.newQuote.patientId,
+      doctorId: this.newQuote.doctorId,
+      title: this.newQuote.title.trim(),
+      discountCents: Math.round(Math.max(0, Number(this.newQuote.discountReais || 0)) * 100),
+      installmentsCount: Math.max(1, Number(this.newQuote.installmentsCount || 1)),
+      paymentMethodPlanned: this.newQuote.paymentMethodPlanned || null,
+      validUntil: this.newQuote.validUntil || null,
+      notes: this.newQuote.notes.trim() || null,
+      items: itemsPayload
+    };
+
     this.savingQuote.set(true);
-    this.service
-      .createQuote({
-        unitId: resolvedUnitId,
-        patientId: this.newQuote.patientId,
-        doctorId: this.newQuote.doctorId,
-        title: this.newQuote.title.trim(),
-        discountCents: Math.round(Math.max(0, Number(this.newQuote.discountReais || 0)) * 100),
-        installmentsCount: Math.max(1, Number(this.newQuote.installmentsCount || 1)),
-        paymentMethodPlanned: this.newQuote.paymentMethodPlanned || null,
-        validUntil: this.newQuote.validUntil || null,
-        notes: this.newQuote.notes.trim() || null,
-        items: itemsPayload
-      })
-      .subscribe({
-        next: (created) => {
+    const editId = this.editingQuoteId();
+    if (editId) {
+      this.service.updateQuote(editId, payload).subscribe({
+        next: (updated) => {
           this.savingQuote.set(false);
-          this.quotes.update((list) => [created, ...list]);
-          this.newQuote.title = '';
-          this.newQuote.notes = '';
-          this.newQuote.discountReais = 0;
-          this.quoteItems.set([{ procedureId: '', description: '', quantity: 1, unitPriceReais: 0 }]);
-          this.isQuoteDrawerOpen.set(false);
-          this.toast.show('Orçamento criado com sucesso.');
+          this.quotes.update((list) => list.map((q) => (q.id === updated.id ? updated : q)));
+          this.closeQuoteDrawer();
+          this.toast.show('Orçamento atualizado com sucesso.');
         },
         error: (err) => {
           this.savingQuote.set(false);
-          this.toast.show(err?.error?.detail || 'Erro ao criar orçamento.');
+          this.toast.show(err?.error?.detail || 'Erro ao atualizar orçamento.');
         }
       });
+      return;
+    }
+
+    this.service.createQuote(payload).subscribe({
+      next: (created) => {
+        this.savingQuote.set(false);
+        this.quotes.update((list) => [created, ...list]);
+        this.newQuote.title = '';
+        this.newQuote.notes = '';
+        this.newQuote.discountReais = 0;
+        this.quoteItems.set([{ procedureId: '', description: '', quantity: 1, unitPriceReais: 0 }]);
+        this.closeQuoteDrawer();
+        this.toast.show('Orçamento criado com sucesso.');
+      },
+      error: (err) => {
+        this.savingQuote.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao criar orçamento.');
+      }
+    });
   }
 
   changeQuoteStatus(quote: TreatmentQuoteDto, status: TreatmentQuoteStatus): void {
@@ -803,6 +873,41 @@ export class QuotesPackagesPanelComponent implements OnInit {
     });
   }
 
+  openCreatePackageDrawer(): void {
+    this.editingPackageId.set(null);
+    this.newPkg = {
+      unitId: '',
+      patientId: '',
+      doctorId: '',
+      procedureId: '',
+      name: '',
+      totalSessions: 10,
+      totalReais: 0,
+      expiresAt: ''
+    };
+    this.isPackageDrawerOpen.set(true);
+  }
+
+  startEditPackage(pkg: SessionPackageDto): void {
+    this.editingPackageId.set(pkg.id);
+    this.newPkg = {
+      unitId: pkg.unitId,
+      patientId: pkg.patientId,
+      doctorId: pkg.doctorId || '',
+      procedureId: pkg.procedureId || '',
+      name: pkg.name,
+      totalSessions: pkg.totalSessions,
+      totalReais: pkg.totalCents ? pkg.totalCents / 100 : 0,
+      expiresAt: pkg.expiresAt || ''
+    };
+    this.isPackageDrawerOpen.set(true);
+  }
+
+  closePackageDrawer(): void {
+    this.isPackageDrawerOpen.set(false);
+    this.editingPackageId.set(null);
+  }
+
   createPackage(): void {
     const resolvedUnitId = this.unitId() || this.newPkg.unitId || this.context.units()[0]?.id || '';
     if (!resolvedUnitId || !this.newPkg.patientId || !this.newPkg.name.trim()) {
@@ -810,31 +915,58 @@ export class QuotesPackagesPanelComponent implements OnInit {
       return;
     }
 
+    const payload = {
+      unitId: resolvedUnitId,
+      patientId: this.newPkg.patientId,
+      doctorId: this.newPkg.doctorId || null,
+      procedureId: this.newPkg.procedureId || null,
+      name: this.newPkg.name.trim(),
+      totalSessions: Math.max(1, Number(this.newPkg.totalSessions || 1)),
+      totalCents: Math.round(Math.max(0, Number(this.newPkg.totalReais || 0)) * 100),
+      expiresAt: this.newPkg.expiresAt || null
+    };
+
     this.savingPkg.set(true);
-    this.service
-      .createPackage({
-        unitId: resolvedUnitId,
-        patientId: this.newPkg.patientId,
-        doctorId: this.newPkg.doctorId || null,
-        procedureId: this.newPkg.procedureId || null,
-        name: this.newPkg.name.trim(),
-        totalSessions: Math.max(1, Number(this.newPkg.totalSessions || 1)),
-        totalCents: Math.round(Math.max(0, Number(this.newPkg.totalReais || 0)) * 100),
-        expiresAt: this.newPkg.expiresAt || null
-      })
-      .subscribe({
-        next: (created) => {
+    const editId = this.editingPackageId();
+    if (editId) {
+      this.service.updatePackage(editId, payload).subscribe({
+        next: (updated) => {
           this.savingPkg.set(false);
-          this.packages.update((list) => [created, ...list]);
-          this.newPkg.name = '';
-          this.isPackageDrawerOpen.set(false);
-          this.toast.show('Pacote de sessões criado.');
+          this.packages.update((list) => list.map((p) => (p.id === updated.id ? updated : p)));
+          this.closePackageDrawer();
+          this.toast.show('Pacote atualizado com sucesso.');
         },
         error: (err) => {
           this.savingPkg.set(false);
-          this.toast.show(err?.error?.detail || 'Erro ao criar pacote.');
+          this.toast.show(err?.error?.detail || 'Erro ao atualizar pacote.');
         }
       });
+      return;
+    }
+
+    this.service.createPackage(payload).subscribe({
+      next: (created) => {
+        this.savingPkg.set(false);
+        this.packages.update((list) => [created, ...list]);
+        this.newPkg.name = '';
+        this.closePackageDrawer();
+        this.toast.show('Pacote de sessões criado.');
+      },
+      error: (err) => {
+        this.savingPkg.set(false);
+        this.toast.show(err?.error?.detail || 'Erro ao criar pacote.');
+      }
+    });
+  }
+
+  deletePackage(pkg: SessionPackageDto): void {
+    this.service.deletePackage(pkg.id).subscribe({
+      next: () => {
+        this.packages.update((list) => list.filter((p) => p.id !== pkg.id));
+        this.toast.show('Pacote excluído.');
+      },
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao excluir pacote.')
+    });
   }
 
   consumeSession(pkg: SessionPackageDto): void {

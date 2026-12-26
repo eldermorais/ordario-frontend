@@ -137,6 +137,10 @@ export class TissBillingService {
     return this.http.post<HealthInsurerDto>('/api/finance/insurers', dto);
   }
 
+  updateInsurer(id: string, dto: UpsertHealthInsurerDto): Observable<HealthInsurerDto> {
+    return this.http.put<HealthInsurerDto>(`/api/finance/insurers/${id}`, dto);
+  }
+
   listInsurerProcedures(insurerId: string): Observable<InsurerProcedureDto[]> {
     return this.http.get<InsurerProcedureDto[]>(`/api/finance/insurers/${insurerId}/procedures`);
   }
@@ -178,6 +182,14 @@ export class TissBillingService {
 
   createGuide(dto: CreateTissGuideDto): Observable<TissGuideDto> {
     return this.http.post<TissGuideDto>('/api/finance/tiss/guides', dto);
+  }
+
+  updateGuide(id: string, dto: CreateTissGuideDto): Observable<TissGuideDto> {
+    return this.http.put<TissGuideDto>(`/api/finance/tiss/guides/${id}`, dto);
+  }
+
+  deleteGuide(id: string): Observable<void> {
+    return this.http.delete<void>(`/api/finance/tiss/guides/${id}`);
   }
 
   markGuideReady(id: string): Observable<TissGuideDto> {

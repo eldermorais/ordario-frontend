@@ -158,6 +158,7 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                         <button type="button" class="button compact" (click)="downloadPdf(st)">PDF</button>
                         @if (st.status === 'DRAFT') {
                           <button type="button" class="button compact" (click)="approveStatement(st)">Aprovar</button>
+                          <button type="button" class="button compact danger" (click)="deleteStatement(st)">Excluir</button>
                         }
                         @if (st.status === 'APPROVED') {
                           <button type="button" class="button compact primary" (click)="payStatement(st)">Marcar Pago</button>
@@ -449,7 +450,7 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
       <section class="patients-card">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
           <h2 style="margin: 0;">Contas a Pagar</h2>
-          <button type="button" class="button primary compact" (click)="isExpenseDrawerOpen.set(true)">
+          <button type="button" class="button primary compact" (click)="openCreateExpenseDrawer()">
             Nova Despesa
           </button>
         </div>
@@ -487,7 +488,10 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                     </td>
                     <td>
                       @if (exp.status === 'OPEN') {
-                        <div style="display: flex; gap: 6px;">
+                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                          @if (exp.sourceType !== 'DOCTOR_PAYOUT') {
+                            <button type="button" class="button compact" (click)="startEditExpense(exp)">Editar</button>
+                          }
                           <button type="button" class="button compact primary" (click)="payExpense(exp)">Pagar</button>
                           <button type="button" class="button compact danger" (click)="cancelExpense(exp)">Cancelar</button>
                         </div>
@@ -503,10 +507,10 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
 
       <app-drawer
         [isOpen]="isExpenseDrawerOpen()"
-        title="Nova Conta a Pagar / Despesa"
+        [title]="editingExpenseId() ? 'Editar Conta a Pagar / Despesa' : 'Nova Conta a Pagar / Despesa'"
         kicker="CONTAS A PAGAR"
         width="540px"
-        (closed)="isExpenseDrawerOpen.set(false)"
+        (closed)="closeExpenseDrawer()"
       >
         <div class="panel-body">
           <form (ngSubmit)="createExpense()" style="display: flex; flex-direction: column; gap: 12px;">
@@ -537,25 +541,27 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                 <input type="number" [(ngModel)]="newExpenseReais" name="expVal" min="1" step="0.01" required />
               </label>
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-              <label class="field">
-                Parcelas / Repetições
-                <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
-              </label>
-              <label class="field">
-                Recorrência
-                <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
-                  <option value="NONE">Única / Parcelamento mensal</option>
-                  <option value="WEEKLY">Semanal</option>
-                  <option value="MONTHLY">Mensal</option>
-                  <option value="ANNUAL">Anual</option>
-                </select>
-              </label>
-            </div>
+            @if (!editingExpenseId()) {
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <label class="field">
+                  Parcelas / Repetições
+                  <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
+                </label>
+                <label class="field">
+                  Recorrência
+                  <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
+                    <option value="NONE">Única / Parcelamento mensal</option>
+                    <option value="WEEKLY">Semanal</option>
+                    <option value="MONTHLY">Mensal</option>
+                    <option value="ANNUAL">Anual</option>
+                  </select>
+                </label>
+              </div>
+            }
             <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
-              <button type="button" class="button" (click)="isExpenseDrawerOpen.set(false)">Cancelar</button>
+              <button type="button" class="button" (click)="closeExpenseDrawer()">Cancelar</button>
               <button type="submit" class="button primary" [disabled]="savingExpense()">
-                {{ savingExpense() ? 'Lançando...' : 'Lançar Despesa' }}
+                {{ savingExpense() ? 'Salvando...' : (editingExpenseId() ? 'Salvar Alterações' : 'Lançar Despesa') }}
               </button>
             </div>
           </form>
@@ -734,10 +740,10 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
 
       <app-drawer
         [isOpen]="isExpenseDrawerOpen()"
-        title="Nova Conta a Pagar / Despesa"
+        [title]="editingExpenseId() ? 'Editar Conta a Pagar / Despesa' : 'Nova Conta a Pagar / Despesa'"
         kicker="CONTAS A PAGAR"
         width="540px"
-        (closed)="isExpenseDrawerOpen.set(false)"
+        (closed)="closeExpenseDrawer()"
       >
         <div class="panel-body">
           <form (ngSubmit)="createExpense()" style="display: flex; flex-direction: column; gap: 12px;">
@@ -768,25 +774,27 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                 <input type="number" [(ngModel)]="newExpenseReais" name="expVal" min="1" step="0.01" required />
               </label>
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-              <label class="field">
-                Parcelas / Repetições
-                <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
-              </label>
-              <label class="field">
-                Recorrência
-                <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
-                  <option value="NONE">Única / Parcelamento mensal</option>
-                  <option value="WEEKLY">Semanal</option>
-                  <option value="MONTHLY">Mensal</option>
-                  <option value="ANNUAL">Anual</option>
-                </select>
-              </label>
-            </div>
+            @if (!editingExpenseId()) {
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <label class="field">
+                  Parcelas / Repetições
+                  <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
+                </label>
+                <label class="field">
+                  Recorrência
+                  <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
+                    <option value="NONE">Única / Parcelamento mensal</option>
+                    <option value="WEEKLY">Semanal</option>
+                    <option value="MONTHLY">Mensal</option>
+                    <option value="ANNUAL">Anual</option>
+                  </select>
+                </label>
+              </div>
+            }
             <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
-              <button type="button" class="button" (click)="isExpenseDrawerOpen.set(false)">Cancelar</button>
+              <button type="button" class="button" (click)="closeExpenseDrawer()">Cancelar</button>
               <button type="submit" class="button primary" [disabled]="savingExpense()">
-                {{ savingExpense() ? 'Lançando...' : 'Lançar Despesa' }}
+                {{ savingExpense() ? 'Salvando...' : (editingExpenseId() ? 'Salvar Alterações' : 'Lançar Despesa') }}
               </button>
             </div>
           </form>
@@ -919,10 +927,10 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
 
       <app-drawer
         [isOpen]="isExpenseDrawerOpen()"
-        title="Nova Conta a Pagar / Despesa"
+        [title]="editingExpenseId() ? 'Editar Conta a Pagar / Despesa' : 'Nova Conta a Pagar / Despesa'"
         kicker="CONTAS A PAGAR"
         width="540px"
-        (closed)="isExpenseDrawerOpen.set(false)"
+        (closed)="closeExpenseDrawer()"
       >
         <div class="panel-body">
           <form (ngSubmit)="createExpense()" style="display: flex; flex-direction: column; gap: 12px;">
@@ -953,25 +961,27 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                 <input type="number" [(ngModel)]="newExpenseReais" name="expVal" min="1" step="0.01" required />
               </label>
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-              <label class="field">
-                Parcelas / Repetições
-                <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
-              </label>
-              <label class="field">
-                Recorrência
-                <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
-                  <option value="NONE">Única / Parcelamento mensal</option>
-                  <option value="WEEKLY">Semanal</option>
-                  <option value="MONTHLY">Mensal</option>
-                  <option value="ANNUAL">Anual</option>
-                </select>
-              </label>
-            </div>
+            @if (!editingExpenseId()) {
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <label class="field">
+                  Parcelas / Repetições
+                  <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
+                </label>
+                <label class="field">
+                  Recorrência
+                  <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
+                    <option value="NONE">Única / Parcelamento mensal</option>
+                    <option value="WEEKLY">Semanal</option>
+                    <option value="MONTHLY">Mensal</option>
+                    <option value="ANNUAL">Anual</option>
+                  </select>
+                </label>
+              </div>
+            }
             <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
-              <button type="button" class="button" (click)="isExpenseDrawerOpen.set(false)">Cancelar</button>
+              <button type="button" class="button" (click)="closeExpenseDrawer()">Cancelar</button>
               <button type="submit" class="button primary" [disabled]="savingExpense()">
-                {{ savingExpense() ? 'Lançando...' : 'Lançar Despesa' }}
+                {{ savingExpense() ? 'Salvando...' : (editingExpenseId() ? 'Salvar Alterações' : 'Lançar Despesa') }}
               </button>
             </div>
           </form>
@@ -1147,10 +1157,10 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
 
       <app-drawer
         [isOpen]="isExpenseDrawerOpen()"
-        title="Nova Conta a Pagar / Despesa"
+        [title]="editingExpenseId() ? 'Editar Conta a Pagar / Despesa' : 'Nova Conta a Pagar / Despesa'"
         kicker="CONTAS A PAGAR"
         width="540px"
-        (closed)="isExpenseDrawerOpen.set(false)"
+        (closed)="closeExpenseDrawer()"
       >
         <div class="panel-body">
           <form (ngSubmit)="createExpense()" style="display: flex; flex-direction: column; gap: 12px;">
@@ -1181,25 +1191,27 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                 <input type="number" [(ngModel)]="newExpenseReais" name="expVal" min="1" step="0.01" required />
               </label>
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-              <label class="field">
-                Parcelas / Repetições
-                <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
-              </label>
-              <label class="field">
-                Recorrência
-                <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
-                  <option value="NONE">Única / Parcelamento mensal</option>
-                  <option value="WEEKLY">Semanal</option>
-                  <option value="MONTHLY">Mensal</option>
-                  <option value="ANNUAL">Anual</option>
-                </select>
-              </label>
-            </div>
+            @if (!editingExpenseId()) {
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                <label class="field">
+                  Parcelas / Repetições
+                  <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
+                </label>
+                <label class="field">
+                  Recorrência
+                  <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
+                    <option value="NONE">Única / Parcelamento mensal</option>
+                    <option value="WEEKLY">Semanal</option>
+                    <option value="MONTHLY">Mensal</option>
+                    <option value="ANNUAL">Anual</option>
+                  </select>
+                </label>
+              </div>
+            }
             <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
-              <button type="button" class="button" (click)="isExpenseDrawerOpen.set(false)">Cancelar</button>
+              <button type="button" class="button" (click)="closeExpenseDrawer()">Cancelar</button>
               <button type="submit" class="button primary" [disabled]="savingExpense()">
-                {{ savingExpense() ? 'Lançando...' : 'Lançar Despesa' }}
+                {{ savingExpense() ? 'Salvando...' : (editingExpenseId() ? 'Salvar Alterações' : 'Lançar Despesa') }}
               </button>
             </div>
           </form>
@@ -1304,6 +1316,7 @@ export class ManagerialFinancePanelComponent implements OnInit {
 
   readonly savingRule = signal(false);
   readonly editingRuleId = signal<string | null>(null);
+  readonly editingExpenseId = signal<string | null>(null);
   readonly isRuleDrawerOpen = signal(false);
   readonly isGenerateDrawerOpen = signal(false);
   readonly isExpenseDrawerOpen = signal(false);
@@ -1795,6 +1808,19 @@ export class ManagerialFinancePanelComponent implements OnInit {
     });
   }
 
+  deleteStatement(st: PayoutStatementDto): void {
+    this.service.deleteStatement(st.id).subscribe({
+      next: () => {
+        if (this.selectedStatement()?.id === st.id) {
+          this.selectedStatement.set(null);
+        }
+        this.statements.update((list) => list.filter((s) => s.id !== st.id));
+        this.toast.show('Extrato em rascunho excluído.');
+      },
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao excluir extrato.')
+    });
+  }
+
   private syncUpdatedStatement(updated: PayoutStatementDto): void {
     this.statements.update((list) => list.map((s) => (s.id === updated.id ? updated : s)));
     if (this.selectedStatement()?.id === updated.id) {
@@ -1802,8 +1828,65 @@ export class ManagerialFinancePanelComponent implements OnInit {
     }
   }
 
+  openCreateExpenseDrawer(): void {
+    this.editingExpenseId.set(null);
+    this.newExpense = {
+      categoryId: this.categories()[0]?.id || '',
+      supplierName: '',
+      description: '',
+      dueDate: formatLocalDate(),
+      installments: 1,
+      recurrenceType: 'NONE' as ExpenseRecurrenceType
+    };
+    this.newExpenseReais = 100;
+    this.isExpenseDrawerOpen.set(true);
+  }
+
+  startEditExpense(exp: PayableExpenseDto): void {
+    this.editingExpenseId.set(exp.id);
+    this.newExpense = {
+      categoryId: exp.categoryId,
+      supplierName: exp.supplierName,
+      description: exp.description,
+      dueDate: exp.dueDate,
+      installments: 1,
+      recurrenceType: 'NONE' as ExpenseRecurrenceType
+    };
+    this.newExpenseReais = exp.amountCents / 100;
+    this.isExpenseDrawerOpen.set(true);
+  }
+
+  closeExpenseDrawer(): void {
+    this.isExpenseDrawerOpen.set(false);
+    this.editingExpenseId.set(null);
+  }
+
   createExpense(): void {
     this.savingExpense.set(true);
+    const editId = this.editingExpenseId();
+    if (editId) {
+      this.service.updateExpense(editId, {
+        unitId: this.unitId(),
+        categoryId: this.newExpense.categoryId,
+        supplierName: this.newExpense.supplierName,
+        description: this.newExpense.description,
+        dueDate: this.newExpense.dueDate,
+        amountCents: Math.round((this.newExpenseReais || 0) * 100)
+      }).subscribe({
+        next: (updated) => {
+          this.savingExpense.set(false);
+          this.expenses.update((list) => list.map((e) => (e.id === updated.id ? updated : e)));
+          this.closeExpenseDrawer();
+          this.toast.show('Conta a pagar atualizada.');
+        },
+        error: (err) => {
+          this.savingExpense.set(false);
+          this.toast.show(err?.error?.detail || 'Erro ao atualizar despesa.');
+        }
+      });
+      return;
+    }
+
     this.service.createExpense({
       unitId: this.unitId(),
       categoryId: this.newExpense.categoryId,
@@ -1819,7 +1902,7 @@ export class ManagerialFinancePanelComponent implements OnInit {
         this.expenses.update((list) => [...created, ...list]);
         this.newExpense.supplierName = '';
         this.newExpense.description = '';
-        this.isExpenseDrawerOpen.set(false);
+        this.closeExpenseDrawer();
         this.toast.show(`${created.length} conta(s) a pagar lançada(s).`);
       },
       error: (err) => {

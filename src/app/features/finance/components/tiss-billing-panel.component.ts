@@ -44,7 +44,7 @@ import {
       <section class="patients-card">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
           <h2 style="margin: 0;">Operadoras Cadastradas</h2>
-          <button type="button" class="button primary compact" (click)="isInsurerDrawerOpen.set(true)">
+          <button type="button" class="button primary compact" (click)="openCreateInsurerDrawer()">
             Novo Convênio
           </button>
         </div>
@@ -71,7 +71,10 @@ import {
                     <td>{{ ins.cnpj }}</td>
                     <td>{{ ins.tissVersion }}</td>
                     <td>{{ ins.paymentTermDays }} dias</td>
-                    <td>
+                    <td style="display: flex; gap: 6px; flex-wrap: wrap;">
+                      <button type="button" class="button compact" (click)="startEditInsurer(ins)">
+                        Editar
+                      </button>
                       <button type="button" class="button compact" (click)="selectInsurerForTuss(ins)">
                         Ver TUSS
                       </button>
@@ -190,10 +193,10 @@ import {
 
       <app-drawer
         [isOpen]="isInsurerDrawerOpen()"
-        title="Cadastrar Convênio / Operadora ANS"
+        [title]="editingInsurerId() ? 'Editar Convênio / Operadora ANS' : 'Cadastrar Convênio / Operadora ANS'"
         kicker="CONVÊNIOS & TISS"
         width="520px"
-        (closed)="isInsurerDrawerOpen.set(false)"
+        (closed)="closeInsurerDrawer()"
       >
         <div class="panel-body">
           <form (ngSubmit)="createInsurer()" style="display: flex; flex-direction: column; gap: 12px;">
@@ -222,9 +225,9 @@ import {
               </label>
             </div>
             <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
-              <button type="button" class="button" (click)="isInsurerDrawerOpen.set(false)">Cancelar</button>
+              <button type="button" class="button" (click)="closeInsurerDrawer()">Cancelar</button>
               <button type="submit" class="button primary" [disabled]="savingInsurer()">
-                {{ savingInsurer() ? 'Salvando...' : 'Cadastrar Convênio' }}
+                {{ savingInsurer() ? 'Salvando...' : (editingInsurerId() ? 'Salvar Alterações' : 'Cadastrar Convênio') }}
               </button>
             </div>
           </form>
@@ -246,7 +249,7 @@ import {
             <button type="button" class="button compact" [disabled]="generatingBatch() || !batchInsurerId" (click)="generateBatch()">
               {{ generatingBatch() ? 'Gerando XML...' : 'Gerar Lote XML TISS' }}
             </button>
-            <button type="button" class="button primary compact" (click)="isGuideDrawerOpen.set(true)">
+            <button type="button" class="button primary compact" (click)="openCreateGuideDrawer()">
               Nova Guia TISS
             </button>
           </div>
@@ -282,8 +285,14 @@ import {
                     <td>
                       <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                         @if (g.status === 'DRAFT') {
+                          <button type="button" class="button compact" (click)="startEditGuide(g)">
+                            Editar
+                          </button>
                           <button type="button" class="button compact" (click)="markReady(g)">
                             Pronta p/ Lote
+                          </button>
+                          <button type="button" class="button compact danger" (click)="deleteGuide(g)">
+                            Excluir
                           </button>
                         }
                         @if (g.status === 'SENT_IN_BATCH' || g.status === 'READY_FOR_BATCH') {
@@ -304,10 +313,10 @@ import {
 
       <app-drawer
         [isOpen]="isGuideDrawerOpen()"
-        title="Nova Guia TISS"
+        [title]="editingGuideId() ? 'Editar Guia TISS' : 'Nova Guia TISS'"
         kicker="CONVÊNIOS & TISS"
         width="540px"
-        (closed)="isGuideDrawerOpen.set(false)"
+        (closed)="closeGuideDrawer()"
       >
         <div class="panel-body">
           <form (ngSubmit)="createGuide()" style="display: flex; flex-direction: column; gap: 12px;">
@@ -368,9 +377,9 @@ import {
               </label>
             </div>
             <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
-              <button type="button" class="button" (click)="isGuideDrawerOpen.set(false)">Cancelar</button>
+              <button type="button" class="button" (click)="closeGuideDrawer()">Cancelar</button>
               <button type="submit" class="button primary" [disabled]="savingGuide()">
-                {{ savingGuide() ? 'Emitindo...' : 'Criar Guia TISS' }}
+                {{ savingGuide() ? 'Salvando...' : (editingGuideId() ? 'Salvar Alterações' : 'Criar Guia TISS') }}
               </button>
             </div>
           </form>
@@ -550,6 +559,8 @@ export class TissBillingPanelComponent implements OnInit {
 
   readonly savingInsurer = signal(false);
   readonly savingGuide = signal(false);
+  readonly editingInsurerId = signal<string | null>(null);
+  readonly editingGuideId = signal<string | null>(null);
   readonly isInsurerDrawerOpen = signal(false);
   readonly isGuideDrawerOpen = signal(false);
   readonly generatingBatch = signal(false);
@@ -613,15 +624,56 @@ export class TissBillingPanelComponent implements OnInit {
     }
   }
 
+  openCreateInsurerDrawer(): void {
+    this.editingInsurerId.set(null);
+    this.newInsurer = { ansCode: '', cnpj: '', corporateName: '', tradeName: '', tissVersion: '4.01.00', paymentTermDays: 30 };
+    this.isInsurerDrawerOpen.set(true);
+  }
+
+  startEditInsurer(insurer: HealthInsurerDto): void {
+    this.editingInsurerId.set(insurer.id);
+    this.newInsurer = {
+      ansCode: insurer.ansCode,
+      cnpj: insurer.cnpj,
+      corporateName: insurer.corporateName,
+      tradeName: insurer.tradeName,
+      tissVersion: insurer.tissVersion || '4.01.00',
+      paymentTermDays: insurer.paymentTermDays || 30
+    };
+    this.isInsurerDrawerOpen.set(true);
+  }
+
+  closeInsurerDrawer(): void {
+    this.isInsurerDrawerOpen.set(false);
+    this.editingInsurerId.set(null);
+  }
+
   createInsurer(): void {
     this.savingInsurer.set(true);
+    const editId = this.editingInsurerId();
+    if (editId) {
+      this.tissService.updateInsurer(editId, this.newInsurer).subscribe({
+        next: (updated) => {
+          this.savingInsurer.set(false);
+          this.insurers.update((list) => list.map((i) => (i.id === updated.id ? updated : i)));
+          this.closeInsurerDrawer();
+          this.toast.show('Convênio atualizado com sucesso.');
+        },
+        error: (err) => {
+          this.savingInsurer.set(false);
+          this.toast.show(err?.error?.detail || 'Erro ao atualizar convênio.');
+        }
+      });
+      return;
+    }
+
     this.tissService.createInsurer(this.newInsurer).subscribe({
       next: (created) => {
         this.savingInsurer.set(false);
         this.insurers.update((list) => [...list, created]);
         this.batchInsurerId = created.id;
         this.newInsurer = { ansCode: '', cnpj: '', corporateName: '', tradeName: '', tissVersion: '4.01.00', paymentTermDays: 30 };
-        this.isInsurerDrawerOpen.set(false);
+        this.closeInsurerDrawer();
         this.toast.show('Convênio cadastrado com sucesso.');
       },
       error: (err) => {
@@ -702,14 +754,48 @@ export class TissBillingPanelComponent implements OnInit {
     });
   }
 
+  openCreateGuideDrawer(): void {
+    this.editingGuideId.set(null);
+    this.newGuide = {
+      healthInsurerId: this.insurers()[0]?.id || '',
+      patientId: '',
+      doctorId: '',
+      guideType: 'CONSULTATION',
+      beneficiaryCardNumber: '',
+      tussCode: '',
+      serviceDate: formatLocalDate()
+    };
+    this.newGuideBilledReais = 150;
+    this.isGuideDrawerOpen.set(true);
+  }
+
+  startEditGuide(guide: TissGuideDto): void {
+    this.editingGuideId.set(guide.id);
+    this.newGuide = {
+      healthInsurerId: guide.healthInsurerId,
+      patientId: guide.patientId,
+      doctorId: guide.doctorId,
+      guideType: guide.guideType,
+      beneficiaryCardNumber: guide.beneficiaryCardNumber,
+      tussCode: guide.tussCode,
+      serviceDate: guide.serviceDate
+    };
+    this.newGuideBilledReais = guide.billedCents / 100;
+    this.isGuideDrawerOpen.set(true);
+  }
+
+  closeGuideDrawer(): void {
+    this.isGuideDrawerOpen.set(false);
+    this.editingGuideId.set(null);
+  }
+
   createGuide(): void {
     const unit = this.unitId() || '';
     if (!unit) {
-      this.toast.show('Selecione uma unidade no topo antes de criar a guia.');
+      this.toast.show('Selecione uma unidade no topo antes de salvar a guia.');
       return;
     }
-    this.savingGuide.set(true);
-    this.tissService.createGuide({
+    const payload = {
       unitId: unit,
       healthInsurerId: this.newGuide.healthInsurerId,
       patientId: this.newGuide.patientId,
@@ -719,17 +805,47 @@ export class TissBillingPanelComponent implements OnInit {
       tussCode: this.newGuide.tussCode,
       serviceDate: this.newGuide.serviceDate,
       billedCents: Math.round((this.newGuideBilledReais || 0) * 100)
-    }).subscribe({
+    };
+
+    this.savingGuide.set(true);
+    const editId = this.editingGuideId();
+    if (editId) {
+      this.tissService.updateGuide(editId, payload).subscribe({
+        next: (updated) => {
+          this.savingGuide.set(false);
+          this.guides.update((list) => list.map((g) => (g.id === updated.id ? updated : g)));
+          this.closeGuideDrawer();
+          this.toast.show('Guia TISS atualizada com sucesso.');
+        },
+        error: (err) => {
+          this.savingGuide.set(false);
+          this.toast.show(err?.error?.detail || 'Erro ao atualizar guia TISS.');
+        }
+      });
+      return;
+    }
+
+    this.tissService.createGuide(payload).subscribe({
       next: (created) => {
         this.savingGuide.set(false);
         this.guides.update((list) => [created, ...list]);
-        this.isGuideDrawerOpen.set(false);
+        this.closeGuideDrawer();
         this.toast.show('Guia TISS criada com sucesso.');
       },
       error: (err) => {
         this.savingGuide.set(false);
         this.toast.show(err?.error?.detail || 'Erro ao criar guia TISS.');
       }
+    });
+  }
+
+  deleteGuide(guide: TissGuideDto): void {
+    this.tissService.deleteGuide(guide.id).subscribe({
+      next: () => {
+        this.guides.update((list) => list.filter((g) => g.id !== guide.id));
+        this.toast.show('Guia TISS excluída.');
+      },
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao excluir guia TISS.')
     });
   }
 

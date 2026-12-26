@@ -200,4 +200,39 @@ describe('DashboardPageComponent', () => {
     expect(saveGoalSpy).toHaveBeenCalled();
     expect(component.isGoalDrawerOpen()).toBe(false);
   });
+
+  it('should switch thematic tabs, toggle daily chart mode, and compute donut slices and wait time', () => {
+    const richResponse: DashboardResponseDto = {
+      ...mockResponse,
+      current: {
+        ...mockResponse.current,
+        privateRevenueSharePercent: 70,
+        insuranceRevenueSharePercent: 30,
+        newPatientsCount: 3,
+        returningPatientsCount: 7
+      }
+    };
+    vi.spyOn(dashboardService, 'getDashboardData').mockReturnValue(of(richResponse));
+
+    const fixture = TestBed.createComponent(DashboardPageComponent);
+    const component = fixture.componentInstance;
+    component.ngOnInit();
+
+    expect(component.activeTab()).toBe('overview');
+    component.setActiveTab('finance');
+    expect(component.activeTab()).toBe('finance');
+    component.setActiveTab('operation');
+    expect(component.activeTab()).toBe('operation');
+
+    expect(component.dailyMetricMode()).toBe('revenue');
+    expect(component.dailyChartBars()[0].value).toBe(500);
+    component.dailyMetricMode.set('appointments');
+    expect(component.dailyChartBars()[0].value).toBe(4);
+
+    expect(component.appointmentDonutSlices().map(s => s.label)).toEqual(['Finalizadas', 'Faltas', 'Canceladas', 'Em aberto']);
+    expect(component.revenueMixSlices()[0].percent).toBeCloseTo(70, 1);
+    expect(component.patientMixSlices()[1].percent).toBeCloseTo(70, 1);
+    expect(component.formatWaitTime(420)).toBe('7 min 00s');
+    expect(component.formatWaitTime(null)).toBe('—');
+  });
 });

@@ -7,16 +7,378 @@ import { AgendaService } from '../agenda/services/agenda.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { ClinicContextService } from '../../core/context/clinic-context.service';
 import { ToastService } from '../../core/services/toast.service';
-import { IconComponent } from '../../shared/components/icon/icon.component';
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
 import { OnboardingChecklistComponent } from '../../shared/components/onboarding-checklist/onboarding-checklist.component';
 import { DashboardResponseDto } from '../../models/dashboard.models';
 import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.models';
 
+export interface DonutSlice {
+  label: string;
+  value: number;
+  percent: number;
+  color: string;
+  dashArray: string;
+  dashOffset: number;
+  displayValue: string;
+}
+
+export interface DailyChartBar {
+  date: string;
+  label: string;
+  value: number;
+  displayValue: string;
+  tooltip: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const DONUT_RADIUS = 64;
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
+
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
   imports: [CommonModule, FormsModule, DrawerComponent, OnboardingChecklistComponent],
+  styles: [`
+    .dash-tabs-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 16px 0 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .dash-tabs {
+      display: inline-flex;
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+      flex-wrap: wrap;
+    }
+    .dash-tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 13px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .dash-tab-btn:hover {
+      color: var(--ink);
+    }
+    .dash-tab-btn.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .dash-tab-badge {
+      background: #fef3c7;
+      color: #b45309;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+    .dash-period-pill {
+      font-size: 12px;
+      color: var(--muted);
+      background: #fff;
+      border: 1px solid var(--line);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+    .dash-alerts-strip {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .dash-alert-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 999px;
+      color: #92400e;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .dash-alert-chip:hover {
+      border-color: #f59e0b;
+      transform: translateY(-1px);
+    }
+    .dash-alert-chip strong {
+      font-weight: 700;
+    }
+    .dash-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .dash-kpi-card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-top: 3px solid var(--primary);
+      border-radius: var(--radius);
+      padding: 16px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: box-shadow 0.15s ease, transform 0.15s ease;
+    }
+    .dash-kpi-card.clickable {
+      cursor: pointer;
+    }
+    .dash-kpi-card.clickable:hover {
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06);
+      transform: translateY(-1px);
+    }
+    .dash-kpi-card.tone-warn {
+      border-top-color: #d97706;
+    }
+    .dash-kpi-card.tone-danger {
+      border-top-color: #dc2626;
+    }
+    .dash-kpi-card.tone-slate {
+      border-top-color: #475569;
+    }
+    .dash-kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .dash-kpi-value {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.15;
+    }
+    .dash-kpi-sub {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .dash-charts-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+      align-items: stretch;
+    }
+    .dash-charts-even {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+      align-items: stretch;
+    }
+    .dash-panel-card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .dash-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .dash-card-head h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .dash-card-head small {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 2px;
+    }
+    .dash-svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    .dash-svg-chart {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .dash-donut-layout {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin: auto 0;
+    }
+    .dash-donut-svg {
+      width: 164px;
+      height: 164px;
+      flex-shrink: 0;
+    }
+    .dash-donut-legend {
+      flex: 1;
+      min-width: 160px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .dash-legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .dash-legend-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--ink);
+    }
+    .dash-legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .dash-goal-bar-track {
+      position: relative;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: visible;
+      margin: 6px 0;
+    }
+    .dash-goal-bar-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .dash-goal-pace-marker {
+      position: absolute;
+      top: -3px;
+      width: 2px;
+      height: 16px;
+      background: #0f172a;
+      border-radius: 1px;
+    }
+    .dash-funnel-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin: auto 0;
+    }
+    .dash-funnel-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .dash-funnel-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--ink);
+    }
+    .dash-funnel-track {
+      height: 10px;
+      background: #f1f5f9;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .dash-funnel-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+    .dash-prof-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .dash-prof-row {
+      display: grid;
+      grid-template-columns: 32px minmax(110px, 1fr) minmax(80px, 1.4fr) auto;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+    .dash-prof-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: #e6f4f1;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .dash-mini-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .dash-mini-stat {
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f8fafc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    @media (max-width: 1024px) {
+      .dash-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .dash-charts-split,
+      .dash-charts-even {
+        grid-template-columns: 1fr;
+      }
+      .dash-mini-stats {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 640px) {
+      .dash-kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .dash-prof-row {
+        grid-template-columns: 28px 1fr auto;
+      }
+      .dash-prof-bar-cell {
+        display: none;
+      }
+    }
+  `],
   template: `
     @if (!isAdmin()) {
       <section class="patient-state" role="alert">
@@ -29,7 +391,7 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
         <div>
           <div class="eyebrow">GESTÃO E INDICADORES</div>
           <h1>Painel gerencial</h1>
-          <p>Visão executiva da operação, finanças e continuidade de cuidado.</p>
+          <p>Visão executiva organizada por foco: resumo, financeiro e operação.</p>
         </div>
         <div class="heading-actions">
           <button type="button" class="button" id="dashboard-goals-btn" (click)="openGoalDrawer()">
@@ -134,17 +496,6 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
         }
       </section>
 
-      <!-- Banner de Filtros Ativos -->
-      <div class="dashboard-active-filters">
-        <strong>Filtros ativos</strong>
-        <span>{{ selectedUnitLabel() }}</span>
-        <span>{{ selectedDoctorLabel() }}</span>
-        <span>{{ selectedProcedureLabel() }}</span>
-        @if (data(); as d) {
-          <span>Período: {{ d.from | date:'dd/MM/yyyy' }} a {{ d.to | date:'dd/MM/yyyy' }}</span>
-        }
-      </div>
-
       <!-- Conteúdo do Painel -->
       @if (scenario === 'loading' || isLoading()) {
         <section class="patient-state" role="status">
@@ -160,352 +511,559 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
           </button>
         </section>
       } @else if (data(); as d) {
-        <section class="dashboard-page">
-          <!-- Alertas Acionáveis ("Atenção imediata") -->
-          @if (hasAlerts()) {
-            <section class="dashboard-section" style="margin-bottom: 24px;" aria-label="Alertas acionáveis">
-              <div class="dashboard-section-title">
-                <div>
-                  <span class="eyebrow">ATENÇÃO IMEDIATA</span>
-                  <h2>Pendências com impacto direto no caixa</h2>
-                </div>
-                <p>Clique em um cartão para agir diretamente</p>
-              </div>
-
-              <div class="dashboard-grid financial">
-                @if ((d.alerts?.unchargedAppointmentsCount ?? 0) > 0) {
-                  <button type="button" class="dashboard-card" data-dashboard-alert="uncharged" (click)="navigateToAlert('uncharged')">
-                    <span>Consultas finalizadas sem cobrança</span>
-                    <strong>{{ d.alerts!.unchargedAppointmentsCount }}</strong>
-                    <small>Estimativa: {{ formatMoney(d.alerts!.unchargedEstimatedCents) }} · Faturar agora</small>
-                  </button>
-                }
-
-                @if ((d.alerts?.overduePayablesCount ?? 0) > 0 || (d.alerts?.payablesDueNext7DaysCount ?? 0) > 0) {
-                  <button type="button" class="dashboard-card" data-dashboard-alert="payables" (click)="navigateToAlert('payables')">
-                    <span>Contas a pagar (vencidas / 7 dias)</span>
-                    <strong>{{ (d.alerts!.overduePayablesCount) + (d.alerts!.payablesDueNext7DaysCount) }}</strong>
-                    <small>
-                      @if (d.alerts!.overduePayablesCount > 0) {
-                        {{ d.alerts!.overduePayablesCount }} vencida(s) ({{ formatMoney(d.alerts!.overduePayablesCents) }}) ·
-                      }
-                      Próx. 7d: {{ formatMoney(d.alerts!.payablesDueNext7DaysCents) }}
-                    </small>
-                  </button>
-                }
-
-                @if ((d.alerts?.openDisallowancesCount ?? 0) > 0) {
-                  <button type="button" class="dashboard-card" data-dashboard-alert="disallowances" (click)="navigateToAlert('disallowances')">
-                    <span>Glosas TISS em aberto</span>
-                    <strong>{{ d.alerts!.openDisallowancesCount }}</strong>
-                    <small>{{ formatMoney(d.alerts!.openDisallowancesCents) }} aguardando recurso</small>
-                  </button>
-                }
-
-                @if ((d.alerts?.overdueReturnsCount ?? 0) > 0) {
-                  <button type="button" class="dashboard-card" data-dashboard-alert="returns" (click)="navigateToAlert('returns')">
-                    <span>Retornos atrasados</span>
-                    <strong>{{ d.alerts!.overdueReturnsCount }}</strong>
-                    <small>Reativar pacientes na fila de retornos</small>
-                  </button>
-                }
-              </div>
-            </section>
-          }
-
-          <!-- Meta do Mês e Projeção -->
-          @if (d.monthlyGoal; as goal) {
-            <section class="dashboard-section" style="margin-bottom: 24px;" aria-label="Meta do mês">
-              <div class="dashboard-section-title">
-                <div>
-                  <span class="eyebrow">METAS DO MÊS ({{ goal.yearMonth }})</span>
-                  <h2>Acompanhamento e projeção de fechamento</h2>
-                </div>
-                <button type="button" class="button compact" (click)="openGoalDrawer()">
-                  {{ goal.configured ? 'Editar meta' : 'Definir meta do mês' }}
-                </button>
-              </div>
-
-              @if (!goal.configured) {
-                <div class="dashboard-card static" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-                  <div>
-                    <span>Nenhuma meta definida para {{ goal.yearMonth }}</span>
-                    <small style="display: block; margin-top: 4px;">
-                      Receita acumulada no mês: <strong>{{ formatMoney(goal.currentMonthRevenueCents) }}</strong> ·
-                      Projeção atual (dia {{ goal.daysElapsed }}/{{ goal.daysInMonth }}): <strong>{{ formatMoney(goal.projectedMonthRevenueCents) }}</strong>
-                    </small>
-                  </div>
-                  <button type="button" class="button primary compact" (click)="openGoalDrawer()">
-                    Definir meta do mês
-                  </button>
-                </div>
-              } @else {
-                <div class="dashboard-grid financial" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
-                  <div class="dashboard-card static">
-                    <span>Receita do mês vs. meta</span>
-                    <strong>{{ formatMoney(goal.currentMonthRevenueCents) }}</strong>
-                    <small>Meta: {{ formatMoney(goal.revenueGoalCents) }} ({{ formatPercent(goal.revenueProgressPercent) }})</small>
-                    <div style="margin-top: 8px; height: 8px; background: var(--line); border-radius: 999px; overflow: hidden;">
-                      <div [style.width.%]="goalProgressBarPercent(goal.revenueProgressPercent)" style="height: 100%; background: var(--primary);"></div>
-                    </div>
-                  </div>
-
-                  <div class="dashboard-card static">
-                    <span>Projeção de fechamento</span>
-                    <strong>{{ formatMoney(goal.projectedMonthRevenueCents) }}</strong>
-                    <small>Ritmo atual · Dia {{ goal.daysElapsed }} de {{ goal.daysInMonth }}</small>
-                  </div>
-
-                  @if (goal.finishedAppointmentsGoal) {
-                    <div class="dashboard-card static">
-                      <span>Atendimentos no mês</span>
-                      <strong>{{ goal.currentMonthFinished }} / {{ goal.finishedAppointmentsGoal }}</strong>
-                      <small>Meta de consultas finalizadas</small>
-                    </div>
-                  }
-
-                  @if (goal.maxNoshowPercent !== null && goal.maxNoshowPercent !== undefined) {
-                    <div class="dashboard-card static">
-                      <span>Taxa de faltas no mês</span>
-                      <strong>{{ formatPercent(goal.currentMonthAbsenceRate) }}</strong>
-                      <small>Limite desejado: até {{ formatPercent(goal.maxNoshowPercent) }}</small>
-                    </div>
-                  }
-                </div>
-              }
-            </section>
-          }
-
-          <!-- Grade Operacional -->
-          <div class="dashboard-grid operational" aria-label="Indicadores operacionais">
-            <button type="button" class="dashboard-card" data-dashboard-detail="total" (click)="openDetail('total', 'Consultas previstas')">
-              <span>Consultas previstas</span>
-              <strong>{{ d.current.total }}</strong>
-              @if (d.comparison?.totalVariation) {
-                <small class="dashboard-comparison neutral">{{ d.comparison?.totalVariation }} vs. período anterior</small>
+        <!-- Abas Temáticas + Período ativo -->
+        <div class="dash-tabs-bar">
+          <div class="dash-tabs" role="tablist" aria-label="Visões do painel gerencial">
+            <button
+              type="button"
+              role="tab"
+              id="dash-tab-overview"
+              class="dash-tab-btn"
+              [class.active]="activeTab() === 'overview'"
+              [attr.aria-selected]="activeTab() === 'overview'"
+              (click)="setActiveTab('overview')"
+            >
+              Visão Geral
+              @if (alertsCount() > 0) {
+                <span class="dash-tab-badge">{{ alertsCount() }}</span>
               }
             </button>
-
-            <button type="button" class="dashboard-card" data-dashboard-detail="finished" (click)="openDetail('finished', 'Finalizadas')">
-              <span>Finalizadas</span>
-              <strong>{{ d.current.finished }}</strong>
-              <small>{{ d.current.clinicalFinal }} com registro clínico finalizado</small>
+            <button
+              type="button"
+              role="tab"
+              id="dash-tab-finance"
+              class="dash-tab-btn"
+              [class.active]="activeTab() === 'finance'"
+              [attr.aria-selected]="activeTab() === 'finance'"
+              (click)="setActiveTab('finance')"
+            >
+              Financeiro
             </button>
-
-            <button type="button" class="dashboard-card" data-dashboard-detail="absent" (click)="openDetail('absent', 'Não compareceu')">
-              <span>Não compareceu</span>
-              <strong>{{ d.current.absent }}</strong>
-              <small>Taxa de faltas: {{ formatPercent(d.current.absenceRate) }}</small>
-              @if (d.comparison?.absenceRateDifference) {
-                <small class="dashboard-comparison" [class.bad]="!d.comparison?.absenceRateDifference?.includes('Sem base')">
-                  {{ d.comparison?.absenceRateDifference }} vs. período anterior
-                </small>
-              }
-            </button>
-
-            <button type="button" class="dashboard-card" data-dashboard-detail="cancelled" (click)="openDetail('cancelled', 'Canceladas')">
-              <span>Canceladas</span>
-              <strong>{{ d.current.cancelled }}</strong>
-              <small>Taxa: {{ formatPercent(d.current.cancellationRate) }}</small>
+            <button
+              type="button"
+              role="tab"
+              id="dash-tab-operation"
+              class="dash-tab-btn"
+              [class.active]="activeTab() === 'operation'"
+              [attr.aria-selected]="activeTab() === 'operation'"
+              (click)="setActiveTab('operation')"
+            >
+              Operação &amp; Equipe
             </button>
           </div>
 
-          <!-- Indicadores Executivos (Épico 2.3) -->
-          <section class="dashboard-section" style="margin-top: 24px;" aria-label="Indicadores executivos">
-            <div class="dashboard-section-title">
-              <div>
-                <span class="eyebrow">PERFORMANCE</span>
-                <h2>Indicadores executivos</h2>
-              </div>
-              <p>Eficiência da agenda, ticket e perfil da receita</p>
-            </div>
+          <span class="dash-period-pill">
+            {{ selectedUnitLabel() }} · {{ selectedDoctorLabel() }} · {{ d.from | date:'dd/MM/yyyy' }} a {{ d.to | date:'dd/MM/yyyy' }}
+          </span>
+        </div>
 
-            <div class="dashboard-grid financial" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
-              <div class="dashboard-card static">
-                <span>Ticket médio</span>
-                <strong>{{ formatMoney(d.current.averageTicketCents) }}</strong>
-                <small>Receita líquida por consulta finalizada</small>
+        <section class="dashboard-page">
+          <!-- ABA 1: VISÃO GERAL -->
+          @if (activeTab() === 'overview') {
+            @if (hasAlerts()) {
+              <div class="dash-alerts-strip" aria-label="Alertas acionáveis">
+                @if ((d.alerts?.unchargedAppointmentsCount ?? 0) > 0) {
+                  <button type="button" class="dash-alert-chip" data-dashboard-alert="uncharged" (click)="navigateToAlert('uncharged')">
+                    <span>Sem cobrança: <strong>{{ d.alerts!.unchargedAppointmentsCount }}</strong> ({{ formatMoney(d.alerts!.unchargedEstimatedCents) }})</span>
+                    <span>→</span>
+                  </button>
+                }
+                @if ((d.alerts?.overduePayablesCount ?? 0) > 0 || (d.alerts?.payablesDueNext7DaysCount ?? 0) > 0) {
+                  <button type="button" class="dash-alert-chip" data-dashboard-alert="payables" (click)="navigateToAlert('payables')">
+                    <span>Contas a pagar: <strong>{{ (d.alerts!.overduePayablesCount) + (d.alerts!.payablesDueNext7DaysCount) }}</strong></span>
+                    <span>→</span>
+                  </button>
+                }
+                @if ((d.alerts?.openDisallowancesCount ?? 0) > 0) {
+                  <button type="button" class="dash-alert-chip" data-dashboard-alert="disallowances" (click)="navigateToAlert('disallowances')">
+                    <span>Glosas TISS: <strong>{{ d.alerts!.openDisallowancesCount }}</strong> ({{ formatMoney(d.alerts!.openDisallowancesCents) }})</span>
+                    <span>→</span>
+                  </button>
+                }
+                @if ((d.alerts?.overdueReturnsCount ?? 0) > 0) {
+                  <button type="button" class="dash-alert-chip" data-dashboard-alert="returns" (click)="navigateToAlert('returns')">
+                    <span>Retornos atrasados: <strong>{{ d.alerts!.overdueReturnsCount }}</strong></span>
+                    <span>→</span>
+                  </button>
+                }
               </div>
+            }
 
-              <div class="dashboard-card static">
-                <span>Aproveitamento da agenda</span>
-                <strong>{{ formatPercent(d.current.occupancyRatePercent) }}</strong>
-                <small>Consultas efetivas sobre total previsto</small>
-              </div>
-
-              <div class="dashboard-card static">
-                <span>Mix Particular × Convênio</span>
-                <strong>{{ formatPercent(d.current.privateRevenueSharePercent) }} / {{ formatPercent(d.current.insuranceRevenueSharePercent) }}</strong>
-                <small>Participação particular vs. TISS no período</small>
-              </div>
-
-              <div class="dashboard-card static">
-                <span>Pacientes novos × recorrentes</span>
-                <strong>{{ d.current.newPatientsCount ?? 0 }} / {{ d.current.returningPatientsCount ?? 0 }}</strong>
-                <small>Novos na clínica vs. retorno</small>
-              </div>
-            </div>
-          </section>
-
-          <!-- Grade Financeira: Movimentação -->
-          <section class="dashboard-section" style="margin-top: 24px;">
-            <div class="dashboard-section-title">
-              <div>
-                <span class="eyebrow">FINANCEIRO</span>
-                <h2>Movimentação no período</h2>
-              </div>
-              <p>Transações pela data local de registro</p>
-            </div>
-
-            <div class="dashboard-grid financial">
-              <button type="button" class="dashboard-card" data-dashboard-detail="payments" (click)="openDetail('payments', 'Pagamentos')">
-                <span>Pagamentos</span>
-                <strong>{{ formatMoney(d.current.paymentsCents) }}</strong>
+            <!-- 4 KPIs Hero -->
+            <div class="dash-kpi-grid" aria-label="Indicadores principais">
+              <button type="button" class="dash-kpi-card clickable" data-dashboard-detail="movement" (click)="openDetail('movement', 'Recebimento líquido')">
+                <span class="dash-kpi-label">Recebimento líquido</span>
+                <strong class="dash-kpi-value">{{ formatMoney(d.current.netMovementCents) }}</strong>
+                <span class="dash-kpi-sub">Cobrado: {{ formatMoney(d.current.netChargedCents) }} · Pendente: {{ formatMoney(d.current.pendingCents) }}</span>
               </button>
 
-              <button type="button" class="dashboard-card" data-dashboard-detail="refunds" (click)="openDetail('refunds', 'Estornos')">
-                <span>Estornos</span>
-                <strong>{{ formatMoney(d.current.refundsCents) }}</strong>
+              <button type="button" class="dash-kpi-card clickable" data-dashboard-detail="total" (click)="openDetail('total', 'Consultas previstas')">
+                <span class="dash-kpi-label">Consultas no período</span>
+                <strong class="dash-kpi-value">{{ d.current.total }}</strong>
+                <span class="dash-kpi-sub">
+                  {{ d.current.finished }} finalizadas · Aproveitamento {{ formatPercent(d.current.occupancyRatePercent) }}
+                </span>
               </button>
 
-              <button type="button" class="dashboard-card" data-dashboard-detail="movement" (click)="openDetail('movement', 'Recebimento líquido')">
-                <span>Recebimento líquido</span>
-                <strong>{{ formatMoney(d.current.netMovementCents) }}</strong>
-                <small>Pagamentos menos estornos</small>
-              </button>
-            </div>
-          </section>
-
-          <!-- Grade Financeira: Cobranças Emitidas -->
-          <section class="dashboard-section" style="margin-top: 24px;">
-            <div class="dashboard-section-title">
-              <div>
-                <span class="eyebrow">POSIÇÃO ATUAL</span>
-                <h2>Cobranças emitidas no período</h2>
-              </div>
-              <p>Valores consolidados das faturas</p>
-            </div>
-
-            <div class="dashboard-grid financial">
-              <div class="dashboard-card static">
-                <span>Valor líquido cobrado</span>
-                <strong>{{ formatMoney(d.current.netChargedCents) }}</strong>
-              </div>
-
-              <div class="dashboard-card static">
-                <span>Pago líquido de estornos</span>
-                <strong>{{ formatMoney(d.current.currentPaidCents) }}</strong>
-              </div>
-
-              <div class="dashboard-card static">
-                <span>Saldo pendente atual</span>
-                <strong>{{ formatMoney(d.current.pendingCents) }}</strong>
-              </div>
-
-              <div class="dashboard-card static">
-                <span>Cobranças parciais</span>
-                <strong>{{ d.current.partialChargesCount }}</strong>
-              </div>
-
-              <div class="dashboard-card static">
-                <span>Cobranças canceladas</span>
-                <strong>{{ d.current.cancelledChargesCount }}</strong>
-              </div>
-
-              <div class="dashboard-card static">
-                <span>Consultas sem cobrança</span>
-                <strong>{{ d.current.unchargedAppointmentsCount }}</strong>
-              </div>
-            </div>
-          </section>
-
-          <!-- Continuidade: Retornos -->
-          <section class="dashboard-section" style="margin-top: 24px;">
-            <div class="dashboard-section-title">
-              <div>
-                <span class="eyebrow">CONTINUIDADE</span>
-                <h2>Retornos</h2>
-              </div>
-              <p>Pendências cujo período sugerido termina dentro do filtro.</p>
-            </div>
-
-            <div class="dashboard-grid compact">
-              <button type="button" class="dashboard-card" data-dashboard-detail="returns" (click)="openDetail('returns', 'Retornos Pendentes')">
-                <span>Pendentes</span>
-                <strong>{{ d.current.returnPendingCount }}</strong>
+              <button type="button" class="dash-kpi-card clickable tone-warn" data-dashboard-detail="absent" (click)="openDetail('absent', 'Não compareceu')">
+                <span class="dash-kpi-label">Taxa de faltas</span>
+                <strong class="dash-kpi-value">{{ formatPercent(d.current.absenceRate) }}</strong>
+                <span class="dash-kpi-sub">
+                  {{ d.current.absent }} ausência(s) · Canceladas: {{ d.current.cancelled }}
+                </span>
               </button>
 
-              <button type="button" class="dashboard-card" data-dashboard-detail="returnsOverdue" (click)="openDetail('returnsOverdue', 'Retornos Ultrapassados')">
-                <span>Período sugerido ultrapassado</span>
-                <strong>{{ d.current.returnOverdueCount }}</strong>
-              </button>
+              <div class="dash-kpi-card tone-slate">
+                <span class="dash-kpi-label">Ticket médio</span>
+                <strong class="dash-kpi-value">{{ formatMoney(d.current.averageTicketCents) }}</strong>
+                <span class="dash-kpi-sub">
+                  Particular {{ formatPercent(d.current.privateRevenueSharePercent) }} · Convênio {{ formatPercent(d.current.insuranceRevenueSharePercent) }}
+                </span>
+              </div>
             </div>
-          </section>
 
-          <!-- Gráficos e Tabelas -->
-          <section class="dashboard-charts" style="margin-top: 32px;">
-            @if (d.daily && d.daily.length > 0) {
-              <article class="dashboard-chart wide">
-                <h3>Consultas por dia</h3>
-                <div>
-                  @for (day of d.daily; track day.date) {
-                    <div class="dashboard-bar-row">
-                      <span>{{ day.date | date:'dd/MM' }} ({{ day.total }})</span>
-                      <div><i [style.width.%]="barWidthPercent(day.total, maxDailyTotal())"></i></div>
-                      <strong style="white-space: nowrap; min-width: 96px;">{{ formatMoney(day.netMovementCents) }}</strong>
-                    </div>
-                  }
-                </div>
-                <details>
-                  <summary>Ver tabela detalhada</summary>
-                  <div class="table-scroll" style="margin-top: 12px;">
-                    <table class="patient-table dashboard-table">
-                      <thead>
-                        <tr>
-                          <th>Data</th>
-                          <th>Total</th>
-                          <th>Recebimento Líquido</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        @for (day of d.daily; track day.date) {
-                          <tr>
-                            <td>{{ day.date | date:'dd/MM/yyyy' }}</td>
-                            <td><strong>{{ day.total }}</strong></td>
-                            <td>{{ formatMoney(day.netMovementCents) }}</td>
-                          </tr>
-                        }
-                      </tbody>
-                    </table>
+            <!-- 2 Gráficos SVG Hero -->
+            <div class="dash-charts-split">
+              <article class="dash-panel-card">
+                <div class="dash-card-head">
+                  <div>
+                    <h3>Evolução diária</h3>
+                    <small>{{ dailyMetricMode() === 'revenue' ? 'Recebimento líquido por dia (R$)' : 'Volume de consultas por dia' }}</small>
                   </div>
-                </details>
+                  <div class="segmented">
+                    <button
+                      type="button"
+                      id="dash-daily-mode-revenue"
+                      [class.selected]="dailyMetricMode() === 'revenue'"
+                      (click)="dailyMetricMode.set('revenue')"
+                    >
+                      Receita (R$)
+                    </button>
+                    <button
+                      type="button"
+                      id="dash-daily-mode-appointments"
+                      [class.selected]="dailyMetricMode() === 'appointments'"
+                      (click)="dailyMetricMode.set('appointments')"
+                    >
+                      Consultas
+                    </button>
+                  </div>
+                </div>
+
+                @if (dailyChartBars().length > 0) {
+                  <div class="dash-svg-wrap">
+                    <svg viewBox="0 0 560 220" class="dash-svg-chart" role="img" aria-label="Gráfico de evolução diária">
+                      <!-- Grid lines -->
+                      <line x1="24" y1="30" x2="544" y2="30" stroke="#e2e8f0" stroke-dasharray="3 3" />
+                      <line x1="24" y1="80" x2="544" y2="80" stroke="#e2e8f0" stroke-dasharray="3 3" />
+                      <line x1="24" y1="130" x2="544" y2="130" stroke="#e2e8f0" stroke-dasharray="3 3" />
+                      <line x1="24" y1="180" x2="544" y2="180" stroke="#cbd5e1" />
+
+                      @for (bar of dailyChartBars(); track bar.date) {
+                        <g>
+                          <title>{{ bar.tooltip }}</title>
+                          <rect
+                            [attr.x]="bar.x"
+                            [attr.y]="bar.y"
+                            [attr.width]="bar.width"
+                            [attr.height]="bar.height"
+                            rx="5"
+                            fill="#17665b"
+                            opacity="0.9"
+                          />
+                          @if (bar.value > 0 && dailyChartBars().length <= 16) {
+                            <text
+                              [attr.x]="bar.x + (bar.width / 2)"
+                              [attr.y]="bar.y - 6"
+                              text-anchor="middle"
+                              font-size="10"
+                              font-weight="600"
+                              fill="#334155"
+                            >
+                              {{ bar.displayValue }}
+                            </text>
+                          }
+                          <text
+                            [attr.x]="bar.x + (bar.width / 2)"
+                            y="198"
+                            text-anchor="middle"
+                            font-size="10"
+                            fill="#64748b"
+                          >
+                            {{ bar.label }}
+                          </text>
+                        </g>
+                      }
+                    </svg>
+                  </div>
+
+                  <details>
+                    <summary style="font-size: 12px; color: var(--muted); cursor: pointer;">Ver tabela detalhada</summary>
+                    <div class="table-scroll" style="margin-top: 10px;">
+                      <table class="patient-table dashboard-table">
+                        <thead>
+                          <tr>
+                            <th>Data</th>
+                            <th>Consultas</th>
+                            <th>Recebimento Líquido</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (day of d.daily; track day.date) {
+                            <tr>
+                              <td>{{ day.date | date:'dd/MM/yyyy' }}</td>
+                              <td><strong>{{ day.total }}</strong></td>
+                              <td>{{ formatMoney(day.netMovementCents) }}</td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  </details>
+                } @else {
+                  <p style="margin: 24px 0; color: var(--muted); font-size: 13px;">Sem movimentação diária no período selecionado.</p>
+                }
+              </article>
+
+              <article class="dash-panel-card">
+                <div class="dash-card-head">
+                  <div>
+                    <h3>Distribuição das consultas</h3>
+                    <small>Desfecho dos agendamentos no período</small>
+                  </div>
+                </div>
+
+                <div class="dash-donut-layout">
+                  <svg viewBox="0 0 180 180" class="dash-donut-svg" role="img" aria-label="Gráfico de rosca da distribuição de consultas">
+                    <circle cx="90" cy="90" r="64" fill="none" stroke="#f1f5f9" stroke-width="22" />
+                    @for (slice of appointmentDonutSlices(); track slice.label) {
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r="64"
+                        fill="none"
+                        [attr.stroke]="slice.color"
+                        stroke-width="22"
+                        [attr.stroke-dasharray]="slice.dashArray"
+                        [attr.stroke-dashoffset]="slice.dashOffset"
+                        transform="rotate(-90 90 90)"
+                      >
+                        <title>{{ slice.label }}: {{ slice.displayValue }} ({{ formatPercent(slice.percent) }})</title>
+                      </circle>
+                    }
+                    <text x="90" y="86" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">{{ d.current.total }}</text>
+                    <text x="90" y="104" text-anchor="middle" font-size="11" fill="#64748b">previstas</text>
+                  </svg>
+
+                  <div class="dash-donut-legend">
+                    @for (slice of appointmentDonutSlices(); track slice.label) {
+                      <div class="dash-legend-row">
+                        <span class="dash-legend-left">
+                          <i class="dash-legend-dot" [style.background]="slice.color"></i>
+                          {{ slice.label }}
+                        </span>
+                        <strong>{{ slice.displayValue }} ({{ formatPercent(slice.percent) }})</strong>
+                      </div>
+                    }
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <!-- Meta do Mês Compacta -->
+            @if (d.monthlyGoal; as goal) {
+              <article class="dash-panel-card" aria-label="Meta do mês">
+                <div class="dash-card-head">
+                  <div>
+                    <h3>Meta de {{ goal.yearMonth }} e projeção de fechamento</h3>
+                    @if (goal.configured) {
+                      <small>
+                        Acumulado: <strong>{{ formatMoney(goal.currentMonthRevenueCents) }}</strong> de
+                        <strong>{{ formatMoney(goal.revenueGoalCents) }}</strong> ({{ formatPercent(goal.revenueProgressPercent) }}) ·
+                        Projeção: <strong>{{ formatMoney(goal.projectedMonthRevenueCents) }}</strong>
+                      </small>
+                    } @else {
+                      <small>
+                        Acumulado no mês: <strong>{{ formatMoney(goal.currentMonthRevenueCents) }}</strong> ·
+                        Projeção atual: <strong>{{ formatMoney(goal.projectedMonthRevenueCents) }}</strong>
+                      </small>
+                    }
+                  </div>
+                  <button type="button" class="button compact" (click)="openGoalDrawer()">
+                    {{ goal.configured ? 'Editar meta' : 'Definir meta do mês' }}
+                  </button>
+                </div>
+
+                @if (goal.configured) {
+                  <div class="dash-goal-bar-track">
+                    <div class="dash-goal-bar-fill" [style.width.%]="goalProgressBarPercent(goal.revenueProgressPercent)"></div>
+                    <div
+                      class="dash-goal-pace-marker"
+                      [style.left.%]="goalPacePercent(goal.daysElapsed, goal.daysInMonth)"
+                      title="Ritmo esperado até hoje"
+                    ></div>
+                  </div>
+                  <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); flex-wrap: wrap; gap: 8px;">
+                    <span>Dia {{ goal.daysElapsed }} de {{ goal.daysInMonth }} (ritmo esperado: {{ formatPercent(goalPacePercent(goal.daysElapsed, goal.daysInMonth)) }})</span>
+                    @if (goal.finishedAppointmentsGoal) {
+                      <span>Atendimentos: {{ goal.currentMonthFinished }} / {{ goal.finishedAppointmentsGoal }}</span>
+                    }
+                    @if (goal.maxNoshowPercent !== null && goal.maxNoshowPercent !== undefined) {
+                      <span>Faltas no mês: {{ formatPercent(goal.currentMonthAbsenceRate) }} (limite {{ formatPercent(goal.maxNoshowPercent) }})</span>
+                    }
+                  </div>
+                }
               </article>
             }
+          }
 
-            @if (d.professionals && d.professionals.length > 0) {
-              <article class="dashboard-chart">
-                <h3>Finalizados por profissional</h3>
-                <div>
-                  @for (p of d.professionals; track p.doctorId) {
-                    <div class="dashboard-bar-row">
-                      <span>{{ p.name }}</span>
-                      <div><i [style.width.%]="barWidthPercent(p.totalFinished, maxProfessionalFinished())"></i></div>
-                      <strong>{{ p.totalFinished }}</strong>
+          <!-- ABA 2: FINANCEIRO -->
+          @if (activeTab() === 'finance') {
+            <div class="dash-kpi-grid" aria-label="Indicadores financeiros">
+              <button type="button" class="dash-kpi-card clickable" data-dashboard-detail="movement" (click)="openDetail('movement', 'Recebimento líquido')">
+                <span class="dash-kpi-label">Recebimento líquido</span>
+                <strong class="dash-kpi-value">{{ formatMoney(d.current.netMovementCents) }}</strong>
+                <span class="dash-kpi-sub">Pagamentos menos estornos no período</span>
+              </button>
+
+              <button type="button" class="dash-kpi-card clickable" data-dashboard-detail="payments" (click)="openDetail('payments', 'Pagamentos')">
+                <span class="dash-kpi-label">Valor líquido cobrado</span>
+                <strong class="dash-kpi-value">{{ formatMoney(d.current.netChargedCents) }}</strong>
+                <span class="dash-kpi-sub">Pago líquido: {{ formatMoney(d.current.currentPaidCents) }}</span>
+              </button>
+
+              <div class="dash-kpi-card tone-warn">
+                <span class="dash-kpi-label">Saldo pendente atual</span>
+                <strong class="dash-kpi-value">{{ formatMoney(d.current.pendingCents) }}</strong>
+                <span class="dash-kpi-sub">Cobranças em aberto ou parciais</span>
+              </div>
+
+              <button type="button" class="dash-kpi-card clickable tone-danger" data-dashboard-detail="refunds" (click)="openDetail('refunds', 'Estornos')">
+                <span class="dash-kpi-label">Estornos</span>
+                <strong class="dash-kpi-value">{{ formatMoney(d.current.refundsCents) }}</strong>
+                <span class="dash-kpi-sub">Pagamentos brutos: {{ formatMoney(d.current.paymentsCents) }}</span>
+              </button>
+            </div>
+
+            <div class="dash-charts-even">
+              <article class="dash-panel-card">
+                <div class="dash-card-head">
+                  <div>
+                    <h3>Funil de faturamento e recebimento</h3>
+                    <small>Conversão do valor cobrado em caixa efetivo</small>
+                  </div>
+                  <strong style="color: var(--primary); font-size: 13px;">
+                    {{ formatPercent(collectionRatePercent()) }} recebido
+                  </strong>
+                </div>
+
+                <div class="dash-funnel-list">
+                  @for (row of billingFunnelRows(); track row.label) {
+                    <div class="dash-funnel-row">
+                      <div class="dash-funnel-meta">
+                        <span>{{ row.label }}</span>
+                        <strong>{{ row.displayValue }} ({{ formatPercent(row.percent) }})</strong>
+                      </div>
+                      <div class="dash-funnel-track">
+                        <div class="dash-funnel-fill" [style.width.%]="row.percent" [style.background]="row.color"></div>
+                      </div>
                     </div>
                   }
                 </div>
               </article>
-            }
+
+              <article class="dash-panel-card">
+                <div class="dash-card-head">
+                  <div>
+                    <h3>Mix de receita</h3>
+                    <small>Particular vs. Convênios TISS no período</small>
+                  </div>
+                </div>
+
+                <div class="dash-donut-layout">
+                  <svg viewBox="0 0 180 180" class="dash-donut-svg" role="img" aria-label="Gráfico de rosca do mix de receita">
+                    <circle cx="90" cy="90" r="64" fill="none" stroke="#f1f5f9" stroke-width="22" />
+                    @for (slice of revenueMixSlices(); track slice.label) {
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r="64"
+                        fill="none"
+                        [attr.stroke]="slice.color"
+                        stroke-width="22"
+                        [attr.stroke-dasharray]="slice.dashArray"
+                        [attr.stroke-dashoffset]="slice.dashOffset"
+                        transform="rotate(-90 90 90)"
+                      >
+                        <title>{{ slice.label }}: {{ formatPercent(slice.percent) }}</title>
+                      </circle>
+                    }
+                    <text x="90" y="86" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">{{ formatMoney(d.current.averageTicketCents) }}</text>
+                    <text x="90" y="104" text-anchor="middle" font-size="11" fill="#64748b">ticket médio</text>
+                  </svg>
+
+                  <div class="dash-donut-legend">
+                    @for (slice of revenueMixSlices(); track slice.label) {
+                      <div class="dash-legend-row">
+                        <span class="dash-legend-left">
+                          <i class="dash-legend-dot" [style.background]="slice.color"></i>
+                          {{ slice.label }}
+                        </span>
+                        <strong>{{ formatPercent(slice.percent) }}</strong>
+                      </div>
+                    }
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <article class="dash-panel-card">
+              <div class="dash-card-head">
+                <div>
+                  <h3>Controle de faturas</h3>
+                  <small>Situação operacional das cobranças no período</small>
+                </div>
+                @if (d.current.unchargedAppointmentsCount > 0) {
+                  <button type="button" class="button compact primary" (click)="navigateToAlert('uncharged')">
+                    Faturar pendentes
+                  </button>
+                }
+              </div>
+
+              <div class="dash-mini-stats">
+                <div class="dash-mini-stat">
+                  <span>Cobranças parciais</span>
+                  <strong>{{ d.current.partialChargesCount }}</strong>
+                </div>
+                <div class="dash-mini-stat">
+                  <span>Cobranças canceladas</span>
+                  <strong>{{ d.current.cancelledChargesCount }}</strong>
+                </div>
+                <div class="dash-mini-stat">
+                  <span>Consultas sem cobrança</span>
+                  <strong>{{ d.current.unchargedAppointmentsCount }}</strong>
+                </div>
+              </div>
+            </article>
+          }
+
+          <!-- ABA 3: OPERAÇÃO & EQUIPE -->
+          @if (activeTab() === 'operation') {
+            <div class="dash-kpi-grid" aria-label="Indicadores operacionais e de equipe">
+              <div class="dash-kpi-card">
+                <span class="dash-kpi-label">Aproveitamento da agenda</span>
+                <strong class="dash-kpi-value">{{ formatPercent(d.current.occupancyRatePercent) }}</strong>
+                <span class="dash-kpi-sub">{{ d.current.finished }} finalizadas de {{ d.current.total }} previstas</span>
+              </div>
+
+              <div class="dash-kpi-card tone-slate">
+                <span class="dash-kpi-label">Tempo médio de espera</span>
+                <strong class="dash-kpi-value">{{ formatWaitTime(d.current.waitMeanSeconds) }}</strong>
+                <span class="dash-kpi-sub">Base: {{ d.current.waitValidCount }} atendimento(s)</span>
+              </div>
+
+              <button type="button" class="dash-kpi-card clickable tone-warn" data-dashboard-detail="returns" (click)="openDetail('returns', 'Retornos Pendentes')">
+                <span class="dash-kpi-label">Retornos pendentes</span>
+                <strong class="dash-kpi-value">{{ d.current.returnPendingCount }}</strong>
+                <span class="dash-kpi-sub">Previstos dentro do período filtrado</span>
+              </button>
+
+              <button type="button" class="dash-kpi-card clickable tone-danger" data-dashboard-detail="returnsOverdue" (click)="openDetail('returnsOverdue', 'Retornos Ultrapassados')">
+                <span class="dash-kpi-label">Retornos ultrapassados</span>
+                <strong class="dash-kpi-value">{{ d.current.returnOverdueCount }}</strong>
+                <span class="dash-kpi-sub">Pacientes aguardando recontato</span>
+              </button>
+            </div>
+
+            <div class="dash-charts-even">
+              <article class="dash-panel-card">
+                <div class="dash-card-head">
+                  <div>
+                    <h3>Atendimentos por profissional</h3>
+                    <small>Consultas finalizadas no período</small>
+                  </div>
+                </div>
+
+                @if (d.professionals && d.professionals.length > 0) {
+                  <div class="dash-prof-list">
+                    @for (p of d.professionals; track p.doctorId) {
+                      <div class="dash-prof-row">
+                        <span class="dash-prof-avatar">{{ initials(p.name) }}</span>
+                        <span style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ p.name }}</span>
+                        <div class="dash-funnel-track dash-prof-bar-cell">
+                          <div class="dash-funnel-fill" [style.width.%]="barWidthPercent(p.totalFinished, maxProfessionalFinished())" style="background: var(--primary);"></div>
+                        </div>
+                        <strong>{{ p.totalFinished }}</strong>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <p style="margin: 16px 0; color: var(--muted); font-size: 13px;">Nenhum atendimento finalizado por profissional neste período.</p>
+                }
+              </article>
+
+              <article class="dash-panel-card">
+                <div class="dash-card-head">
+                  <div>
+                    <h3>Perfil de pacientes</h3>
+                    <small>Primeira consulta vs. pacientes recorrentes</small>
+                  </div>
+                </div>
+
+                <div class="dash-donut-layout">
+                  <svg viewBox="0 0 180 180" class="dash-donut-svg" role="img" aria-label="Gráfico de rosca de perfil de pacientes">
+                    <circle cx="90" cy="90" r="64" fill="none" stroke="#f1f5f9" stroke-width="22" />
+                    @for (slice of patientMixSlices(); track slice.label) {
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r="64"
+                        fill="none"
+                        [attr.stroke]="slice.color"
+                        stroke-width="22"
+                        [attr.stroke-dasharray]="slice.dashArray"
+                        [attr.stroke-dashoffset]="slice.dashOffset"
+                        transform="rotate(-90 90 90)"
+                      >
+                        <title>{{ slice.label }}: {{ slice.displayValue }} ({{ formatPercent(slice.percent) }})</title>
+                      </circle>
+                    }
+                    <text x="90" y="86" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">
+                      {{ (d.current.newPatientsCount ?? 0) + (d.current.returningPatientsCount ?? 0) }}
+                    </text>
+                    <text x="90" y="104" text-anchor="middle" font-size="11" fill="#64748b">pacientes</text>
+                  </svg>
+
+                  <div class="dash-donut-legend">
+                    @for (slice of patientMixSlices(); track slice.label) {
+                      <div class="dash-legend-row">
+                        <span class="dash-legend-left">
+                          <i class="dash-legend-dot" [style.background]="slice.color"></i>
+                          {{ slice.label }}
+                        </span>
+                        <strong>{{ slice.displayValue }} ({{ formatPercent(slice.percent) }})</strong>
+                      </div>
+                    }
+                  </div>
+                </div>
+              </article>
+            </div>
 
             @if (d.unitsSummary && d.unitsSummary.length > 0) {
-              <article class="dashboard-chart wide">
-                <h3>Resumo por unidade</h3>
+              <article class="dash-panel-card">
+                <div class="dash-card-head">
+                  <div>
+                    <h3>Resumo comparativo por unidade</h3>
+                    <small>Volume, aproveitamento e receita líquida por filial</small>
+                  </div>
+                </div>
+
                 <div class="table-scroll">
                   <table class="patient-table dashboard-table">
                     <thead>
                       <tr>
                         <th>Unidade</th>
-                        <th>Total</th>
+                        <th>Previstas</th>
                         <th>Finalizadas</th>
                         <th>Faltas</th>
                         <th>Canceladas</th>
@@ -520,7 +1078,7 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
                           <td>{{ u.finished }}</td>
                           <td>{{ u.absent }}</td>
                           <td>{{ u.cancelled }}</td>
-                          <td>{{ formatMoney(u.movementNetCents) }}</td>
+                          <td><strong>{{ formatMoney(u.movementNetCents) }}</strong></td>
                         </tr>
                       }
                     </tbody>
@@ -528,9 +1086,9 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
                 </div>
               </article>
             }
-          </section>
+          }
 
-          <footer class="patient-demo-footer dashboard-footer" style="margin-top: 32px;">
+          <footer class="patient-demo-footer dashboard-footer" style="margin-top: 24px;">
             <span>Dados consolidados · sem conteúdo clínico individual</span>
           </footer>
         </section>
@@ -636,6 +1194,8 @@ export class DashboardPageComponent implements OnInit {
   readonly professionals = signal<ProfessionalResponseDto[]>([]);
   readonly procedures = signal<ProcedureDto[]>([]);
   readonly isLoading = signal<boolean>(true);
+  readonly activeTab = signal<'overview' | 'finance' | 'operation'>('overview');
+  readonly dailyMetricMode = signal<'revenue' | 'appointments'>('revenue');
 
   // Filters
   filterUnit = 'all';
@@ -662,17 +1222,18 @@ export class DashboardPageComponent implements OnInit {
     maxNoshowPercent: null as number | null
   };
 
-  readonly hasAlerts = computed(() => {
+  readonly alertsCount = computed(() => {
     const a = this.data()?.alerts;
-    if (!a) return false;
-    return (
-      a.unchargedAppointmentsCount > 0 ||
-      a.overduePayablesCount > 0 ||
-      a.payablesDueNext7DaysCount > 0 ||
-      a.openDisallowancesCount > 0 ||
-      a.overdueReturnsCount > 0
-    );
+    if (!a) return 0;
+    let count = 0;
+    if (a.unchargedAppointmentsCount > 0) count++;
+    if (a.overduePayablesCount > 0 || a.payablesDueNext7DaysCount > 0) count++;
+    if (a.openDisallowancesCount > 0) count++;
+    if (a.overdueReturnsCount > 0) count++;
+    return count;
   });
+
+  readonly hasAlerts = computed(() => this.alertsCount() > 0);
 
   readonly isAdmin = computed(() => {
     const user = this.authService.currentUser();
@@ -687,7 +1248,7 @@ export class DashboardPageComponent implements OnInit {
 
   readonly selectedUnitLabel = computed(() => {
     this.filterRevision();
-    if (this.filterUnit === 'all') return 'Todas as unidades autorizadas';
+    if (this.filterUnit === 'all') return 'Todas as unidades';
     const u = this.authorizedUnits().find(x => x.id === this.filterUnit);
     return u ? u.name : 'Unidade selecionada';
   });
@@ -723,6 +1284,107 @@ export class DashboardPageComponent implements OnInit {
     const profs = this.data()?.professionals || [];
     return Math.max(1, ...profs.map(p => p.totalFinished || 0));
   });
+
+  readonly dailyChartBars = computed<DailyChartBar[]>(() => {
+    const daily = this.data()?.daily || [];
+    if (daily.length === 0) return [];
+    const mode = this.dailyMetricMode();
+    const values = daily.map(day => mode === 'revenue'
+      ? Math.max(0, (day.netMovementCents || 0) / 100)
+      : Math.max(0, day.total || 0));
+    const maxVal = Math.max(1, ...values);
+
+    const chartLeft = 28;
+    const chartWidth = 512;
+    const baselineY = 180;
+    const maxBarHeight = 142;
+    const slotWidth = chartWidth / daily.length;
+    const barWidth = Math.max(10, Math.min(34, slotWidth * 0.62));
+
+    return daily.map((day, idx) => {
+      const val = values[idx];
+      const barH = val > 0 ? Math.max(4, Math.round((val / maxVal) * maxBarHeight)) : 2;
+      const x = Math.round(chartLeft + idx * slotWidth + (slotWidth - barWidth) / 2);
+      const y = baselineY - barH;
+      const parts = (day.date || '').split('-');
+      const label = parts.length === 3 ? `${parts[2]}/${parts[1]}` : day.date;
+      const displayValue = mode === 'revenue'
+        ? (val >= 1000 ? `${(val / 1000).toFixed(1).replace('.', ',')}k` : `${Math.round(val)}`)
+        : `${val}`;
+      const tooltip = mode === 'revenue'
+        ? `${label}: ${this.formatMoney(day.netMovementCents)} (${day.total} consultas)`
+        : `${label}: ${day.total} consulta(s) · ${this.formatMoney(day.netMovementCents)}`;
+
+      return {
+        date: day.date,
+        label,
+        value: val,
+        displayValue,
+        tooltip,
+        x,
+        y,
+        width: Math.round(barWidth),
+        height: barH
+      };
+    });
+  });
+
+  readonly appointmentDonutSlices = computed<DonutSlice[]>(() => {
+    const c = this.data()?.current;
+    if (!c) return [];
+    const remaining = Math.max(0, c.total - c.finished - c.absent - c.cancelled);
+    return this.buildDonutSlices([
+      { label: 'Finalizadas', value: c.finished, color: '#17665b', displayValue: String(c.finished) },
+      { label: 'Faltas', value: c.absent, color: '#d97706', displayValue: String(c.absent) },
+      { label: 'Canceladas', value: c.cancelled, color: '#dc2626', displayValue: String(c.cancelled) },
+      { label: 'Em aberto', value: remaining, color: '#64748b', displayValue: String(remaining) }
+    ]);
+  });
+
+  readonly revenueMixSlices = computed<DonutSlice[]>(() => {
+    const c = this.data()?.current;
+    if (!c) return [];
+    const priv = c.privateRevenueSharePercent ?? 0;
+    const ins = c.insuranceRevenueSharePercent ?? 0;
+    return this.buildDonutSlices([
+      { label: 'Particular', value: priv, color: '#17665b', displayValue: this.formatPercent(priv) },
+      { label: 'Convênio TISS', value: ins, color: '#0284c7', displayValue: this.formatPercent(ins) }
+    ]);
+  });
+
+  readonly patientMixSlices = computed<DonutSlice[]>(() => {
+    const c = this.data()?.current;
+    if (!c) return [];
+    const newCount = c.newPatientsCount ?? 0;
+    const retCount = c.returningPatientsCount ?? 0;
+    return this.buildDonutSlices([
+      { label: 'Novos', value: newCount, color: '#0284c7', displayValue: String(newCount) },
+      { label: 'Recorrentes', value: retCount, color: '#17665b', displayValue: String(retCount) }
+    ]);
+  });
+
+  readonly collectionRatePercent = computed(() => {
+    const c = this.data()?.current;
+    if (!c || c.netChargedCents <= 0) return 0;
+    return Math.min(100, Math.max(0, (c.currentPaidCents / c.netChargedCents) * 100));
+  });
+
+  readonly billingFunnelRows = computed(() => {
+    const c = this.data()?.current;
+    if (!c) return [];
+    const base = Math.max(1, c.netChargedCents);
+    const paidPct = c.netChargedCents > 0 ? Math.min(100, (c.currentPaidCents / base) * 100) : 0;
+    const pendPct = c.netChargedCents > 0 ? Math.min(100, (c.pendingCents / base) * 100) : 0;
+    return [
+      { label: 'Cobrado líquido', displayValue: this.formatMoney(c.netChargedCents), percent: c.netChargedCents > 0 ? 100 : 0, color: '#334155' },
+      { label: 'Pago líquido de estornos', displayValue: this.formatMoney(c.currentPaidCents), percent: paidPct, color: '#17665b' },
+      { label: 'Saldo pendente', displayValue: this.formatMoney(c.pendingCents), percent: pendPct, color: '#d97706' }
+    ];
+  });
+
+  setActiveTab(tab: 'overview' | 'finance' | 'operation'): void {
+    this.activeTab.set(tab);
+  }
 
   ngOnInit(): void {
     if (!this.isAdmin()) return;
@@ -818,7 +1480,7 @@ export class DashboardPageComponent implements OnInit {
         window.URL.revokeObjectURL(url);
         this.toast.show('CSV gerado com sucesso.');
       },
-      error: (err) => {
+      error: () => {
         this.toast.show('Erro ao exportar CSV.');
       }
     });
@@ -939,6 +1601,26 @@ export class DashboardPageComponent implements OnInit {
     return Math.min(100, Math.max(0, Math.round(val)));
   }
 
+  goalPacePercent(elapsed?: number, totalDays?: number): number {
+    if (!elapsed || !totalDays || totalDays <= 0) return 0;
+    return Math.min(100, Math.max(0, (elapsed / totalDays) * 100));
+  }
+
+  formatWaitTime(seconds?: number | null): string {
+    if (seconds === undefined || seconds === null || seconds <= 0) return '—';
+    const totalSec = Math.round(seconds);
+    const min = Math.floor(totalSec / 60);
+    const sec = totalSec % 60;
+    return min > 0 ? `${min} min ${sec.toString().padStart(2, '0')}s` : `${sec}s`;
+  }
+
+  initials(name: string): string {
+    const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '?';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
   formatMoney(cents?: number): string {
     const val = (cents || 0) / 100;
     return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -947,5 +1629,29 @@ export class DashboardPageComponent implements OnInit {
   formatPercent(val?: number | null): string {
     if (val === undefined || val === null) return '0%';
     return `${val.toFixed(1).replace('.', ',')}%`;
+  }
+
+  private buildDonutSlices(
+    items: { label: string; value: number; color: string; displayValue: string }[]
+  ): DonutSlice[] {
+    const total = items.reduce((sum, item) => sum + Math.max(0, item.value || 0), 0);
+    let accumulated = 0;
+
+    return items.map(item => {
+      const val = Math.max(0, item.value || 0);
+      const ratio = total > 0 ? val / total : 0;
+      const segmentLen = ratio * DONUT_CIRCUMFERENCE;
+      const slice: DonutSlice = {
+        label: item.label,
+        value: val,
+        percent: ratio * 100,
+        color: item.color,
+        dashArray: `${segmentLen.toFixed(2)} ${(DONUT_CIRCUMFERENCE - segmentLen).toFixed(2)}`,
+        dashOffset: -accumulated,
+        displayValue: item.displayValue
+      };
+      accumulated += segmentLen;
+      return slice;
+    });
   }
 }

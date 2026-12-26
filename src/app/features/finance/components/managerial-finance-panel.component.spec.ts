@@ -416,4 +416,41 @@ describe('ManagerialFinancePanelComponent', () => {
     expect(comp.auditLogs().length).toBe(1);
     expect(comp.auditEntityLabel('PAYOUT_STATEMENT')).toBe('Repasse Médico');
   });
+
+  it('should edit an existing commission rule via updateRule', () => {
+    const existingRule = {
+      id: 'rule-1',
+      doctorId: 'doc-1',
+      doctorName: 'Dra. Helena',
+      procedureName: 'Todos',
+      billingSource: 'ALL' as const,
+      basisMode: 'CASH' as const,
+      calculationMode: 'PERCENTAGE' as const,
+      percentageValue: 50,
+      deductCardFeePercent: 0,
+      deductTaxPercent: 0,
+      active: true,
+      createdAt: '2026-12-25T12:00:00Z'
+    };
+    const updatedRule = { ...existingRule, percentageValue: 65 };
+
+    vi.spyOn(service, 'listRules').mockReturnValue(of([existingRule]));
+    vi.spyOn(service, 'listStatements').mockReturnValue(of([]));
+    vi.spyOn(service, 'listCategories').mockReturnValue(of([]));
+    vi.spyOn(service, 'listExpenses').mockReturnValue(of([]));
+    const updateSpy = vi.spyOn(service, 'updateRule').mockReturnValue(of(updatedRule));
+
+    const fixture = TestBed.createComponent(ManagerialFinancePanelComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    comp.startEditRule(existingRule);
+    expect(comp.editingRuleId()).toBe('rule-1');
+    comp.newRule.percentageValue = 65;
+    comp.createRule();
+
+    expect(updateSpy).toHaveBeenCalledWith('rule-1', expect.objectContaining({ percentageValue: 65 }));
+    expect(comp.editingRuleId()).toBeNull();
+    expect(comp.rules()[0].percentageValue).toBe(65);
+  });
 });

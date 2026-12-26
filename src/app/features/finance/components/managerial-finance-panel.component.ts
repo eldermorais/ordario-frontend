@@ -56,7 +56,7 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
 
     @if (subTab() === 'payouts') {
       <section class="patients-card" style="margin-bottom: 18px;">
-        <h2>Nova Regra de Repasse Médico</h2>
+        <h2>{{ editingRuleId() ? 'Editar Regra de Repasse Médico' : 'Nova Regra de Repasse Médico' }}</h2>
         <form class="mgr-form-grid" (ngSubmit)="createRule()">
           <label class="field">
             Profissional (padrão clínica)
@@ -128,9 +128,14 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
             Descontar Imposto (%)
             <input type="number" [(ngModel)]="newRule.deductTaxPercent" name="ruleTax" min="0" max="30" step="0.1" />
           </label>
-          <button type="submit" class="button primary" [disabled]="savingRule()">
-            {{ savingRule() ? 'Salvando...' : 'Cadastrar Regra' }}
-          </button>
+          <div style="display: flex; gap: 8px; align-items: end;">
+            <button type="submit" class="button primary" [disabled]="savingRule()">
+              {{ savingRule() ? 'Salvando...' : (editingRuleId() ? 'Salvar Alterações' : 'Cadastrar Regra') }}
+            </button>
+            @if (editingRuleId()) {
+              <button type="button" class="button" (click)="cancelEditRule()">Cancelar</button>
+            }
+          </div>
         </form>
 
         @if (rules().length > 0) {
@@ -166,7 +171,8 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                       }
                     </td>
                     <td>Cartão {{ r.deductCardFeePercent }}% · Imp. {{ r.deductTaxPercent }}%</td>
-                    <td>
+                    <td style="display: flex; gap: 6px; flex-wrap: wrap;">
+                      <button type="button" class="button compact" (click)="startEditRule(r)">Editar</button>
                       <button type="button" class="button compact danger" (click)="deleteRule(r)">Remover</button>
                     </td>
                   </tr>
@@ -1048,6 +1054,7 @@ export class ManagerialFinancePanelComponent implements OnInit {
   auditAuthor = '';
 
   readonly savingRule = signal(false);
+  readonly editingRuleId = signal<string | null>(null);
   readonly generatingStatement = signal(false);
   readonly generatingBatch = signal(false);
   readonly savingAdj = signal(false);
@@ -1303,9 +1310,41 @@ export class ManagerialFinancePanelComponent implements OnInit {
     return map[method] ?? method;
   }
 
+  startEditRule(rule: CommissionRuleDto): void {
+    this.editingRuleId.set(rule.id);
+    this.newRule = {
+      doctorId: rule.doctorId ?? '',
+      procedureId: rule.procedureId ?? '',
+      billingSource: rule.billingSource ?? 'ALL',
+      insurerId: rule.insurerId ?? '',
+      basisMode: rule.basisMode ?? 'CASH',
+      calculationMode: rule.calculationMode,
+      percentageValue: rule.percentageValue ?? 60,
+      deductCardFeePercent: rule.deductCardFeePercent ?? 0,
+      deductTaxPercent: rule.deductTaxPercent ?? 0
+    };
+    this.newRuleFixedReais = rule.fixedCents ? rule.fixedCents / 100 : 100;
+  }
+
+  cancelEditRule(): void {
+    this.editingRuleId.set(null);
+    this.newRule = {
+      doctorId: '',
+      procedureId: '',
+      billingSource: 'ALL' as CommissionBillingSource,
+      insurerId: '',
+      basisMode: 'CASH' as CommissionBasisMode,
+      calculationMode: 'PERCENTAGE' as CommissionCalculationMode,
+      percentageValue: 60,
+      deductCardFeePercent: 0,
+      deductTaxPercent: 0
+    };
+    this.newRuleFixedReais = 100;
+  }
+
   createRule(): void {
     this.savingRule.set(true);
-    this.service.createRule({
+    const payload = {
       doctorId: this.newRule.doctorId || null,
       procedureId: this.newRule.procedureId || null,
       billingSource: this.newRule.billingSource,
@@ -1316,7 +1355,26 @@ export class ManagerialFinancePanelComponent implements OnInit {
       fixedCents: this.newRule.calculationMode === 'FIXED_CENTS' ? Math.round((this.newRuleFixedReais || 0) * 100) : undefined,
       deductCardFeePercent: this.newRule.deductCardFeePercent,
       deductTaxPercent: this.newRule.deductTaxPercent
-    }).subscribe({
+    };
+
+    const editId = this.editingRuleId();
+    if (editId) {
+      this.service.updateRule(editId, payload).subscribe({
+        next: (updated) => {
+          this.savingRule.set(false);
+          this.rules.update((list) => list.map((r) => (r.id === updated.id ? updated : r)));
+          this.cancelEditRule();
+          this.toast.show('Regra de repasse atualizada.');
+        },
+        error: (err) => {
+          this.savingRule.set(false);
+          this.toast.show(err?.error?.detail || 'Erro ao atualizar regra de repasse.');
+        }
+      });
+      return;
+    }
+
+    this.service.createRule(payload).subscribe({
       next: (created) => {
         this.savingRule.set(false);
         this.rules.update((list) => [created, ...list]);
@@ -1332,6 +1390,9 @@ export class ManagerialFinancePanelComponent implements OnInit {
   deleteRule(rule: CommissionRuleDto): void {
     this.service.deleteRule(rule.id).subscribe({
       next: () => {
+        if (this.editingRuleId() === rule.id) {
+          this.cancelEditRule();
+        }
         this.rules.update((list) => list.filter((r) => r.id !== rule.id));
         this.toast.show('Regra removida.');
       },

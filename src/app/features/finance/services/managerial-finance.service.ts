@@ -283,6 +283,21 @@ export class ManagerialFinanceService {
     return this.http.post<CommissionRuleDto>('/api/finance/commission-rules', dto);
   }
 
+  updateRule(id: string, dto: {
+    doctorId?: string | null;
+    procedureId?: string | null;
+    billingSource?: CommissionBillingSource;
+    insurerId?: string | null;
+    basisMode?: CommissionBasisMode;
+    calculationMode: CommissionCalculationMode;
+    percentageValue?: number;
+    fixedCents?: number;
+    deductCardFeePercent?: number;
+    deductTaxPercent?: number;
+  }): Observable<CommissionRuleDto> {
+    return this.http.put<CommissionRuleDto>(`/api/finance/commission-rules/${id}`, dto);
+  }
+
   deleteRule(id: string): Observable<void> {
     return this.http.delete<void>(`/api/finance/commission-rules/${id}`);
   }

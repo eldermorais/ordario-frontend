@@ -29,6 +29,53 @@ export interface WaitlistFreedSlot {
   selector: 'app-waitlist-drawer',
   standalone: true,
   imports: [CommonModule, FormsModule, DrawerComponent],
+  styles: [`
+    .wl-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .wl-tabs {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      background: #f1f5f9;
+      border-radius: 10px;
+      flex-wrap: wrap;
+    }
+    .wl-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .wl-tab:hover {
+      color: var(--ink);
+    }
+    .wl-tab.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .wl-card-actions {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #f1f5f9;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+  `],
   template: `
     <app-drawer
       [isOpen]="isOpen()"
@@ -37,6 +84,7 @@ export interface WaitlistFreedSlot {
       width="620px"
       (closed)="closed.emit()"
     >
+      <div class="panel-body">
       @if (freedSlot(); as slot) {
         <div style="margin-bottom: 16px; padding: 12px 14px; background: #eef7f4; border: 1px solid #c6e6da; border-radius: var(--radius); font-size: 13px;">
           <strong>Vaga liberada por cancelamento:</strong>
@@ -46,12 +94,12 @@ export interface WaitlistFreedSlot {
       }
 
       <!-- Barra superior: filtro + botão adicionar -->
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px;">
-        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-          <button type="button" class="button compact" [class.primary]="statusFilter() === 'WAITING'" (click)="setStatusFilter('WAITING')">Aguardando</button>
-          <button type="button" class="button compact" [class.primary]="statusFilter() === 'OFFERED'" (click)="setStatusFilter('OFFERED')">Ofertadas</button>
-          <button type="button" class="button compact" [class.primary]="statusFilter() === 'BOOKED'" (click)="setStatusFilter('BOOKED')">Agendadas</button>
-          <button type="button" class="button compact" [class.primary]="statusFilter() === 'ALL'" (click)="setStatusFilter('ALL')">Todas</button>
+      <div class="wl-toolbar">
+        <div class="wl-tabs" role="tablist" aria-label="Filtrar lista de espera">
+          <button type="button" class="wl-tab" [class.active]="statusFilter() === 'WAITING'" (click)="setStatusFilter('WAITING')">Aguardando</button>
+          <button type="button" class="wl-tab" [class.active]="statusFilter() === 'OFFERED'" (click)="setStatusFilter('OFFERED')">Ofertadas</button>
+          <button type="button" class="wl-tab" [class.active]="statusFilter() === 'BOOKED'" (click)="setStatusFilter('BOOKED')">Agendadas</button>
+          <button type="button" class="wl-tab" [class.active]="statusFilter() === 'ALL'" (click)="setStatusFilter('ALL')">Todas</button>
         </div>
 
         <button type="button" class="button primary compact" id="btn-toggle-new-waitlist" (click)="showAddForm.set(!showAddForm())">
@@ -71,7 +119,7 @@ export interface WaitlistFreedSlot {
                 type="text"
                 [(ngModel)]="patientQuery"
                 (ngModelChange)="onPatientSearch($event)"
-                placeholder="Buscar por nome ou CPF..."
+                placeholder="Buscar por nome, telefone ou CPF..."
               />
               @if (patientResults().length > 0) {
                 <div style="border: 1px solid var(--line); border-radius: var(--radius); background: #fff; max-height: 150px; overflow-y: auto; margin-top: 4px;">
@@ -157,50 +205,46 @@ export interface WaitlistFreedSlot {
         <div style="display: grid; gap: 10px;">
           @for (item of entries(); track item.id) {
             <article style="padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff;">
-              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap;">
-                <div>
-                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <strong>{{ item.patientName }}</strong>
-                    @if (item.priorityLevel > 0) {
-                      <span class="badge status-4">Prioridade Alta</span>
-                    }
-                    <span class="badge neutral">{{ statusLabel(item.status) }}</span>
-                  </div>
-                  <div style="font-size: 12px; color: var(--muted); margin-top: 4px;">
-                    {{ item.doctorName || 'Qualquer profissional' }} ·
-                    {{ shiftLabel(item.preferredShift) }}
-                    @if (item.procedureName) { · {{ item.procedureName }} }
-                    @if (item.patientPhone) { · {{ item.patientPhone }} }
-                  </div>
-                  @if (item.notes) {
-                    <div style="font-size: 12px; color: var(--ink); margin-top: 4px;">{{ item.notes }}</div>
+              <div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <strong>{{ item.patientName }}</strong>
+                  @if (item.priorityLevel > 0) {
+                    <span class="badge status-4">Prioridade Alta</span>
                   }
-                  @if (item.status === 'OFFERED' && item.offeredDate) {
-                    <div style="font-size: 12px; color: var(--primary); margin-top: 6px; font-weight: 600;">
-                      Vaga ofertada: {{ item.offeredDate.split('-').reverse().join('/') }} às {{ (item.offeredTime || '').slice(0, 5) }}
-                      ({{ item.offeredDoctorName }})
-                    </div>
-                  }
+                  <span class="badge neutral">{{ statusLabel(item.status) }}</span>
                 </div>
+                <div style="font-size: 12px; color: var(--muted); margin-top: 4px;">
+                  {{ item.doctorName || 'Qualquer profissional' }} ·
+                  {{ shiftLabel(item.preferredShift) }}
+                  @if (item.procedureName) { · {{ item.procedureName }} }
+                  @if (item.patientPhone) { · {{ item.patientPhone }} }
+                </div>
+                @if (item.notes) {
+                  <div style="font-size: 12px; color: var(--ink); margin-top: 4px;">{{ item.notes }}</div>
+                }
+                @if (item.status === 'OFFERED' && item.offeredDate) {
+                  <div style="font-size: 12px; color: var(--primary); margin-top: 6px; font-weight: 600;">
+                    Vaga ofertada: {{ item.offeredDate.split('-').reverse().join('/') }} às {{ (item.offeredTime || '').slice(0, 5) }}
+                    ({{ item.offeredDoctorName }})
+                  </div>
+                }
+              </div>
 
-                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                  @if (item.status === 'WAITING' || item.status === 'OFFERED') {
-                    <button type="button" class="button compact" (click)="openOfferForm(item)">
-                      Ofertar vaga
-                    </button>
-                  }
+              @if (item.status === 'WAITING' || item.status === 'OFFERED') {
+                <div class="wl-card-actions">
+                  <button type="button" class="button compact" style="color: #ad3d3d; margin-right: auto;" [disabled]="isActionLoading()" (click)="cancelEntry(item)">
+                    Remover
+                  </button>
+                  <button type="button" class="button compact" (click)="openOfferForm(item)">
+                    Ofertar vaga
+                  </button>
                   @if (item.status === 'OFFERED') {
                     <button type="button" class="button primary compact" [disabled]="isActionLoading()" (click)="confirmBooking(item)">
                       Confirmar &amp; Agendar
                     </button>
                   }
-                  @if (item.status === 'WAITING' || item.status === 'OFFERED') {
-                    <button type="button" class="button compact" style="color: #ad3d3d;" [disabled]="isActionLoading()" (click)="cancelEntry(item)">
-                      Remover
-                    </button>
-                  }
                 </div>
-              </div>
+              }
 
               <!-- Formulário inline de oferta de vaga -->
               @if (offeringEntryId() === item.id) {
@@ -241,6 +285,7 @@ export interface WaitlistFreedSlot {
           }
         </div>
       }
+      </div>
     </app-drawer>
   `
 })

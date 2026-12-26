@@ -71,13 +71,15 @@ import {
                     <td>{{ ins.cnpj }}</td>
                     <td>{{ ins.tissVersion }}</td>
                     <td>{{ ins.paymentTermDays }} dias</td>
-                    <td style="display: flex; gap: 6px; flex-wrap: wrap;">
-                      <button type="button" class="button compact" (click)="startEditInsurer(ins)">
-                        Editar
-                      </button>
-                      <button type="button" class="button compact" (click)="selectInsurerForTuss(ins)">
-                        Ver TUSS
-                      </button>
+                    <td>
+                      <div class="row-actions">
+                        <button type="button" class="table-action" (click)="startEditInsurer(ins)">
+                          Editar
+                        </button>
+                        <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="selectInsurerForTuss(ins)">
+                          Ver TUSS
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 }
@@ -86,18 +88,24 @@ import {
           </div>
         }
 
+      </section>
+
+      <app-drawer
+        [isOpen]="selectedInsurer() !== null"
+        [title]="'Tabela TUSS — ' + (selectedInsurer()?.tradeName || '')"
+        kicker="CONVÊNIOS & TISS"
+        width="700px"
+        (closed)="selectedInsurer.set(null)"
+      >
         @if (selectedInsurer(); as sel) {
-          <div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line);">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
-              <h3 style="margin: 0;">Tabela TUSS — {{ sel.tradeName }}</h3>
-              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button type="button" class="button secondary compact" id="btn-tuss-template-xlsx" (click)="downloadTussTemplate('xlsx')">
-                  Modelo TUSS (.xlsx)
-                </button>
-                <button type="button" class="button secondary compact" id="btn-tuss-template-csv" (click)="downloadTussTemplate('csv')">
-                  Modelo TUSS (.csv)
-                </button>
-              </div>
+          <div class="panel-body">
+            <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+              <button type="button" class="button secondary compact" id="btn-tuss-template-xlsx" (click)="downloadTussTemplate('xlsx')">
+                Modelo TUSS (.xlsx)
+              </button>
+              <button type="button" class="button secondary compact" id="btn-tuss-template-csv" (click)="downloadTussTemplate('csv')">
+                Modelo TUSS (.csv)
+              </button>
             </div>
 
             <div style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; padding: 12px; background: #f8fbfa; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 14px;">
@@ -189,7 +197,7 @@ import {
             }
           </div>
         }
-      </section>
+      </app-drawer>
 
       <app-drawer
         [isOpen]="isInsurerDrawerOpen()"
@@ -283,20 +291,20 @@ import {
                     <td>{{ g.approvedCents | centsCurrency }} / {{ g.disallowedCents | centsCurrency }}</td>
                     <td><span class="badge">{{ g.status }}</span></td>
                     <td>
-                      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                      <div class="row-actions">
                         @if (g.status === 'DRAFT') {
-                          <button type="button" class="button compact" (click)="startEditGuide(g)">
+                          <button type="button" class="table-action" (click)="startEditGuide(g)">
                             Editar
                           </button>
-                          <button type="button" class="button compact" (click)="markReady(g)">
+                          <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="markReady(g)">
                             Pronta p/ Lote
                           </button>
-                          <button type="button" class="button compact danger" (click)="deleteGuide(g)">
+                          <button type="button" class="table-action" style="color: #ad3d3d;" (click)="deleteGuide(g)">
                             Excluir
                           </button>
                         }
                         @if (g.status === 'SENT_IN_BATCH' || g.status === 'READY_FOR_BATCH') {
-                          <button type="button" class="button compact secondary" (click)="openSettlement(g)">
+                          <button type="button" class="table-action" (click)="openSettlement(g)">
                             Baixa / Glosa
                           </button>
                         }
@@ -449,11 +457,13 @@ import {
                     <td>{{ b.totalBilledCents | centsCurrency }}</td>
                     <td><code style="font-size: 11px;">{{ b.epilogueHash || '—' }}</code></td>
                     <td>
-                      @if (b.hasXml) {
-                        <button type="button" class="button compact" (click)="downloadXml(b)">
-                          Baixar XML
-                        </button>
-                      }
+                      <div class="row-actions">
+                        @if (b.hasXml) {
+                          <button type="button" class="table-action" (click)="downloadXml(b)">
+                            Baixar XML
+                          </button>
+                        }
+                      </div>
                     </td>
                   </tr>
                 }
@@ -492,9 +502,11 @@ import {
                     <td><span class="badge">{{ d.status }}</span></td>
                     <td>
                       @if (d.status === 'OPEN') {
-                        <button type="button" class="button compact primary" (click)="appeal(d)">
-                          Registrar Recurso
-                        </button>
+                        <div class="row-actions">
+                          <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="appeal(d)">
+                            Registrar Recurso
+                          </button>
+                        </div>
                       } @else {
                         <small>{{ d.appealNote || '—' }}</small>
                       }

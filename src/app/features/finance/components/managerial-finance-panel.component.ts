@@ -99,9 +99,11 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                       }
                     </td>
                     <td>Cartão {{ r.deductCardFeePercent }}% · Imp. {{ r.deductTaxPercent }}%</td>
-                    <td style="display: flex; gap: 6px; flex-wrap: wrap;">
-                      <button type="button" class="button compact" (click)="startEditRule(r)">Editar</button>
-                      <button type="button" class="button compact danger" (click)="deleteRule(r)">Remover</button>
+                    <td>
+                      <div class="row-actions">
+                        <button type="button" class="table-action" (click)="startEditRule(r)">Editar</button>
+                        <button type="button" class="table-action" style="color: #ad3d3d;" (click)="deleteRule(r)">Remover</button>
+                      </div>
                     </td>
                   </tr>
                 }
@@ -153,15 +155,15 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                     <td><strong>{{ st.netPayoutCents | centsCurrency }}</strong></td>
                     <td><span class="badge">{{ statementStatusLabel(st.status) }}</span></td>
                     <td>
-                      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                        <button type="button" class="button compact" (click)="openStatementDetail(st)">Detalhes</button>
-                        <button type="button" class="button compact" (click)="downloadPdf(st)">PDF</button>
+                      <div class="row-actions">
+                        <button type="button" class="table-action" (click)="openStatementDetail(st)">Detalhes</button>
+                        <button type="button" class="table-action" (click)="downloadPdf(st)">PDF</button>
                         @if (st.status === 'DRAFT') {
-                          <button type="button" class="button compact" (click)="approveStatement(st)">Aprovar</button>
-                          <button type="button" class="button compact danger" (click)="deleteStatement(st)">Excluir</button>
+                          <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="approveStatement(st)">Aprovar</button>
+                          <button type="button" class="table-action" style="color: #ad3d3d;" (click)="deleteStatement(st)">Excluir</button>
                         }
                         @if (st.status === 'APPROVED') {
-                          <button type="button" class="button compact primary" (click)="payStatement(st)">Marcar Pago</button>
+                          <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="payStatement(st)">Marcar Pago</button>
                         }
                       </div>
                     </td>
@@ -488,12 +490,12 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                     </td>
                     <td>
                       @if (exp.status === 'OPEN') {
-                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <div class="row-actions">
                           @if (exp.sourceType !== 'DOCTOR_PAYOUT') {
-                            <button type="button" class="button compact" (click)="startEditExpense(exp)">Editar</button>
+                            <button type="button" class="table-action" (click)="startEditExpense(exp)">Editar</button>
                           }
-                          <button type="button" class="button compact primary" (click)="payExpense(exp)">Pagar</button>
-                          <button type="button" class="button compact danger" (click)="cancelExpense(exp)">Cancelar</button>
+                          <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="payExpense(exp)">Pagar</button>
+                          <button type="button" class="table-action" style="color: #ad3d3d;" (click)="cancelExpense(exp)">Cancelar</button>
                         </div>
                       }
                     </td>
@@ -915,7 +917,9 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                       <input type="number" [(ngModel)]="cfg.settlementDays" [name]="'days-' + cfg.id" min="0" max="120" step="1" style="width: 90px;" />
                     </td>
                     <td>
-                      <button type="button" class="button compact primary" (click)="savePaymentConfig(cfg)">Salvar</button>
+                      <div class="row-actions">
+                        <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="savePaymentConfig(cfg)">Salvar</button>
+                      </div>
                     </td>
                   </tr>
                 }
@@ -1051,10 +1055,11 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                         }
                       </td>
                       <td>
-                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                        <div class="row-actions">
                           <button
                             type="button"
-                            class="button compact primary"
+                            class="table-action"
+                            style="color: var(--primary); font-weight: 600;"
                             [disabled]="item.remindedToday || !item.patientPhone"
                             (click)="sendReminder(item, 'WHATSAPP')"
                           >
@@ -1062,7 +1067,7 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                           </button>
                           <button
                             type="button"
-                            class="button compact"
+                            class="table-action"
                             [disabled]="item.remindedToday || !item.patientEmail"
                             (click)="sendReminder(item, 'EMAIL')"
                           >

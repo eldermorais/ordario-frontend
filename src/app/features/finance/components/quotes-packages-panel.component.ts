@@ -163,19 +163,21 @@ interface DraftQuoteItem {
                     <td>
                       <span class="badge">{{ quoteStatusLabel(q.status) }}</span>
                     </td>
-                    <td style="display: flex; gap: 6px; flex-wrap: wrap;">
-                      <button type="button" class="button compact" (click)="openPdf(q)">PDF</button>
-                      @if (q.status === 'DRAFT') {
-                        <button type="button" class="button compact" (click)="changeQuoteStatus(q, 'SENT')">Enviar</button>
-                      }
-                      @if (q.status === 'DRAFT' || q.status === 'SENT') {
-                        <button type="button" class="button compact" (click)="startEditQuote(q)">Editar</button>
-                        <button type="button" class="button compact primary" (click)="startApproveQuote(q)">Aprovar</button>
-                        <button type="button" class="button compact" (click)="changeQuoteStatus(q, 'REJECTED')">Recusar</button>
-                      }
-                      @if (q.status === 'DRAFT') {
-                        <button type="button" class="button compact" (click)="deleteQuote(q)">Excluir</button>
-                      }
+                    <td>
+                      <div class="row-actions">
+                        <button type="button" class="table-action" (click)="openPdf(q)">PDF</button>
+                        @if (q.status === 'DRAFT') {
+                          <button type="button" class="table-action" (click)="changeQuoteStatus(q, 'SENT')">Enviar</button>
+                        }
+                        @if (q.status === 'DRAFT' || q.status === 'SENT') {
+                          <button type="button" class="table-action" (click)="startEditQuote(q)">Editar</button>
+                          <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="startApproveQuote(q)">Aprovar</button>
+                          <button type="button" class="table-action" style="color: #ad3d3d;" (click)="changeQuoteStatus(q, 'REJECTED')">Recusar</button>
+                        }
+                        @if (q.status === 'DRAFT') {
+                          <button type="button" class="table-action" style="color: #ad3d3d;" (click)="deleteQuote(q)">Excluir</button>
+                        }
+                      </div>
                     </td>
                   </tr>
                 }
@@ -430,22 +432,24 @@ interface DraftQuoteItem {
                     </td>
                     <td>{{ pkg.totalCents | centsCurrency }}</td>
                     <td><span class="badge">{{ packageStatusLabel(pkg.status) }}</span></td>
-                    <td style="display: flex; gap: 6px; flex-wrap: wrap;">
-                      @if (pkg.status === 'ACTIVE' && pkg.remainingSessions > 0) {
-                        <button type="button" class="button compact primary" (click)="consumeSession(pkg)">
-                          Consumir 1 sessão
+                    <td>
+                      <div class="row-actions">
+                        @if (pkg.status === 'ACTIVE' && pkg.remainingSessions > 0) {
+                          <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="consumeSession(pkg)">
+                            Consumir 1 sessão
+                          </button>
+                        }
+                        <button type="button" class="table-action" (click)="toggleHistory(pkg.id)">
+                          {{ expandedPackageId() === pkg.id ? 'Ocultar histórico' : 'Histórico (' + pkg.consumptions.length + ')' }}
                         </button>
-                      }
-                      <button type="button" class="button compact" (click)="toggleHistory(pkg.id)">
-                        {{ expandedPackageId() === pkg.id ? 'Ocultar histórico' : 'Histórico (' + pkg.consumptions.length + ')' }}
-                      </button>
-                      @if (pkg.status === 'ACTIVE') {
-                        <button type="button" class="button compact" (click)="startEditPackage(pkg)">Editar</button>
-                        <button type="button" class="button compact" (click)="cancelPackage(pkg)">Cancelar</button>
-                      }
-                      @if (pkg.usedSessions === 0) {
-                        <button type="button" class="button compact danger" (click)="deletePackage(pkg)">Excluir</button>
-                      }
+                        @if (pkg.status === 'ACTIVE') {
+                          <button type="button" class="table-action" (click)="startEditPackage(pkg)">Editar</button>
+                          <button type="button" class="table-action" style="color: #ad3d3d;" (click)="cancelPackage(pkg)">Cancelar</button>
+                        }
+                        @if (pkg.usedSessions === 0) {
+                          <button type="button" class="table-action" style="color: #ad3d3d;" (click)="deletePackage(pkg)">Excluir</button>
+                        }
+                      </div>
                     </td>
                   </tr>
                   @if (expandedPackageId() === pkg.id) {

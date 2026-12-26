@@ -7,6 +7,7 @@ import { ToastService } from '../../../core/services/toast.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
+import { DrawerComponent } from '../../../shared/components/drawer/drawer.component';
 import {
   CashRegisterMovementType,
   CashRegisterResponseDto
@@ -15,7 +16,7 @@ import {
 @Component({
   selector: 'app-cash-register-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, CentsCurrencyPipe, IconComponent],
+  imports: [CommonModule, FormsModule, CentsCurrencyPipe, IconComponent, DrawerComponent],
   styles: [`
     .cash-grid-2 {
       display: grid;
@@ -91,10 +92,18 @@ import {
                 Aberto em {{ reg.openedAt | date:'dd/MM/yyyy HH:mm' }}
               </small>
             </div>
-            <button type="button" class="button compact" (click)="loadData()">
-              <app-icon name="refresh" [size]="15" />
-              Atualizar
-            </button>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+              <button type="button" class="button compact" (click)="isMovementDrawerOpen.set(true)">
+                Movimentação Manual
+              </button>
+              <button type="button" class="button primary compact" (click)="isCloseDrawerOpen.set(true)">
+                Fechar Caixa
+              </button>
+              <button type="button" class="button compact" (click)="loadData()">
+                <app-icon name="refresh" [size]="15" />
+                Atualizar
+              </button>
+            </div>
           </div>
 
           <div class="finance-metrics" style="margin-top: 18px; margin-bottom: 12px;">
@@ -148,10 +157,37 @@ import {
           </div>
         </section>
 
-        <!-- Movimentação Manual + Fechamento -->
-        <div class="cash-grid-2">
-          <section class="cash-card">
-            <h3>Movimentação Manual (Suprimento / Sangria)</h3>
+        <!-- Movimentações do turno (quando houver) -->
+        @if (reg.movements.length > 0) {
+          <section class="cash-card" style="margin-bottom: 20px;">
+            <h3>Movimentações do turno</h3>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              @for (mov of reg.movements; track mov.id) {
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; padding-bottom: 6px; border-bottom: 1px solid #eef2ef;">
+                  <div>
+                    <strong>{{ mov.movementType === 'SUPPLY' ? 'Suprimento (+)' : 'Sangria (-)' }}</strong>
+                    <span> · {{ mov.reason }}</span>
+                    <small style="display: block; color: var(--muted);">
+                      {{ mov.authorName }} · {{ mov.occurredAt | date:'dd/MM HH:mm' }}
+                    </small>
+                  </div>
+                  <strong [class.cash-diff-ok]="mov.movementType === 'SUPPLY'" [class.cash-diff-bad]="mov.movementType === 'WITHDRAWAL'">
+                    {{ (mov.movementType === 'SUPPLY' ? mov.amountCents : -mov.amountCents) | centsCurrency }}
+                  </strong>
+                </div>
+              }
+            </div>
+          </section>
+        }
+
+        <app-drawer
+          [isOpen]="isMovementDrawerOpen()"
+          title="Movimentação Manual (Suprimento / Sangria)"
+          kicker="CAIXA DIÁRIO"
+          width="480px"
+          (closed)="isMovementDrawerOpen.set(false)"
+        >
+          <div class="panel-body">
             <form (ngSubmit)="submitMovement(reg)" style="display: flex; flex-direction: column; gap: 12px;">
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                 <label class="field" for="cash-movement-type" style="margin: 0;">
@@ -185,43 +221,29 @@ import {
                   [disabled]="isSubmittingMovement()"
                 />
               </label>
-              <div style="display: flex; justify-content: flex-end;">
+              <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" class="button" (click)="isMovementDrawerOpen.set(false)">Cancelar</button>
                 <button
                   type="submit"
                   id="btn-add-cash-movement"
-                  class="button"
+                  class="button primary"
                   [disabled]="isSubmittingMovement() || !movementReason.trim() || parseBrlToCents(movementAmountText) <= 0"
                 >
                   {{ isSubmittingMovement() ? 'Registrando...' : 'Registrar movimentação' }}
                 </button>
               </div>
             </form>
+          </div>
+        </app-drawer>
 
-            @if (reg.movements.length > 0) {
-              <div style="margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px;">
-                <strong style="font-size: 13px; display: block; margin-bottom: 8px;">Movimentações do turno</strong>
-                <div style="display: flex; flex-direction: column; gap: 8px;">
-                  @for (mov of reg.movements; track mov.id) {
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; padding-bottom: 6px; border-bottom: 1px solid #eef2ef;">
-                      <div>
-                        <strong>{{ mov.movementType === 'SUPPLY' ? 'Suprimento (+)' : 'Sangria (-)' }}</strong>
-                        <span> · {{ mov.reason }}</span>
-                        <small style="display: block; color: var(--muted);">
-                          {{ mov.authorName }} · {{ mov.occurredAt | date:'dd/MM HH:mm' }}
-                        </small>
-                      </div>
-                      <strong [class.cash-diff-ok]="mov.movementType === 'SUPPLY'" [class.cash-diff-bad]="mov.movementType === 'WITHDRAWAL'">
-                        {{ (mov.movementType === 'SUPPLY' ? mov.amountCents : -mov.amountCents) | centsCurrency }}
-                      </strong>
-                    </div>
-                  }
-                </div>
-              </div>
-            }
-          </section>
-
-          <section class="cash-card">
-            <h3>Fechamento e Conferência do Caixa</h3>
+        <app-drawer
+          [isOpen]="isCloseDrawerOpen()"
+          title="Fechamento e Conferência do Caixa"
+          kicker="CAIXA DIÁRIO"
+          width="500px"
+          (closed)="isCloseDrawerOpen.set(false)"
+        >
+          <div class="panel-body">
             <p style="margin: 0 0 12px; font-size: 13px; color: var(--muted);">
               Conte o valor físico em gaveta e informe abaixo. Após o fechamento, o caixa torna-se imutável.
             </p>
@@ -263,7 +285,8 @@ import {
                 ></textarea>
               </label>
 
-              <div style="display: flex; justify-content: flex-end;">
+              <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" class="button" (click)="isCloseDrawerOpen.set(false)">Cancelar</button>
                 <button
                   type="submit"
                   id="btn-close-cash-register"
@@ -274,8 +297,8 @@ import {
                 </button>
               </div>
             </form>
-          </section>
-        </div>
+          </div>
+        </app-drawer>
       } @else {
         <!-- Sem Caixa Aberto -->
         <section class="cash-card" style="margin-bottom: 24px;" id="cash-register-open-card">
@@ -396,6 +419,8 @@ export class CashRegisterPanelComponent {
   readonly isOpening = signal<boolean>(false);
   readonly isSubmittingMovement = signal<boolean>(false);
   readonly isClosing = signal<boolean>(false);
+  readonly isMovementDrawerOpen = signal<boolean>(false);
+  readonly isCloseDrawerOpen = signal<boolean>(false);
 
   openingAmountText = '0,00';
   movementType: CashRegisterMovementType = 'SUPPLY';
@@ -480,6 +505,7 @@ export class CashRegisterPanelComponent {
         this.countedAmountText = this.formatCentsInput(updated.expectedCashCents);
         this.movementAmountText = '';
         this.movementReason = '';
+        this.isMovementDrawerOpen.set(false);
         this.toast.success('Movimentação registrada no caixa.');
       },
       error: (err) => {
@@ -511,6 +537,7 @@ export class CashRegisterPanelComponent {
       next: (closed) => {
         this.isClosing.set(false);
         this.closingNote = '';
+        this.isCloseDrawerOpen.set(false);
         this.currentRegister.set(null);
         this.history.update(prev => {
           const exists = prev.some(item => item.id === closed.id);

@@ -70,9 +70,9 @@ import { CentsCurrencyPipe } from '../../shared/pipes/cents-currency.pipe';
                     </span>
                   </td>
                   <td>
-                    <div style="display: flex; gap: 6px;">
-                      <button type="button" class="button compact" (click)="selected.set(st)">Detalhes</button>
-                      <button type="button" class="button compact primary" (click)="downloadPdf(st)">PDF</button>
+                    <div class="row-actions">
+                      <button type="button" class="table-action" (click)="selected.set(st)">Detalhes</button>
+                      <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="downloadPdf(st)">PDF</button>
                     </div>
                   </td>
                 </tr>

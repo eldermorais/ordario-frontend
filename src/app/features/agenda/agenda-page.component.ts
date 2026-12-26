@@ -108,39 +108,123 @@ interface VisualEvent {
         <app-mini-calendar [(selectedDate)]="selectedDate" />
 
         <section class="doctor-filter">
-          <div class="section-label">
-            Profissionais <span>{{ selectedDoctorsCount() }}/{{ doctors().length }}</span>
+          <div class="filter-head-row">
+            <div class="section-label" style="margin: 0;">
+              Profissionais <span>{{ selectedDoctorsCount() }}/{{ doctors().length }}</span>
+            </div>
+            <button type="button" class="text-btn" (click)="toggleSelectAllDoctors()">
+              {{ selectedDoctorsCount() === doctors().length ? 'Limpar' : 'Todos' }}
+            </button>
           </div>
-          <button type="button" class="text-btn" (click)="toggleSelectAllDoctors()">
-            {{ selectedDoctorsCount() === doctors().length ? 'Limpar seleção' : 'Selecionar todos' }}
-          </button>
 
-          @for (doc of doctors(); track doc.id) {
-            <label class="doctor-option">
-              <input
-                type="checkbox"
-                [checked]="isDoctorSelected(doc.id)"
-                (change)="toggleDoctorSelection(doc.id)"
-              />
-              <app-avatar [initials]="doc.initials" [color]="doc.color" size="small" />
-              <span>
-                <strong>{{ doc.name }}</strong>
-                <small>{{ doc.specialtyName }}</small>
-              </span>
-            </label>
+          <div class="doctor-search-box">
+            <input
+              id="agenda-doctor-search"
+              type="text"
+              [ngModel]="doctorSearch()"
+              (ngModelChange)="doctorSearch.set($event)"
+              placeholder="Buscar profissional ou especialidade..."
+              aria-label="Buscar profissional ou especialidade"
+            />
+            @if (doctorSearch()) {
+              <button
+                type="button"
+                class="clear-search-btn"
+                aria-label="Limpar busca de profissional"
+                (click)="doctorSearch.set('')"
+              >
+                ×
+              </button>
+            }
+          </div>
+
+          @if (availableSpecialties().length > 1) {
+            <select
+              id="agenda-specialty-filter"
+              class="doctor-specialty-select"
+              [ngModel]="selectedSpecialty()"
+              (ngModelChange)="selectedSpecialty.set($event)"
+              aria-label="Filtrar por especialidade"
+            >
+              <option value="ALL">Todas as especialidades</option>
+              @for (spec of availableSpecialties(); track spec) {
+                <option [value]="spec">{{ spec }}</option>
+              }
+            </select>
           }
+
+          <div class="doctor-list-scroll">
+            @for (doc of filteredDoctors(); track doc.id) {
+              <div class="doctor-option-row">
+                <label class="doctor-option">
+                  <input
+                    type="checkbox"
+                    [checked]="isDoctorSelected(doc.id)"
+                    (change)="toggleDoctorSelection(doc.id)"
+                  />
+                  <app-avatar [initials]="doc.initials" [color]="doc.color" size="small" />
+                  <span class="doctor-option-text">
+                    <strong>{{ doc.name }}</strong>
+                    <small>{{ doc.specialtyName }}</small>
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  class="only-doc-btn"
+                  [title]="'Exibir somente ' + doc.name"
+                  (click)="selectOnlyDoctor(doc.id, $event)"
+                >
+                  Só
+                </button>
+              </div>
+            } @empty {
+              <p class="doctor-empty-hint">Nenhum profissional encontrado.</p>
+            }
+          </div>
         </section>
 
-        <section class="legend">
-          <div class="section-label">Status da consulta</div>
-          <app-status-badge [status]="'SCHEDULED'" />
-          <app-status-badge [status]="'CONFIRMED'" />
-          <app-status-badge [status]="'WAITING'" />
-          <app-status-badge [status]="'IN_PROGRESS'" />
-          <app-status-badge [status]="'FINISHED'" />
-          <div class="blocked-legend">
-            <app-icon name="lock" [size]="14" />
-            Horário bloqueado
+        <section class="status-filter-section">
+          <div class="filter-head-row">
+            <div class="section-label" style="margin: 0;">Status da consulta</div>
+            @if (hasStatusFilter()) {
+              <button type="button" class="text-btn" id="btn-clear-status-filters" (click)="clearStatusFilters()">
+                Limpar
+              </button>
+            }
+          </div>
+
+          <div class="status-filter-list">
+            @for (opt of statusFilterOptions; track opt.status) {
+              <button
+                type="button"
+                class="status-filter-chip"
+                [attr.data-status-filter]="opt.status"
+                [class.active]="isStatusSelected(opt.status)"
+                [class.dimmed]="hasStatusFilter() && !isStatusSelected(opt.status)"
+                (click)="toggleStatusFilter(opt.status)"
+              >
+                <span class="status-chip-left">
+                  <i class="status-dot" [style.background]="opt.dotColor"></i>
+                  <span>{{ opt.label }}</span>
+                </span>
+                <strong class="status-chip-count">{{ statusCounts()[opt.status] || 0 }}</strong>
+              </button>
+            }
+
+            <button
+              type="button"
+              class="status-filter-chip block-toggle"
+              id="btn-toggle-schedule-blocks"
+              [class.active]="showScheduleBlocks()"
+              [class.dimmed]="!showScheduleBlocks()"
+              (click)="showScheduleBlocks.set(!showScheduleBlocks())"
+            >
+              <span class="status-chip-left">
+                <app-icon name="lock" [size]="13" />
+                <span>Horário bloqueado</span>
+              </span>
+              <span class="status-chip-count">{{ showScheduleBlocks() ? 'Visível' : 'Oculto' }}</span>
+            </button>
           </div>
         </section>
 
@@ -202,6 +286,11 @@ interface VisualEvent {
           <span><strong>{{ daySummaryTotal() }}</strong> consultas</span>
           <span><i class="dot green"></i>{{ daySummaryConfirmed() }} confirmadas</span>
           <span><i class="dot amber"></i>{{ daySummaryWaiting() }} aguardando</span>
+          @if (hasStatusFilter()) {
+            <button type="button" class="active-status-pill" (click)="clearStatusFilters()" title="Limpar filtro de status">
+              Filtro de status ({{ selectedStatuses().size }}) ×
+            </button>
+          }
           <span class="hours">
             <app-icon name="clock" [size]="14" />
             Grade: {{ startHourLabel() }}–{{ endHourLabel() }}
@@ -399,6 +488,184 @@ interface VisualEvent {
     .weekly .event.short app-status-badge {
       display: none;
     }
+
+    /* Filtro de Profissionais escalável e Filtros de Status */
+    .filter-head-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .doctor-search-box {
+      position: relative;
+      margin-bottom: 8px;
+    }
+    .doctor-search-box input {
+      width: 100%;
+      padding: 7px 28px 7px 10px;
+      font-size: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+    }
+    .doctor-search-box input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    .clear-search-btn {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+    .doctor-specialty-select {
+      width: 100%;
+      padding: 6px 8px;
+      font-size: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+    .doctor-list-scroll {
+      max-height: 224px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-right: 4px;
+    }
+    .doctor-option-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      border-radius: 8px;
+      padding-right: 4px;
+    }
+    .doctor-option-row:hover {
+      background: #f8fafc;
+    }
+    .doctor-option-row .doctor-option {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+    }
+    .doctor-option-text {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .doctor-option-text strong,
+    .doctor-option-text small {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .only-doc-btn {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+      flex-shrink: 0;
+    }
+    .doctor-option-row:hover .only-doc-btn,
+    .only-doc-btn:focus-visible {
+      opacity: 1;
+    }
+    .only-doc-btn:hover {
+      color: var(--primary);
+      border-color: var(--primary);
+    }
+    .doctor-empty-hint {
+      margin: 8px 0 2px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .status-filter-section {
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+    .status-filter-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .status-filter-chip {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .status-filter-chip:hover {
+      border-color: #cbd5e1;
+      background: #f8fafc;
+    }
+    .status-filter-chip.active {
+      border-color: var(--primary);
+      background: #eef7f4;
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .status-filter-chip.dimmed {
+      opacity: 0.58;
+    }
+    .status-chip-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .status-chip-count {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .status-filter-chip.active .status-chip-count {
+      color: var(--primary);
+    }
+    .active-status-pill {
+      border: 1px solid #c6e6da;
+      background: #eef7f4;
+      color: var(--primary);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
   `]
 })
 export class AgendaPageComponent implements OnInit {
@@ -415,6 +682,20 @@ export class AgendaPageComponent implements OnInit {
 
   readonly doctors = signal<ProfessionalResponseDto[]>([]);
   readonly selectedDoctorIds = signal<Set<string>>(new Set());
+  readonly doctorSearch = signal<string>('');
+  readonly selectedSpecialty = signal<string>('ALL');
+  readonly selectedStatuses = signal<Set<AppointmentStatus>>(new Set());
+  readonly showScheduleBlocks = signal<boolean>(true);
+
+  readonly statusFilterOptions: { status: AppointmentStatus; label: string; dotColor: string }[] = [
+    { status: AppointmentStatus.SCHEDULED, label: 'Agendada', dotColor: '#3b82f6' },
+    { status: AppointmentStatus.CONFIRMED, label: 'Confirmada', dotColor: '#17665b' },
+    { status: AppointmentStatus.WAITING, label: 'Aguardando', dotColor: '#d97706' },
+    { status: AppointmentStatus.IN_PROGRESS, label: 'Em atendimento', dotColor: '#7c3aed' },
+    { status: AppointmentStatus.FINISHED, label: 'Finalizada', dotColor: '#0f766e' },
+    { status: AppointmentStatus.ABSENT, label: 'Não compareceu', dotColor: '#dc2626' },
+    { status: AppointmentStatus.CANCELLED, label: 'Cancelada', dotColor: '#64748b' }
+  ];
 
   readonly appointments = signal<AppointmentResponseDto[]>([]);
   readonly scheduleBlocks = signal<ScheduleBlockDto[]>([]);
@@ -440,6 +721,29 @@ export class AgendaPageComponent implements OnInit {
   readonly endHourLabel = computed(() => `${String(this.endHour).padStart(2, '0')}:00`);
 
   readonly selectedDoctorsCount = computed(() => this.selectedDoctorIds().size);
+  readonly hasStatusFilter = computed(() => this.selectedStatuses().size > 0);
+
+  readonly availableSpecialties = computed(() => {
+    const specs = new Set<string>();
+    for (const d of this.doctors()) {
+      if (d.specialtyName && d.specialtyName.trim()) {
+        specs.add(d.specialtyName.trim());
+      }
+    }
+    return Array.from(specs).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  });
+
+  readonly filteredDoctors = computed(() => {
+    const term = this.doctorSearch().trim().toLowerCase();
+    const spec = this.selectedSpecialty();
+    return this.doctors().filter(d => {
+      if (spec !== 'ALL' && (d.specialtyName || '').trim() !== spec) return false;
+      if (!term) return true;
+      const nameMatch = (d.name || '').toLowerCase().includes(term);
+      const specMatch = (d.specialtyName || '').toLowerCase().includes(term);
+      return nameMatch || specMatch;
+    });
+  });
 
   readonly dateHeaderTitle = computed(() => {
     const d = new Date(this.selectedDate() + 'T12:00:00');
@@ -461,12 +765,31 @@ export class AgendaPageComponent implements OnInit {
     return d.toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric' });
   });
 
-  private readonly visibleScopeAppointments = computed(() => {
-    if (this.viewMode() === 'day') {
-      return this.appointments().filter(a => a.date === this.selectedDate());
+  private readonly scopeAppointmentsByDoctor = computed(() => {
+    const selectedDocs = this.selectedDoctorIds();
+    const dateFilter = this.viewMode() === 'day'
+      ? (a: AppointmentResponseDto) => a.date === this.selectedDate()
+      : (() => {
+          const weekSet = new Set(this.getWeekDays(this.selectedDate()));
+          return (a: AppointmentResponseDto) => weekSet.has(a.date);
+        })();
+
+    return this.appointments().filter(a => dateFilter(a) && selectedDocs.has(a.doctorId));
+  });
+
+  readonly statusCounts = computed(() => {
+    const counts: Record<string, number> = {};
+    for (const a of this.scopeAppointmentsByDoctor()) {
+      counts[a.status] = (counts[a.status] || 0) + 1;
     }
-    const weekSet = new Set(this.getWeekDays(this.selectedDate()));
-    return this.appointments().filter(a => weekSet.has(a.date));
+    return counts;
+  });
+
+  private readonly visibleScopeAppointments = computed(() => {
+    const statuses = this.selectedStatuses();
+    const list = this.scopeAppointmentsByDoctor();
+    if (statuses.size === 0) return list;
+    return list.filter(a => statuses.has(a.status));
   });
 
   readonly daySummaryTotal = computed(() => {
@@ -644,6 +967,30 @@ export class AgendaPageComponent implements OnInit {
     }
   }
 
+  selectOnlyDoctor(docId: string, event?: Event): void {
+    event?.preventDefault();
+    event?.stopPropagation();
+    this.selectedDoctorIds.set(new Set([docId]));
+  }
+
+  isStatusSelected(status: AppointmentStatus): boolean {
+    return this.selectedStatuses().has(status);
+  }
+
+  toggleStatusFilter(status: AppointmentStatus): void {
+    const next = new Set(this.selectedStatuses());
+    if (next.has(status)) {
+      next.delete(status);
+    } else {
+      next.add(status);
+    }
+    this.selectedStatuses.set(next);
+  }
+
+  clearStatusFilters(): void {
+    this.selectedStatuses.set(new Set());
+  }
+
   goToToday(): void {
     this.selectedDate.set(this.todayIso);
   }
@@ -762,20 +1109,24 @@ export class AgendaPageComponent implements OnInit {
   }
 
   getEventsForColumn(col: any): VisualEvent[] {
+    const statusFilter = this.selectedStatuses();
     const appts = this.appointments().filter(a => {
       if (a.date !== col.date) return false;
       if (col.doctor && a.doctorId !== col.doctor.id) return false;
       if (!this.selectedDoctorIds().has(a.doctorId)) return false;
+      if (statusFilter.size > 0 && !statusFilter.has(a.status)) return false;
       return true;
     });
 
-    const blocks = this.scheduleBlocks().filter(b => {
-      if (!b.active) return false;
-      if (col.date < b.startDate || col.date > b.endDate) return false;
-      if (b.professionalId && col.doctor && b.professionalId !== col.doctor.id) return false;
-      if (b.professionalId && !this.selectedDoctorIds().has(b.professionalId)) return false;
-      return true;
-    });
+    const blocks = this.showScheduleBlocks()
+      ? this.scheduleBlocks().filter(b => {
+          if (!b.active) return false;
+          if (col.date < b.startDate || col.date > b.endDate) return false;
+          if (b.professionalId && col.doctor && b.professionalId !== col.doctor.id) return false;
+          if (b.professionalId && !this.selectedDoctorIds().has(b.professionalId)) return false;
+          return true;
+        })
+      : [];
 
     const rawList: VisualEvent[] = [];
 

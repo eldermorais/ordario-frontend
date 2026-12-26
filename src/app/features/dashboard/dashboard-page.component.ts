@@ -25,6 +25,7 @@ export interface DonutSlice {
 export interface DailyChartBar {
   date: string;
   label: string;
+  showLabel: boolean;
   value: number;
   displayValue: string;
   tooltip: string;
@@ -683,15 +684,17 @@ const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
                               {{ bar.displayValue }}
                             </text>
                           }
-                          <text
-                            [attr.x]="bar.x + (bar.width / 2)"
-                            y="198"
-                            text-anchor="middle"
-                            font-size="10"
-                            fill="#64748b"
-                          >
-                            {{ bar.label }}
-                          </text>
+                          @if (bar.showLabel) {
+                            <text
+                              [attr.x]="bar.x + (bar.width / 2)"
+                              y="198"
+                              text-anchor="middle"
+                              font-size="10"
+                              fill="#64748b"
+                            >
+                              {{ bar.label }}
+                            </text>
+                          }
                         </g>
                       }
                     </svg>
@@ -1308,6 +1311,8 @@ export class DashboardPageComponent implements OnInit {
       const y = baselineY - barH;
       const parts = (day.date || '').split('-');
       const label = parts.length === 3 ? `${parts[2]}/${parts[1]}` : day.date;
+      const step = daily.length > 12 ? Math.ceil(daily.length / 8) : 1;
+      const showLabel = daily.length <= 12 || idx === 0 || idx === daily.length - 1 || (idx % step === 0 && idx < daily.length - 2);
       const displayValue = mode === 'revenue'
         ? (val >= 1000 ? `${(val / 1000).toFixed(1).replace('.', ',')}k` : `${Math.round(val)}`)
         : `${val}`;
@@ -1318,6 +1323,7 @@ export class DashboardPageComponent implements OnInit {
       return {
         date: day.date,
         label,
+        showLabel,
         value: val,
         displayValue,
         tooltip,

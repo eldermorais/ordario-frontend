@@ -681,6 +681,8 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
             <select [(ngModel)]="roleFilter" (ngModelChange)="loadUsers()">
               <option value="ALL">Todos os perfis</option>
               <option value="ADMIN">Administrador</option>
+              <option value="FINANCE_MANAGER">Gerente Financeiro</option>
+              <option value="TISS_BILLER">Faturista TISS</option>
               <option value="DOCTOR">Médico / Especialista</option>
               <option value="RECEPTIONIST">Recepção</option>
             </select>
@@ -1066,6 +1068,8 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
               Perfil de Acesso (RBAC) *
               <select [(ngModel)]="userForm.role" name="userRole" required>
                 <option value="ADMIN">Administrador (Gestão total, relatórios e usuários)</option>
+                <option value="FINANCE_MANAGER">Gerente Financeiro (Financeiro, DRE, relatórios e metas)</option>
+                <option value="TISS_BILLER">Faturista TISS (Convênios, guias, lotes XML e glosas)</option>
                 <option value="DOCTOR">Médico / Especialista (Prontuário, atendimentos, receitas)</option>
                 <option value="RECEPTIONIST">Recepção (Agendamentos, check-in, cobranças)</option>
               </select>

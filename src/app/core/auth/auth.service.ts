@@ -37,6 +37,12 @@ export class AuthService {
   readonly userRole = computed(() => this.currentUser()?.role ?? null);
   readonly isSuperAdmin = computed(() => this.currentUser()?.role === 'SUPER_ADMIN');
   readonly isAdmin = computed(() => this.currentUser()?.role === 'ADMIN');
+  readonly isFinanceManager = computed(() => this.currentUser()?.role === 'FINANCE_MANAGER');
+  readonly isTissBiller = computed(() => this.currentUser()?.role === 'TISS_BILLER');
+  readonly canAccessManagerialFinance = computed(() => {
+    const r = this.currentUser()?.role;
+    return r === 'ADMIN' || r === 'FINANCE_MANAGER';
+  });
   readonly isDoctor = computed(() => this.currentUser()?.role === 'DOCTOR');
   readonly isReceptionist = computed(() => this.currentUser()?.role === 'RECEPTIONIST');
 

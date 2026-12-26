@@ -128,13 +128,28 @@ export class SidebarComponent {
       ];
     }
 
+    if (role === 'FINANCE_MANAGER') {
+      return [
+        { label: 'Painel gerencial', icon: 'chart', route: '/dashboard' },
+        { label: 'Financeiro', icon: 'wallet', route: '/financeiro' },
+        { label: 'Relatórios', icon: 'chart', route: '/relatorios' }
+      ];
+    }
+
+    if (role === 'TISS_BILLER') {
+      return [
+        { label: 'Financeiro (TISS)', icon: 'wallet', route: '/financeiro' }
+      ];
+    }
+
     if (role === 'DOCTOR') {
       return [
         { label: 'Atendimentos', icon: 'user-doctor', route: '/atendimento' },
         { label: 'Agenda', icon: 'calendar', route: '/agenda' },
         { label: 'Pacientes', icon: 'users', route: '/pacientes' },
         { label: 'Confirmações', icon: 'clock', route: '/confirmacoes' },
-        { label: 'Documentos', icon: 'document', route: '/documentos' }
+        { label: 'Documentos', icon: 'document', route: '/documentos' },
+        { label: 'Meus Repasses', icon: 'wallet', route: '/meus-repasses' }
       ];
     }
 
@@ -147,6 +162,7 @@ export class SidebarComponent {
         { label: 'Retornos', icon: 'refresh', route: '/retornos' },
         { label: 'Confirmações', icon: 'clock', route: '/confirmacoes' },
         { label: 'Financeiro', icon: 'wallet', route: '/financeiro' },
+        { label: 'Relatórios', icon: 'chart', route: '/relatorios' },
         { label: 'Documentos', icon: 'document', route: '/documentos' },
         { label: 'Configurações', icon: 'settings', route: '/configuracoes' }
       ];

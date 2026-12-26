@@ -113,8 +113,11 @@ export class ForbiddenComponent {
   roleLabel(): string {
     const role = this.auth.currentUser()?.role;
     if (role === 'ADMIN') return 'Administrador';
+    if (role === 'FINANCE_MANAGER') return 'Gerente Financeiro';
+    if (role === 'TISS_BILLER') return 'Faturista TISS';
     if (role === 'RECEPTIONIST') return 'Recepção';
     if (role === 'DOCTOR') return 'Médico';
+    if (role === 'SUPER_ADMIN') return 'Super Admin';
     return 'Não identificado';
   }
 
@@ -122,6 +125,10 @@ export class ForbiddenComponent {
     const role = this.auth.currentUser()?.role;
     if (role === 'DOCTOR') {
       this.router.navigate(['/atendimento']);
+    } else if (role === 'FINANCE_MANAGER') {
+      this.router.navigate(['/dashboard']);
+    } else if (role === 'TISS_BILLER') {
+      this.router.navigate(['/financeiro']);
     } else {
       this.router.navigate(['/agenda']);
     }

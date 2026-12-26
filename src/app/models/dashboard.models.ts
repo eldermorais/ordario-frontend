@@ -24,6 +24,12 @@ export interface DashboardMetricsDto {
   unchargedAppointmentsCount: number;
   returnPendingCount: number;
   returnOverdueCount: number;
+  averageTicketCents?: number;
+  privateRevenueSharePercent?: number | null;
+  insuranceRevenueSharePercent?: number | null;
+  newPatientsCount?: number;
+  returningPatientsCount?: number;
+  occupancyRatePercent?: number | null;
 }
 
 export interface DashboardComparisonDto {
@@ -61,6 +67,42 @@ export interface DashboardProfessionalSummaryDto {
   totalFinished: number;
 }
 
+export interface DashboardAlertsDto {
+  unchargedAppointmentsCount: number;
+  unchargedEstimatedCents: number;
+  payablesDueNext7DaysCount: number;
+  payablesDueNext7DaysCents: number;
+  overduePayablesCount: number;
+  overduePayablesCents: number;
+  openDisallowancesCount: number;
+  openDisallowancesCents: number;
+  overdueReturnsCount: number;
+}
+
+export interface MonthlyGoalDto {
+  id?: string | null;
+  unitId?: string | null;
+  yearMonth: string;
+  revenueGoalCents: number;
+  finishedAppointmentsGoal?: number | null;
+  maxNoshowPercent?: number | null;
+}
+
+export interface MonthlyGoalProgressDto {
+  yearMonth: string;
+  revenueGoalCents: number;
+  currentMonthRevenueCents: number;
+  projectedMonthRevenueCents: number;
+  revenueProgressPercent?: number | null;
+  finishedAppointmentsGoal?: number | null;
+  currentMonthFinished: number;
+  maxNoshowPercent?: number | null;
+  currentMonthAbsenceRate?: number | null;
+  daysElapsed: number;
+  daysInMonth: number;
+  configured: boolean;
+}
+
 export interface DashboardResponseDto {
   clinicId: string;
   unitId?: string;
@@ -77,4 +119,6 @@ export interface DashboardResponseDto {
   daily: DashboardDailyDto[];
   unitsSummary: DashboardUnitSummaryDto[];
   professionals: DashboardProfessionalSummaryDto[];
+  alerts?: DashboardAlertsDto;
+  monthlyGoal?: MonthlyGoalProgressDto;
 }

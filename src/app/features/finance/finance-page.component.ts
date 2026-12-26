@@ -15,6 +15,7 @@ import { CashRegisterPanelComponent } from './components/cash-register-panel.com
 import { TissBillingPanelComponent } from './components/tiss-billing-panel.component';
 import { FiscalInvoicesPanelComponent } from './components/fiscal-invoices-panel.component';
 import { ManagerialFinancePanelComponent } from './components/managerial-finance-panel.component';
+import { QuotesPackagesPanelComponent } from './components/quotes-packages-panel.component';
 import {
   CHARGE_STATUS_LABELS,
   ChargeResponseDto,
@@ -51,7 +52,8 @@ interface FinanceTableRow {
     CashRegisterPanelComponent,
     TissBillingPanelComponent,
     FiscalInvoicesPanelComponent,
-    ManagerialFinancePanelComponent
+    ManagerialFinancePanelComponent,
+    QuotesPackagesPanelComponent
   ],
   styles: [`
     .finance-metrics > div {
@@ -186,30 +188,34 @@ interface FinanceTableRow {
           <h1>Financeiro</h1>
           <p>Gestão de cobranças particulares, pagamentos e recibos da clínica</p>
         </div>
-        <button type="button" class="button primary" (click)="openCreateCharge()">
-          Nova cobrança
-        </button>
+        @if (!auth.isTissBiller()) {
+          <button type="button" class="button primary" (click)="openCreateCharge()">
+            Nova cobrança
+          </button>
+        }
       </div>
 
       <div class="patient-tabs finance-tabs" role="tablist" aria-label="Módulos financeiros" style="margin-bottom: 20px;">
-        <button
-          role="tab"
-          id="tab-finance-charges"
-          [attr.aria-selected]="activeTab() === 'charges'"
-          [class.active]="activeTab() === 'charges'"
-          (click)="activeTab.set('charges')"
-        >
-          Cobranças
-        </button>
-        <button
-          role="tab"
-          id="tab-finance-cash-register"
-          [attr.aria-selected]="activeTab() === 'cash-register'"
-          [class.active]="activeTab() === 'cash-register'"
-          (click)="activeTab.set('cash-register')"
-        >
-          Caixa Diário
-        </button>
+        @if (!auth.isTissBiller()) {
+          <button
+            role="tab"
+            id="tab-finance-charges"
+            [attr.aria-selected]="activeTab() === 'charges'"
+            [class.active]="activeTab() === 'charges'"
+            (click)="activeTab.set('charges')"
+          >
+            Cobranças
+          </button>
+          <button
+            role="tab"
+            id="tab-finance-cash-register"
+            [attr.aria-selected]="activeTab() === 'cash-register'"
+            [class.active]="activeTab() === 'cash-register'"
+            (click)="activeTab.set('cash-register')"
+          >
+            Caixa Diário
+          </button>
+        }
         <button
           role="tab"
           id="tab-finance-tiss"
@@ -232,7 +238,18 @@ interface FinanceTableRow {
           </button>
         }
         -->
-        @if (auth.isAdmin()) {
+        @if (!auth.isTissBiller()) {
+          <button
+            role="tab"
+            id="tab-finance-quotes"
+            [attr.aria-selected]="activeTab() === 'quotes'"
+            [class.active]="activeTab() === 'quotes'"
+            (click)="activeTab.set('quotes')"
+          >
+            Orçamentos & Pacotes
+          </button>
+        }
+        @if (auth.canAccessManagerialFinance()) {
           <button
             role="tab"
             id="tab-finance-managerial"
@@ -253,8 +270,10 @@ interface FinanceTableRow {
       } @else if (activeTab() === 'invoices' && nfseEnabled()) {
         <app-fiscal-invoices-panel [charges]="allCharges()" />
       -->
-      } @else if (activeTab() === 'managerial' && auth.isAdmin()) {
-        <app-managerial-finance-panel [unitId]="context.selectedUnitId()" />
+      } @else if (activeTab() === 'quotes' && !auth.isTissBiller()) {
+        <app-quotes-packages-panel [unitId]="context.selectedUnitId()" />
+      } @else if (activeTab() === 'managerial' && auth.canAccessManagerialFinance()) {
+        <app-managerial-finance-panel [unitId]="context.selectedUnitId()" [initialSubTab]="managerialSubTab()" />
       } @else {
       <!-- Filtros Administrativos -->
       <section class="finance-filter-card" aria-label="Filtros financeiros">
@@ -479,7 +498,8 @@ export class FinancePageComponent implements OnInit {
   private readonly router = inject(Router);
 
   readonly nfseEnabled = signal(false);
-  readonly activeTab = signal<'charges' | 'cash-register' | 'tiss' | 'invoices' | 'managerial'>('charges');
+  readonly activeTab = signal<'charges' | 'cash-register' | 'tiss' | 'quotes' | 'invoices' | 'managerial'>('charges');
+  readonly managerialSubTab = signal<'payouts' | 'expenses' | 'dre' | 'cashflow' | 'aging' | null>(null);
   readonly metrics = signal<FinanceMetricsDto | null>(null);
   readonly allRows = signal<FinanceTableRow[]>([]);
   readonly allCharges = computed(() =>
@@ -521,20 +541,35 @@ export class FinancePageComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.loadCatalogFilters();
+    if (!this.auth.isTissBiller()) {
+      this.loadCatalogFilters();
+    }
     // Módulo NFS-e temporariamente inativado
     // this.fiscalInvoicesService.getSettings().subscribe({
     //   next: (s) => this.nfseEnabled.set(Boolean(s?.nfseIntegrationEnabled)),
     //   error: () => this.nfseEnabled.set(false)
     // });
 
-    // Ler ?patient= da rota se vier do botão na ficha do paciente
+    // Ler ?patient=, ?tab=, ?subtab= e ?status= da rota
     this.route.queryParams.subscribe((params) => {
       if (params['patient']) {
         this.searchPatient = params['patient'];
       }
+      if (this.auth.isTissBiller()) {
+        this.activeTab.set('tiss');
+      } else if (params['tab'] && ['charges', 'cash-register', 'tiss', 'quotes', 'managerial'].includes(params['tab'])) {
+        this.activeTab.set(params['tab']);
+      }
+      if (params['subtab'] && ['payouts', 'expenses', 'dre', 'cashflow', 'aging'].includes(params['subtab'])) {
+        this.managerialSubTab.set(params['subtab']);
+      }
+      if (params['status']) {
+        this.filterStatus = params['status'] === 'UNCHARGED' ? 'UNBILLED' : params['status'];
+      }
       this.hasInitialized = true;
-      this.loadData();
+      if (!this.auth.isTissBiller()) {
+        this.loadData();
+      }
     });
   }
 
@@ -563,6 +598,9 @@ export class FinancePageComponent implements OnInit {
   }
 
   loadData(): void {
+    if (this.auth.isTissBiller()) {
+      return;
+    }
     const unitId = this.context.selectedUnitId();
     this.isLoading.set(true);
 

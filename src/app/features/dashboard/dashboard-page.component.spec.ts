@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import { DashboardPageComponent } from './dashboard-page.component';
 import { DashboardService } from './services/dashboard.service';
@@ -124,5 +125,79 @@ describe('DashboardPageComponent', () => {
     expect(component.filterPreset).toBe('last7');
     expect(spy).toHaveBeenCalledTimes(2);
     expect(component.isEmpty()).toBe(false);
+  });
+
+  it('should navigate on actionable alerts and save monthly goal from drawer', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const withAlerts: DashboardResponseDto = {
+      ...mockResponse,
+      current: {
+        ...mockResponse.current,
+        averageTicketCents: 20000,
+        occupancyRatePercent: 85.5,
+        privateRevenueSharePercent: 75.0,
+        insuranceRevenueSharePercent: 25.0,
+        newPatientsCount: 4,
+        returningPatientsCount: 6
+      },
+      alerts: {
+        unchargedAppointmentsCount: 2,
+        unchargedEstimatedCents: 40000,
+        payablesDueNext7DaysCount: 1,
+        payablesDueNext7DaysCents: 20000,
+        overduePayablesCount: 1,
+        overduePayablesCents: 15000,
+        openDisallowancesCount: 1,
+        openDisallowancesCents: 10000,
+        overdueReturnsCount: 3
+      },
+      monthlyGoal: {
+        yearMonth: '2026-12',
+        revenueGoalCents: 500000,
+        currentMonthRevenueCents: 250000,
+        projectedMonthRevenueCents: 450000,
+        revenueProgressPercent: 50,
+        finishedAppointmentsGoal: 40,
+        currentMonthFinished: 20,
+        maxNoshowPercent: 10,
+        currentMonthAbsenceRate: 5,
+        daysElapsed: 15,
+        daysInMonth: 31,
+        configured: true
+      }
+    };
+
+    vi.spyOn(dashboardService, 'getDashboardData').mockReturnValue(of(withAlerts));
+    const saveGoalSpy = vi.spyOn(dashboardService, 'saveMonthlyGoal').mockReturnValue(of({
+      id: 'g1',
+      yearMonth: '2026-12',
+      revenueGoalCents: 600000,
+      finishedAppointmentsGoal: 45,
+      maxNoshowPercent: 8
+    }));
+
+    const fixture = TestBed.createComponent(DashboardPageComponent);
+    const component = fixture.componentInstance;
+    component.ngOnInit();
+
+    expect(component.hasAlerts()).toBe(true);
+    expect(component.goalProgressBarPercent(50)).toBe(50);
+    expect(component.data()?.current.averageTicketCents).toBe(20000);
+    expect(component.data()?.current.occupancyRatePercent).toBe(85.5);
+
+    component.navigateToAlert('uncharged');
+    expect(navSpy).toHaveBeenCalledWith(['/financeiro'], { queryParams: { tab: 'charges', status: 'UNBILLED' } });
+
+    component.navigateToAlert('payables');
+    expect(navSpy).toHaveBeenCalledWith(['/financeiro'], { queryParams: { tab: 'managerial', subtab: 'expenses' } });
+
+    component.openGoalDrawer();
+    expect(component.isGoalDrawerOpen()).toBe(true);
+    component.goalForm.revenueGoalReais = 6000;
+    component.saveGoal();
+    expect(saveGoalSpy).toHaveBeenCalled();
+    expect(component.isGoalDrawerOpen()).toBe(false);
   });
 });

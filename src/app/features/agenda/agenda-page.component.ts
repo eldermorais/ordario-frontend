@@ -2,6 +2,7 @@ import { Component, OnInit, computed, effect, inject, signal } from '@angular/co
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AgendaService } from './services/agenda.service';
+import { WaitlistService } from './services/waitlist.service';
 import { ClinicContextService } from '../../core/context/clinic-context.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { DialogService } from '../../core/services/dialog.service';
@@ -13,6 +14,7 @@ import { MiniCalendarComponent } from '../../shared/components/mini-calendar/min
 import { AppointmentFormDrawerComponent } from './components/appointment-form-drawer.component';
 import { AppointmentDetailDrawerComponent } from './components/appointment-detail-drawer.component';
 import { ScheduleBlockDrawerComponent } from './components/schedule-block-drawer.component';
+import { WaitlistDrawerComponent, WaitlistFreedSlot } from './components/waitlist-drawer.component';
 import {
   AppointmentResponseDto,
   AppointmentStatus
@@ -53,7 +55,8 @@ interface VisualEvent {
     MiniCalendarComponent,
     AppointmentFormDrawerComponent,
     AppointmentDetailDrawerComponent,
-    ScheduleBlockDrawerComponent
+    ScheduleBlockDrawerComponent,
+    WaitlistDrawerComponent
   ],
   template: `
     <!-- Cabeçalho da Página -->
@@ -64,6 +67,20 @@ interface VisualEvent {
         <p>Organize os horários. Cuide de cada chegada.</p>
       </div>
       <div class="heading-actions">
+        @if (!auth.isDoctor()) {
+          <button
+            type="button"
+            class="button"
+            id="btn-open-waitlist"
+            aria-label="Lista de Espera"
+            (click)="openWaitlistDrawer()"
+          >
+            Lista de Espera
+            @if (waitlistCount() > 0) {
+              <span class="badge status-1" style="margin-left: 4px;">{{ waitlistCount() }}</span>
+            }
+          </button>
+        }
         <button
           type="button"
           class="button"
@@ -333,6 +350,13 @@ interface VisualEvent {
       (closed)="isBlockDrawerOpen.set(false)"
       (saved)="onBlockSaved($event)"
     />
+
+    <app-waitlist-drawer
+      [isOpen]="isWaitlistDrawerOpen()"
+      [freedSlot]="waitlistFreedSlot()"
+      (closed)="onWaitlistClosed()"
+      (booked)="onWaitlistBooked()"
+    />
   `,
   styles: [`
     :host {
@@ -379,6 +403,7 @@ interface VisualEvent {
 })
 export class AgendaPageComponent implements OnInit {
   private readonly agendaService = inject(AgendaService);
+  private readonly waitlistService = inject(WaitlistService);
   readonly context = inject(ClinicContextService);
   readonly auth = inject(AuthService);
   private readonly dialog = inject(DialogService);
@@ -399,6 +424,9 @@ export class AgendaPageComponent implements OnInit {
   readonly isFormDrawerOpen = signal<boolean>(false);
   readonly isDetailDrawerOpen = signal<boolean>(false);
   readonly isBlockDrawerOpen = signal<boolean>(false);
+  readonly isWaitlistDrawerOpen = signal<boolean>(false);
+  readonly waitlistFreedSlot = signal<WaitlistFreedSlot | null>(null);
+  readonly waitlistCount = signal<number>(0);
   readonly selectedAppointment = signal<AppointmentResponseDto | null>(null);
   readonly appointmentToEdit = signal<AppointmentResponseDto | null>(null);
   readonly drawerInitialDate = signal<string>('');
@@ -507,6 +535,31 @@ export class AgendaPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadDoctors();
+    this.loadWaitlistCount();
+  }
+
+  loadWaitlistCount(): void {
+    if (this.auth.isDoctor()) return;
+    this.waitlistService.list({ unitId: this.context.selectedUnitId(), status: 'WAITING' }).subscribe({
+      next: (list) => this.waitlistCount.set((list || []).length),
+      error: () => {}
+    });
+  }
+
+  openWaitlistDrawer(): void {
+    this.waitlistFreedSlot.set(null);
+    this.isWaitlistDrawerOpen.set(true);
+  }
+
+  onWaitlistClosed(): void {
+    this.isWaitlistDrawerOpen.set(false);
+    this.waitlistFreedSlot.set(null);
+    this.loadWaitlistCount();
+  }
+
+  onWaitlistBooked(): void {
+    this.loadAgendaData();
+    this.loadWaitlistCount();
   }
 
   private loadSeq = 0;
@@ -677,6 +730,23 @@ export class AgendaPageComponent implements OnInit {
 
   onAppointmentCancelled(cancelled: AppointmentResponseDto): void {
     this.loadAgendaData();
+    if (!this.auth.isDoctor() && cancelled?.doctorId && cancelled?.date && cancelled?.time) {
+      this.waitlistService.findCandidates(cancelled.unitId, cancelled.doctorId, cancelled.date, cancelled.time).subscribe({
+        next: (candidates) => {
+          if (candidates && candidates.length > 0) {
+            this.waitlistFreedSlot.set({
+              date: cancelled.date,
+              time: cancelled.time,
+              doctorId: cancelled.doctorId,
+              doctorName: cancelled.doctorName
+            });
+            this.isWaitlistDrawerOpen.set(true);
+            this.toast.info(`${candidates.length} paciente(s) na lista de espera compatíveis com o horário liberado!`);
+          }
+        },
+        error: () => {}
+      });
+    }
   }
 
   openBlockDrawer(): void {

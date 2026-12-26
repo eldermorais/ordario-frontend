@@ -13,6 +13,7 @@ import {
   DreReportDto,
   ExpenseCategoryDto,
   ExpenseRecurrenceType,
+  FinanceAuditLogDto,
   ManagerialFinanceService,
   PayableExpenseDto,
   PaymentMethodConfigDto,
@@ -47,6 +48,9 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
       </button>
       <button type="button" class="button compact" [class.primary]="subTab() === 'aging'" (click)="openAgingTab()">
         Inadimplência
+      </button>
+      <button type="button" class="button compact" [class.primary]="subTab() === 'audit'" (click)="openAuditTab()">
+        Auditoria
       </button>
     </div>
 
@@ -871,6 +875,82 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
         }
       </section>
     }
+
+    @if (subTab() === 'audit') {
+      <section class="patients-card">
+        <div style="display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+          <div>
+            <h2 style="margin: 0;">Trilha de Auditoria Financeira</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
+              Registro de descontos, cancelamentos, estornos, ajustes, aprovações de repasses e baixas de despesas.
+            </p>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: end; flex-wrap: wrap;">
+            <label class="field" style="margin: 0;">
+              De
+              <input type="date" [(ngModel)]="auditFrom" name="auditFrom" />
+            </label>
+            <label class="field" style="margin: 0;">
+              Até
+              <input type="date" [(ngModel)]="auditTo" name="auditTo" />
+            </label>
+            <label class="field" style="margin: 0;">
+              Origem
+              <select [(ngModel)]="auditEntityType" name="auditEntity">
+                <option value="ALL">Todas</option>
+                <option value="CHARGE">Cobrança</option>
+                <option value="PAYOUT_STATEMENT">Repasse Médico</option>
+                <option value="PAYABLE_EXPENSE">Conta a Pagar</option>
+                <option value="QUOTE">Orçamentos</option>
+                <option value="PACKAGE">Pacotes</option>
+              </select>
+            </label>
+            <label class="field" style="margin: 0;">
+              Operador
+              <input type="text" [(ngModel)]="auditAuthor" name="auditAuthor" placeholder="Nome..." />
+            </label>
+            <button type="button" class="button primary compact" (click)="loadAuditLogs()">Filtrar</button>
+          </div>
+        </div>
+
+        @if (auditLogs().length === 0) {
+          <p class="empty-note">Nenhum evento de auditoria encontrado para os filtros informados.</p>
+        } @else {
+          <div class="table-scroll">
+            <table class="patient-table">
+              <thead>
+                <tr>
+                  <th>Data / Hora</th>
+                  <th>Origem</th>
+                  <th>Ação</th>
+                  <th>Valor</th>
+                  <th>Operador</th>
+                  <th>Detalhes</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (log of auditLogs(); track log.id) {
+                  <tr>
+                    <td>{{ log.occurredAt | date:'dd/MM/yyyy HH:mm' }}</td>
+                    <td><span class="badge">{{ auditEntityLabel(log.entityType) }}</span></td>
+                    <td><strong>{{ log.action }}</strong></td>
+                    <td>
+                      @if (log.amountCents !== null && log.amountCents !== undefined) {
+                        {{ log.amountCents | centsCurrency }}
+                      } @else {
+                        —
+                      }
+                    </td>
+                    <td>{{ log.author }}</td>
+                    <td>{{ log.reason || log.note || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
   `,
   styles: [`
     .mgr-subtabs {
@@ -943,7 +1023,7 @@ export class ManagerialFinancePanelComponent implements OnInit {
   readonly unitId = input<string | null>(null);
   readonly initialSubTab = input<'payouts' | 'expenses' | 'dre' | 'cashflow' | 'aging' | null>(null);
 
-  readonly subTab = signal<'payouts' | 'expenses' | 'dre' | 'cashflow' | 'aging'>('payouts');
+  readonly subTab = signal<'payouts' | 'expenses' | 'dre' | 'cashflow' | 'aging' | 'audit'>('payouts');
   readonly doctors = signal<ProfessionalResponseDto[]>([]);
   readonly procedures = signal<ProcedureDto[]>([]);
   readonly insurers = signal<HealthInsurerDto[]>([]);
@@ -960,6 +1040,12 @@ export class ManagerialFinancePanelComponent implements OnInit {
   readonly paymentConfigs = signal<PaymentMethodConfigDto[]>([]);
   readonly aging = signal<ReceivablesAgingReportDto | null>(null);
   readonly agingBucketFilter = signal<string>('ALL');
+  readonly auditLogs = signal<FinanceAuditLogDto[]>([]);
+
+  auditFrom = formatLocalDate().slice(0, 8) + '01';
+  auditTo = formatLocalDate();
+  auditEntityType = 'ALL';
+  auditAuthor = '';
 
   readonly savingRule = signal(false);
   readonly generatingStatement = signal(false);
@@ -1118,6 +1204,34 @@ export class ManagerialFinancePanelComponent implements OnInit {
   openAgingTab(): void {
     this.subTab.set('aging');
     this.loadAging();
+  }
+
+  openAuditTab(): void {
+    this.subTab.set('audit');
+    this.loadAuditLogs();
+  }
+
+  loadAuditLogs(): void {
+    this.service.listAuditLogs({
+      from: this.auditFrom,
+      to: this.auditTo,
+      entityType: this.auditEntityType,
+      author: this.auditAuthor
+    }).subscribe({
+      next: (logs) => this.auditLogs.set(logs),
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao carregar auditoria financeira.')
+    });
+  }
+
+  auditEntityLabel(entityType: string): string {
+    const map: Record<string, string> = {
+      CHARGE: 'Cobrança',
+      PAYOUT_STATEMENT: 'Repasse Médico',
+      PAYABLE_EXPENSE: 'Conta a Pagar',
+      QUOTE: 'Orçamento',
+      PACKAGE: 'Pacote de Sessões'
+    };
+    return map[entityType] ?? entityType;
   }
 
   loadAging(): void {

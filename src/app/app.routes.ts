@@ -106,7 +106,7 @@ export const routes: Routes = [
   },
   {
     path: 'financeiro',
-    canActivate: [authGuard, roleGuard(['ADMIN', 'RECEPTIONIST'])],
+    canActivate: [authGuard, roleGuard(['ADMIN', 'FINANCE_MANAGER', 'TISS_BILLER', 'RECEPTIONIST'])],
     loadComponent: () =>
       import('./features/finance/finance-page.component').then((m) => m.FinancePageComponent)
   },
@@ -117,6 +117,12 @@ export const routes: Routes = [
       import('./features/finance/my-payouts-page.component').then((m) => m.MyPayoutsPageComponent)
   },
   {
+    path: 'relatorios',
+    canActivate: [authGuard, roleGuard(['ADMIN', 'FINANCE_MANAGER'])],
+    loadComponent: () =>
+      import('./features/reports/reports-page.component').then((m) => m.ReportsPageComponent)
+  },
+  {
     path: 'usuarios',
     canActivate: [authGuard, roleGuard(['ADMIN'])],
     loadComponent: () =>
@@ -124,7 +130,7 @@ export const routes: Routes = [
   },
   {
     path: 'dashboard',
-    canActivate: [authGuard, roleGuard(['ADMIN'])],
+    canActivate: [authGuard, roleGuard(['ADMIN', 'FINANCE_MANAGER'])],
     loadComponent: () =>
       import('./features/dashboard/dashboard-page.component').then((m) => m.DashboardPageComponent)
   },

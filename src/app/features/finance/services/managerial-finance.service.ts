@@ -88,6 +88,20 @@ export interface SendCollectionReminderResultDto {
   message: string;
 }
 
+export interface FinanceAuditLogDto {
+  id: string;
+  entityType: string;
+  entityId?: string | null;
+  chargeId?: string | null;
+  action: string;
+  amountCents?: number | null;
+  method?: string | null;
+  reason?: string | null;
+  note?: string | null;
+  author: string;
+  occurredAt: string;
+}
+
 export interface CommissionRuleDto {
   id: string;
   doctorId?: string | null;
@@ -381,6 +395,20 @@ export class ManagerialFinanceService {
       `/api/finance/charges/${chargeId}/send-collection-reminder`,
       { channel, customMessage }
     );
+  }
+
+  listAuditLogs(filters?: {
+    from?: string;
+    to?: string;
+    entityType?: string;
+    author?: string;
+  }): Observable<FinanceAuditLogDto[]> {
+    let params = new HttpParams();
+    if (filters?.from) params = params.set('from', filters.from);
+    if (filters?.to) params = params.set('to', filters.to);
+    if (filters?.entityType && filters.entityType !== 'ALL') params = params.set('entityType', filters.entityType);
+    if (filters?.author) params = params.set('author', filters.author);
+    return this.http.get<FinanceAuditLogDto[]>('/api/finance/audit-logs', { params });
   }
 
   payExpense(id: string, paymentMethod: string): Observable<PayableExpenseDto> {

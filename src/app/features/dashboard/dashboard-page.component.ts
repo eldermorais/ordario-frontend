@@ -674,7 +674,7 @@ export class DashboardPageComponent implements OnInit {
 
   readonly isAdmin = computed(() => {
     const user = this.authService.currentUser();
-    return user?.role === 'ADMIN';
+    return user?.role === 'ADMIN' || user?.role === 'FINANCE_MANAGER';
   });
 
   readonly authorizedUnits = computed(() => {

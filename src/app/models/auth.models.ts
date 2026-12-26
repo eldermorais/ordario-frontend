@@ -1,4 +1,4 @@
-export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'RECEPTIONIST' | 'DOCTOR';
+export type UserRole = 'SUPER_ADMIN' | 'ADMIN' | 'FINANCE_MANAGER' | 'TISS_BILLER' | 'RECEPTIONIST' | 'DOCTOR';
 
 export interface LoginRequestDto {
   email: string;

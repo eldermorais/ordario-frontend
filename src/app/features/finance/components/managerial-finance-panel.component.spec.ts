@@ -389,4 +389,31 @@ describe('ManagerialFinancePanelComponent', () => {
     expect(unitSpy).toHaveBeenCalled();
     expect(comp.dreByUnit()?.units[0].unitName).toBe('Centro');
   });
+
+  it('should open audit tab and load finance audit logs', () => {
+    vi.spyOn(service, 'listRules').mockReturnValue(of([]));
+    vi.spyOn(service, 'listStatements').mockReturnValue(of([]));
+    vi.spyOn(service, 'listCategories').mockReturnValue(of([]));
+    vi.spyOn(service, 'listExpenses').mockReturnValue(of([]));
+
+    const auditSpy = vi.spyOn(service, 'listAuditLogs').mockReturnValue(of([
+      {
+        id: 'aud-1',
+        entityType: 'PAYOUT_STATEMENT',
+        action: 'APPROVE_PAYOUT',
+        amountCents: 50000,
+        author: 'Admin',
+        occurredAt: '2026-12-25T21:00:00Z'
+      }
+    ]));
+
+    const fixture = TestBed.createComponent(ManagerialFinancePanelComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    comp.openAuditTab();
+    expect(auditSpy).toHaveBeenCalled();
+    expect(comp.auditLogs().length).toBe(1);
+    expect(comp.auditEntityLabel('PAYOUT_STATEMENT')).toBe('Repasse Médico');
+  });
 });

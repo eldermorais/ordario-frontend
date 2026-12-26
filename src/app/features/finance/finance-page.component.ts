@@ -15,6 +15,7 @@ import { CashRegisterPanelComponent } from './components/cash-register-panel.com
 import { TissBillingPanelComponent } from './components/tiss-billing-panel.component';
 import { FiscalInvoicesPanelComponent } from './components/fiscal-invoices-panel.component';
 import { ManagerialFinancePanelComponent } from './components/managerial-finance-panel.component';
+import { QuotesPackagesPanelComponent } from './components/quotes-packages-panel.component';
 import {
   CHARGE_STATUS_LABELS,
   ChargeResponseDto,
@@ -51,7 +52,8 @@ interface FinanceTableRow {
     CashRegisterPanelComponent,
     TissBillingPanelComponent,
     FiscalInvoicesPanelComponent,
-    ManagerialFinancePanelComponent
+    ManagerialFinancePanelComponent,
+    QuotesPackagesPanelComponent
   ],
   styles: [`
     .finance-metrics > div {
@@ -232,7 +234,18 @@ interface FinanceTableRow {
           </button>
         }
         -->
-        @if (auth.isAdmin()) {
+        @if (!auth.isTissBiller()) {
+          <button
+            role="tab"
+            id="tab-finance-quotes"
+            [attr.aria-selected]="activeTab() === 'quotes'"
+            [class.active]="activeTab() === 'quotes'"
+            (click)="activeTab.set('quotes')"
+          >
+            Orçamentos & Pacotes
+          </button>
+        }
+        @if (auth.canAccessManagerialFinance()) {
           <button
             role="tab"
             id="tab-finance-managerial"
@@ -253,7 +266,9 @@ interface FinanceTableRow {
       } @else if (activeTab() === 'invoices' && nfseEnabled()) {
         <app-fiscal-invoices-panel [charges]="allCharges()" />
       -->
-      } @else if (activeTab() === 'managerial' && auth.isAdmin()) {
+      } @else if (activeTab() === 'quotes' && !auth.isTissBiller()) {
+        <app-quotes-packages-panel [unitId]="context.selectedUnitId()" />
+      } @else if (activeTab() === 'managerial' && auth.canAccessManagerialFinance()) {
         <app-managerial-finance-panel [unitId]="context.selectedUnitId()" [initialSubTab]="managerialSubTab()" />
       } @else {
       <!-- Filtros Administrativos -->
@@ -479,7 +494,7 @@ export class FinancePageComponent implements OnInit {
   private readonly router = inject(Router);
 
   readonly nfseEnabled = signal(false);
-  readonly activeTab = signal<'charges' | 'cash-register' | 'tiss' | 'invoices' | 'managerial'>('charges');
+  readonly activeTab = signal<'charges' | 'cash-register' | 'tiss' | 'quotes' | 'invoices' | 'managerial'>('charges');
   readonly managerialSubTab = signal<'payouts' | 'expenses' | 'dre' | 'cashflow' | 'aging' | null>(null);
   readonly metrics = signal<FinanceMetricsDto | null>(null);
   readonly allRows = signal<FinanceTableRow[]>([]);
@@ -534,8 +549,10 @@ export class FinancePageComponent implements OnInit {
       if (params['patient']) {
         this.searchPatient = params['patient'];
       }
-      if (params['tab'] && ['charges', 'cash-register', 'tiss', 'managerial'].includes(params['tab'])) {
+      if (params['tab'] && ['charges', 'cash-register', 'tiss', 'quotes', 'managerial'].includes(params['tab'])) {
         this.activeTab.set(params['tab']);
+      } else if (this.auth.isTissBiller()) {
+        this.activeTab.set('tiss');
       }
       if (params['subtab'] && ['payouts', 'expenses', 'dre', 'cashflow', 'aging'].includes(params['subtab'])) {
         this.managerialSubTab.set(params['subtab']);

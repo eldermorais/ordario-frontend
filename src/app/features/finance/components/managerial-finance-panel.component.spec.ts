@@ -218,4 +218,175 @@ describe('ManagerialFinancePanelComponent', () => {
     comp.notifyStatement(comp.selectedStatement()!, 'EMAIL');
     expect(notifySpy).toHaveBeenCalledWith('st-2', 'EMAIL');
   });
+
+  it('should open cash flow tab, load configs and save payment method fee', () => {
+    vi.spyOn(service, 'listRules').mockReturnValue(of([]));
+    vi.spyOn(service, 'listStatements').mockReturnValue(of([]));
+    vi.spyOn(service, 'listCategories').mockReturnValue(of([]));
+    vi.spyOn(service, 'listExpenses').mockReturnValue(of([]));
+
+    const cfSpy = vi.spyOn(service, 'getCashFlow').mockReturnValue(of({
+      from: '2026-12-18',
+      to: '2027-01-24',
+      granularity: 'DAILY',
+      initialBalanceCents: 0,
+      totalRealizedInflowsCents: 100000,
+      totalProjectedInflowsCents: 50000,
+      totalRealizedOutflowsCents: 20000,
+      totalProjectedOutflowsCents: 30000,
+      finalProjectedBalanceCents: 100000,
+      lowestProjectedBalanceCents: 0,
+      negativeBalanceBucketsCount: 0,
+      buckets: []
+    }));
+
+    const cfgListSpy = vi.spyOn(service, 'listPaymentMethodConfigs').mockReturnValue(of([
+      { id: 'cfg-1', paymentMethod: 'CREDIT_CARD', feePercent: 3.2, settlementDays: 30, active: true }
+    ]));
+    const saveCfgSpy = vi.spyOn(service, 'savePaymentMethodConfig').mockReturnValue(of(
+      { id: 'cfg-1', paymentMethod: 'CREDIT_CARD', feePercent: 2.9, settlementDays: 30, active: true }
+    ));
+
+    const fixture = TestBed.createComponent(ManagerialFinancePanelComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    comp.openCashFlowTab();
+    expect(cfSpy).toHaveBeenCalled();
+    expect(cfgListSpy).toHaveBeenCalled();
+    expect(comp.cashFlow()?.finalProjectedBalanceCents).toBe(100000);
+
+    const cfg = comp.paymentConfigs()[0];
+    cfg.feePercent = 2.9;
+    comp.savePaymentConfig(cfg);
+    expect(saveCfgSpy).toHaveBeenCalledWith({
+      paymentMethod: 'CREDIT_CARD',
+      feePercent: 2.9,
+      settlementDays: 30,
+      active: true
+    });
+  });
+
+  it('should open aging tab, filter by bucket and send WhatsApp collection reminder', () => {
+    vi.spyOn(service, 'listRules').mockReturnValue(of([]));
+    vi.spyOn(service, 'listStatements').mockReturnValue(of([]));
+    vi.spyOn(service, 'listCategories').mockReturnValue(of([]));
+    vi.spyOn(service, 'listExpenses').mockReturnValue(of([]));
+
+    const item1 = {
+      chargeId: 'ch-1',
+      patientName: 'Maria',
+      patientPhone: '41999991111',
+      procedureName: 'Consulta',
+      unitName: 'Centro',
+      dueDate: '2026-12-01',
+      daysOverdue: 24,
+      agingBucket: '16_30',
+      netCents: 20000,
+      paidCents: 0,
+      remainingCents: 20000,
+      remindedToday: false
+    };
+
+    const agingSpy = vi.spyOn(service, 'getReceivablesAging').mockReturnValue(of({
+      totalDelinquentCount: 1,
+      totalDelinquentCents: 20000,
+      buckets: [
+        { key: '1_15', label: '1 a 15 dias', count: 0, totalCents: 0 },
+        { key: '16_30', label: '16 a 30 dias', count: 1, totalCents: 20000 }
+      ],
+      items: [item1]
+    }));
+
+    const reminderSpy = vi.spyOn(service, 'sendCollectionReminder').mockReturnValue(of({
+      logId: 'log-1',
+      channel: 'WHATSAPP',
+      destination: '41999991111',
+      status: 'SENT',
+      sentAt: '2026-12-25T21:00:00Z',
+      message: 'Lembrete enviado via WhatsApp.'
+    }));
+
+    const fixture = TestBed.createComponent(ManagerialFinancePanelComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    comp.openAgingTab();
+    expect(agingSpy).toHaveBeenCalled();
+    expect(comp.filteredAgingItems().length).toBe(1);
+
+    comp.agingBucketFilter.set('1_15');
+    expect(comp.filteredAgingItems().length).toBe(0);
+
+    comp.agingBucketFilter.set('16_30');
+    expect(comp.filteredAgingItems().length).toBe(1);
+
+    comp.sendReminder(item1, 'WHATSAPP');
+    expect(reminderSpy).toHaveBeenCalledWith('ch-1', 'WHATSAPP');
+  });
+
+  it('should switch DRE modes between comparative 6/12 months and by-unit', () => {
+    vi.spyOn(service, 'listRules').mockReturnValue(of([]));
+    vi.spyOn(service, 'listStatements').mockReturnValue(of([]));
+    vi.spyOn(service, 'listCategories').mockReturnValue(of([]));
+    vi.spyOn(service, 'listExpenses').mockReturnValue(of([]));
+    vi.spyOn(service, 'getDre').mockReturnValue(of({
+      from: '2026-12-01',
+      to: '2026-12-25',
+      grossPrivateRevenueCents: 100000,
+      grossTissRevenueCents: 0,
+      grossRevenueCents: 100000,
+      deductionsAndRefundsCents: 0,
+      netRevenueCents: 100000,
+      doctorPayoutsCents: 40000,
+      operationalExpensesCents: 20000,
+      operatingResultCents: 40000,
+      operatingMarginPercent: 40,
+      expenseBreakdown: []
+    }));
+
+    const compSpy = vi.spyOn(service, 'getComparativeDre').mockReturnValue(of({
+      months: 6,
+      periods: [{
+        yearMonth: '2026-12',
+        label: 'dez/2026',
+        grossPrivateRevenueCents: 100000,
+        grossTissRevenueCents: 0,
+        grossRevenueCents: 100000,
+        deductionsAndRefundsCents: 0,
+        netRevenueCents: 100000,
+        doctorPayoutsCents: 40000,
+        operationalExpensesCents: 20000,
+        operatingResultCents: 40000,
+        operatingMarginPercent: 40
+      }]
+    }));
+
+    const unitSpy = vi.spyOn(service, 'getDreByUnit').mockReturnValue(of({
+      from: '2026-12-01',
+      to: '2026-12-25',
+      units: [{
+        unitId: 'u1',
+        unitName: 'Centro',
+        grossRevenueCents: 100000,
+        netRevenueCents: 100000,
+        doctorPayoutsCents: 40000,
+        operationalExpensesCents: 20000,
+        operatingResultCents: 40000,
+        operatingMarginPercent: 40
+      }]
+    }));
+
+    const fixture = TestBed.createComponent(ManagerialFinancePanelComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    comp.setDreMode('comparative');
+    expect(compSpy).toHaveBeenCalledWith(6, null);
+    expect(comp.dreComparative()?.periods.length).toBe(1);
+
+    comp.setDreMode('by-unit');
+    expect(unitSpy).toHaveBeenCalled();
+    expect(comp.dreByUnit()?.units[0].unitName).toBe('Centro');
+  });
 });

@@ -254,7 +254,14 @@ import {
 
           <!-- Histórico de Pagamentos -->
           <section class="clinical-section" style="border-top: 1px solid var(--line); padding-top: 18px; margin-top: 24px;">
-            <h3 style="font-size: 15px; margin: 0 0 12px;">Pagamentos Registrados</h3>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <h3 style="font-size: 15px; margin: 0;">Pagamentos Registrados</h3>
+              @if (getPaidCents(c) > 0) {
+                <button type="button" class="button compact" (click)="downloadReceipt(c)">
+                  Emitir Recibo (PDF)
+                </button>
+              }
+            </div>
             @if (c.payments && c.payments.length > 0) {
               <div class="table-scroll">
                 <table class="patient-table">
@@ -691,5 +698,19 @@ export class ChargeDetailModalComponent {
     const norm = actor.trim().toLowerCase();
     if (norm === 'system' || norm === 'sistema') return 'Sistema';
     return actor;
+  }
+
+  downloadReceipt(c: ChargeResponseDto): void {
+    this.financeService.downloadChargeReceiptPdf(c.id).subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `recibo-${c.id}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao gerar recibo.')
+    });
   }
 }

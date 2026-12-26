@@ -8,6 +8,85 @@ export type CommissionBasisMode = 'CASH' | 'ACCRUAL';
 export type PayoutStatementStatus = 'DRAFT' | 'APPROVED' | 'PAID' | 'CANCELLED';
 export type PayoutAdjustmentType = 'BONUS' | 'DEDUCTION' | 'ADVANCE' | 'ROOM_FEE' | 'DISALLOWANCE_CLAWBACK';
 export type PayableExpenseStatus = 'OPEN' | 'PAID' | 'CANCELLED';
+export type ExpenseRecurrenceType = 'NONE' | 'WEEKLY' | 'MONTHLY' | 'ANNUAL';
+
+export interface PaymentMethodConfigDto {
+  id: string;
+  paymentMethod: string;
+  feePercent: number;
+  settlementDays: number;
+  active: boolean;
+}
+
+export interface CashFlowBucketDto {
+  startDate: string;
+  endDate: string;
+  label: string;
+  realizedInflowsCents: number;
+  projectedInflowsCents: number;
+  realizedOutflowsCents: number;
+  projectedOutflowsCents: number;
+  netBucketCents: number;
+  cumulativeBalanceCents: number;
+  negativeBalance: boolean;
+}
+
+export interface CashFlowReportDto {
+  from: string;
+  to: string;
+  granularity: string;
+  initialBalanceCents: number;
+  totalRealizedInflowsCents: number;
+  totalProjectedInflowsCents: number;
+  totalRealizedOutflowsCents: number;
+  totalProjectedOutflowsCents: number;
+  finalProjectedBalanceCents: number;
+  lowestProjectedBalanceCents: number;
+  negativeBalanceBucketsCount: number;
+  buckets: CashFlowBucketDto[];
+}
+
+export interface ReceivableAgingBucketDto {
+  key: string;
+  label: string;
+  count: number;
+  totalCents: number;
+}
+
+export interface DelinquentChargeDto {
+  chargeId: string;
+  patientId?: string | null;
+  patientName: string;
+  patientPhone?: string | null;
+  patientEmail?: string | null;
+  procedureName: string;
+  unitName: string;
+  dueDate: string;
+  daysOverdue: number;
+  agingBucket: string;
+  netCents: number;
+  paidCents: number;
+  remainingCents: number;
+  lastReminderAt?: string | null;
+  lastReminderChannel?: string | null;
+  remindedToday: boolean;
+}
+
+export interface ReceivablesAgingReportDto {
+  totalDelinquentCount: number;
+  totalDelinquentCents: number;
+  buckets: ReceivableAgingBucketDto[];
+  items: DelinquentChargeDto[];
+}
+
+export interface SendCollectionReminderResultDto {
+  logId: string;
+  channel: string;
+  destination: string;
+  status: string;
+  sentAt: string;
+  message: string;
+}
 
 export interface CommissionRuleDto {
   id: string;
@@ -129,6 +208,42 @@ export interface DreReportDto {
   expenseBreakdown: Array<{ categoryName: string; expenseGroup: string; totalCents: number }>;
 }
 
+export interface DreComparativePeriodDto {
+  yearMonth: string;
+  label: string;
+  grossPrivateRevenueCents: number;
+  grossTissRevenueCents: number;
+  grossRevenueCents: number;
+  deductionsAndRefundsCents: number;
+  netRevenueCents: number;
+  doctorPayoutsCents: number;
+  operationalExpensesCents: number;
+  operatingResultCents: number;
+  operatingMarginPercent: number;
+}
+
+export interface DreComparativeReportDto {
+  months: number;
+  periods: DreComparativePeriodDto[];
+}
+
+export interface DreUnitComparisonDto {
+  unitId: string;
+  unitName: string;
+  grossRevenueCents: number;
+  netRevenueCents: number;
+  doctorPayoutsCents: number;
+  operationalExpensesCents: number;
+  operatingResultCents: number;
+  operatingMarginPercent: number;
+}
+
+export interface DreByUnitReportDto {
+  from: string;
+  to: string;
+  units: DreUnitComparisonDto[];
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -210,10 +325,11 @@ export class ManagerialFinanceService {
     return this.http.get<ExpenseCategoryDto[]>('/api/finance/expense-categories');
   }
 
-  listExpenses(from?: string, to?: string): Observable<PayableExpenseDto[]> {
+  listExpenses(from?: string, to?: string, unitId?: string | null): Observable<PayableExpenseDto[]> {
     let params = new HttpParams();
     if (from) params = params.set('from', from);
     if (to) params = params.set('to', to);
+    if (unitId) params = params.set('unitId', unitId);
     return this.http.get<PayableExpenseDto[]>('/api/finance/expenses', { params });
   }
 
@@ -225,8 +341,46 @@ export class ManagerialFinanceService {
     dueDate: string;
     amountCents: number;
     installments?: number;
+    recurrenceType?: ExpenseRecurrenceType;
   }): Observable<PayableExpenseDto[]> {
     return this.http.post<PayableExpenseDto[]>('/api/finance/expenses', dto);
+  }
+
+  getCashFlow(from: string, to: string, unitId?: string | null, granularity?: string): Observable<CashFlowReportDto> {
+    let params = new HttpParams().set('from', from).set('to', to);
+    if (unitId) params = params.set('unitId', unitId);
+    if (granularity) params = params.set('granularity', granularity);
+    return this.http.get<CashFlowReportDto>('/api/finance/cash-flow', { params });
+  }
+
+  listPaymentMethodConfigs(): Observable<PaymentMethodConfigDto[]> {
+    return this.http.get<PaymentMethodConfigDto[]>('/api/finance/payment-method-configs');
+  }
+
+  savePaymentMethodConfig(dto: {
+    paymentMethod: string;
+    feePercent: number;
+    settlementDays: number;
+    active?: boolean;
+  }): Observable<PaymentMethodConfigDto> {
+    return this.http.put<PaymentMethodConfigDto>('/api/finance/payment-method-configs', dto);
+  }
+
+  getReceivablesAging(unitId?: string | null): Observable<ReceivablesAgingReportDto> {
+    let params = new HttpParams();
+    if (unitId) params = params.set('unitId', unitId);
+    return this.http.get<ReceivablesAgingReportDto>('/api/finance/receivables/aging', { params });
+  }
+
+  sendCollectionReminder(
+    chargeId: string,
+    channel: 'WHATSAPP' | 'EMAIL',
+    customMessage?: string
+  ): Observable<SendCollectionReminderResultDto> {
+    return this.http.post<SendCollectionReminderResultDto>(
+      `/api/finance/charges/${chargeId}/send-collection-reminder`,
+      { channel, customMessage }
+    );
   }
 
   payExpense(id: string, paymentMethod: string): Observable<PayableExpenseDto> {
@@ -241,5 +395,16 @@ export class ManagerialFinanceService {
     let params = new HttpParams().set('from', from).set('to', to);
     if (unitId) params = params.set('unitId', unitId);
     return this.http.get<DreReportDto>('/api/finance/dre', { params });
+  }
+
+  getComparativeDre(months = 6, unitId?: string | null): Observable<DreComparativeReportDto> {
+    let params = new HttpParams().set('months', String(months));
+    if (unitId) params = params.set('unitId', unitId);
+    return this.http.get<DreComparativeReportDto>('/api/finance/dre/comparative', { params });
+  }
+
+  getDreByUnit(from: string, to: string): Observable<DreByUnitReportDto> {
+    const params = new HttpParams().set('from', from).set('to', to);
+    return this.http.get<DreByUnitReportDto>('/api/finance/dre/by-unit', { params });
   }
 }

@@ -24,6 +24,12 @@ export interface DashboardMetricsDto {
   unchargedAppointmentsCount: number;
   returnPendingCount: number;
   returnOverdueCount: number;
+  averageTicketCents?: number;
+  privateRevenueSharePercent?: number | null;
+  insuranceRevenueSharePercent?: number | null;
+  newPatientsCount?: number;
+  returningPatientsCount?: number;
+  occupancyRatePercent?: number | null;
 }
 
 export interface DashboardComparisonDto {

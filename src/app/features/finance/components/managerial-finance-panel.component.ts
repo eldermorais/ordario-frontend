@@ -2,16 +2,23 @@ import { Component, OnInit, effect, inject, input, signal } from '@angular/core'
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
+  CashFlowReportDto,
   CommissionBasisMode,
   CommissionBillingSource,
   CommissionCalculationMode,
   CommissionRuleDto,
+  DelinquentChargeDto,
+  DreByUnitReportDto,
+  DreComparativeReportDto,
   DreReportDto,
   ExpenseCategoryDto,
+  ExpenseRecurrenceType,
   ManagerialFinanceService,
   PayableExpenseDto,
+  PaymentMethodConfigDto,
   PayoutAdjustmentType,
-  PayoutStatementDto
+  PayoutStatementDto,
+  ReceivablesAgingReportDto
 } from '../services/managerial-finance.service';
 import { HealthInsurerDto, TissBillingService } from '../services/tiss-billing.service';
 import { AgendaService } from '../../agenda/services/agenda.service';
@@ -34,6 +41,12 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
       </button>
       <button type="button" class="button compact" [class.primary]="subTab() === 'dre'" (click)="openDreTab()">
         DRE Gerencial
+      </button>
+      <button type="button" class="button compact" [class.primary]="subTab() === 'cashflow'" (click)="openCashFlowTab()">
+        Fluxo de Caixa
+      </button>
+      <button type="button" class="button compact" [class.primary]="subTab() === 'aging'" (click)="openAgingTab()">
+        Inadimplência
       </button>
     </div>
 
@@ -405,8 +418,17 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
             <input type="number" [(ngModel)]="newExpenseReais" name="expVal" min="1" step="0.01" required />
           </label>
           <label class="field">
-            Parcelas
+            Parcelas / Repetições
             <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
+          </label>
+          <label class="field">
+            Recorrência
+            <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
+              <option value="NONE">Única / Parcelamento mensal</option>
+              <option value="WEEKLY">Semanal</option>
+              <option value="MONTHLY">Mensal</option>
+              <option value="ANNUAL">Anual</option>
+            </select>
           </label>
           <button type="submit" class="button primary" [disabled]="savingExpense()">
             {{ savingExpense() ? 'Lançando...' : 'Lançar Despesa' }}
@@ -473,21 +495,42 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
             <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
               Consolidado de receitas, deduções, repasses médicos e despesas operacionais (exclusivo ADMIN).
             </p>
+            <div style="display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap;">
+              <button type="button" class="button compact" [class.primary]="dreMode() === 'single'" (click)="setDreMode('single')">
+                Período Único
+              </button>
+              <button type="button" class="button compact" [class.primary]="dreMode() === 'comparative'" (click)="setDreMode('comparative')">
+                Evolução 6/12 Meses
+              </button>
+              <button type="button" class="button compact" [class.primary]="dreMode() === 'by-unit'" (click)="setDreMode('by-unit')">
+                Por Unidade
+              </button>
+            </div>
           </div>
-          <div style="display: flex; gap: 8px; align-items: end; flex-wrap: wrap;">
-            <label class="field" style="margin: 0;">
-              De
-              <input type="date" [(ngModel)]="dreFrom" name="dreFrom" />
-            </label>
-            <label class="field" style="margin: 0;">
-              Até
-              <input type="date" [(ngModel)]="dreTo" name="dreTo" />
-            </label>
-            <button type="button" class="button primary compact" (click)="loadDre()">Atualizar DRE</button>
-          </div>
+
+          @if (dreMode() === 'comparative') {
+            <div style="display: flex; gap: 8px; align-items: end; flex-wrap: wrap;">
+              <button type="button" class="button compact" [class.primary]="dreMonths === 6" (click)="loadComparativeDre(6)">6 meses</button>
+              <button type="button" class="button compact" [class.primary]="dreMonths === 12" (click)="loadComparativeDre(12)">12 meses</button>
+            </div>
+          } @else {
+            <div style="display: flex; gap: 8px; align-items: end; flex-wrap: wrap;">
+              <label class="field" style="margin: 0;">
+                De
+                <input type="date" [(ngModel)]="dreFrom" name="dreFrom" />
+              </label>
+              <label class="field" style="margin: 0;">
+                Até
+                <input type="date" [(ngModel)]="dreTo" name="dreTo" />
+              </label>
+              <button type="button" class="button primary compact" (click)="dreMode() === 'by-unit' ? loadDreByUnit() : loadDre()">
+                Atualizar DRE
+              </button>
+            </div>
+          }
         </div>
 
-        @if (dre(); as report) {
+        @if (dreMode() === 'single' && dre(); as report) {
           <div class="table-scroll">
             <table class="patient-table dre-table">
               <tbody>
@@ -540,6 +583,291 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
               </tbody>
             </table>
           </div>
+        }
+
+        @if (dreMode() === 'comparative' && dreComparative(); as comp) {
+          <div class="table-scroll">
+            <table class="patient-table">
+              <thead>
+                <tr>
+                  <th>Mês</th>
+                  <th>Receita Bruta</th>
+                  <th>Receita Líquida</th>
+                  <th>Repasses</th>
+                  <th>Despesas</th>
+                  <th>Resultado</th>
+                  <th>Margem</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of comp.periods; track p.yearMonth) {
+                  <tr>
+                    <td><strong>{{ p.label }}</strong></td>
+                    <td>{{ p.grossRevenueCents | centsCurrency }}</td>
+                    <td>{{ p.netRevenueCents | centsCurrency }}</td>
+                    <td>-{{ p.doctorPayoutsCents | centsCurrency }}</td>
+                    <td>-{{ p.operationalExpensesCents | centsCurrency }}</td>
+                    <td>
+                      <strong [style.color]="p.operatingResultCents < 0 ? '#991b1b' : '#0f766e'">
+                        {{ p.operatingResultCents | centsCurrency }}
+                      </strong>
+                    </td>
+                    <td>{{ formatPercent(p.operatingMarginPercent) }}%</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @if (dreMode() === 'by-unit' && dreByUnit(); as unitRep) {
+          <div class="table-scroll">
+            <table class="patient-table">
+              <thead>
+                <tr>
+                  <th>Unidade</th>
+                  <th>Receita Bruta</th>
+                  <th>Receita Líquida</th>
+                  <th>Repasses</th>
+                  <th>Despesas</th>
+                  <th>Resultado</th>
+                  <th>Margem</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (u of unitRep.units; track u.unitId) {
+                  <tr>
+                    <td><strong>{{ u.unitName }}</strong></td>
+                    <td>{{ u.grossRevenueCents | centsCurrency }}</td>
+                    <td>{{ u.netRevenueCents | centsCurrency }}</td>
+                    <td>-{{ u.doctorPayoutsCents | centsCurrency }}</td>
+                    <td>-{{ u.operationalExpensesCents | centsCurrency }}</td>
+                    <td>
+                      <strong [style.color]="u.operatingResultCents < 0 ? '#991b1b' : '#0f766e'">
+                        {{ u.operatingResultCents | centsCurrency }}
+                      </strong>
+                    </td>
+                    <td>{{ formatPercent(u.operatingMarginPercent) }}%</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    @if (subTab() === 'cashflow') {
+      <section class="patients-card" style="margin-bottom: 18px;">
+        <div style="display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+          <div>
+            <h2 style="margin: 0;">Fluxo de Caixa Realizado vs. Projetado</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
+              Cruza recebimentos líquidos, cobranças abertas, previsão TISS e contas a pagar futuras.
+            </p>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: end; flex-wrap: wrap;">
+            <button type="button" class="button compact" [class.primary]="cashFlowHorizon === 30" (click)="setCashFlowHorizon(30)">30 dias</button>
+            <button type="button" class="button compact" [class.primary]="cashFlowHorizon === 60" (click)="setCashFlowHorizon(60)">60 dias</button>
+            <button type="button" class="button compact" [class.primary]="cashFlowHorizon === 90" (click)="setCashFlowHorizon(90)">90 dias</button>
+            <label class="field" style="margin: 0;">
+              De
+              <input type="date" [(ngModel)]="cashFlowFrom" name="cfFrom" />
+            </label>
+            <label class="field" style="margin: 0;">
+              Até
+              <input type="date" [(ngModel)]="cashFlowTo" name="cfTo" />
+            </label>
+            <label class="field" style="margin: 0;">
+              Visão
+              <select [(ngModel)]="cashFlowGranularity" name="cfGran">
+                <option value="DAILY">Diária</option>
+                <option value="WEEKLY">Semanal</option>
+              </select>
+            </label>
+            <button type="button" class="button primary compact" (click)="loadCashFlow()">Atualizar</button>
+          </div>
+        </div>
+
+        @if (cashFlow(); as cf) {
+          @if (cf.negativeBalanceBucketsCount > 0) {
+            <div style="padding: 12px 14px; border-radius: 8px; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; margin-bottom: 14px; font-size: 13px;">
+              <strong>Alerta de caixa:</strong> {{ cf.negativeBalanceBucketsCount }} período(s) com saldo projetado negativo.
+              Menor saldo previsto: <strong>{{ cf.lowestProjectedBalanceCents | centsCurrency }}</strong>.
+            </div>
+          }
+
+          <div class="mgr-summary-strip" style="margin-bottom: 16px;">
+            <div><small>Entradas Realizadas</small><strong>{{ cf.totalRealizedInflowsCents | centsCurrency }}</strong></div>
+            <div><small>Entradas Projetadas</small><strong>{{ cf.totalProjectedInflowsCents | centsCurrency }}</strong></div>
+            <div><small>Saídas (Real. + Proj.)</small><strong style="color: #b91c1c;">-{{ (cf.totalRealizedOutflowsCents + cf.totalProjectedOutflowsCents) | centsCurrency }}</strong></div>
+            <div>
+              <small>Saldo Projetado Final</small>
+              <strong [style.color]="cf.finalProjectedBalanceCents < 0 ? '#991b1b' : '#0f766e'">
+                {{ cf.finalProjectedBalanceCents | centsCurrency }}
+              </strong>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table class="patient-table">
+              <thead>
+                <tr>
+                  <th>Período</th>
+                  <th>Entradas Real.</th>
+                  <th>Entradas Proj.</th>
+                  <th>Saídas Real.</th>
+                  <th>Saídas Proj.</th>
+                  <th>Saldo Acumulado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (b of cf.buckets; track b.startDate) {
+                  <tr>
+                    <td><strong>{{ b.label }}</strong></td>
+                    <td>{{ b.realizedInflowsCents | centsCurrency }}</td>
+                    <td>{{ b.projectedInflowsCents | centsCurrency }}</td>
+                    <td>{{ b.realizedOutflowsCents | centsCurrency }}</td>
+                    <td>{{ b.projectedOutflowsCents | centsCurrency }}</td>
+                    <td>
+                      <strong [style.color]="b.negativeBalance ? '#991b1b' : '#0f766e'">
+                        {{ b.cumulativeBalanceCents | centsCurrency }}
+                      </strong>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section class="patients-card">
+        <h2 style="margin: 0 0 6px;">Taxas de Maquininha e Prazos de Liquidação (D+)</h2>
+        <p style="margin: 0 0 14px; font-size: 13px; color: var(--muted);">
+          Usados automaticamente para calcular o valor líquido e a data prevista de entrada no Fluxo de Caixa.
+        </p>
+
+        @if (paymentConfigs().length > 0) {
+          <div class="table-scroll">
+            <table class="patient-table">
+              <thead>
+                <tr>
+                  <th>Forma de Pagamento</th>
+                  <th>Taxa (%)</th>
+                  <th>Prazo (dias)</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (cfg of paymentConfigs(); track cfg.id) {
+                  <tr>
+                    <td><strong>{{ paymentMethodLabel(cfg.paymentMethod) }}</strong></td>
+                    <td>
+                      <input type="number" [(ngModel)]="cfg.feePercent" [name]="'fee-' + cfg.id" min="0" max="30" step="0.1" style="width: 90px;" />
+                    </td>
+                    <td>
+                      <input type="number" [(ngModel)]="cfg.settlementDays" [name]="'days-' + cfg.id" min="0" max="120" step="1" style="width: 90px;" />
+                    </td>
+                    <td>
+                      <button type="button" class="button compact primary" (click)="savePaymentConfig(cfg)">Salvar</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+
+    @if (subTab() === 'aging') {
+      <section class="patients-card">
+        <div style="display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
+          <div>
+            <h2 style="margin: 0;">Inadimplência (Aging) e Régua de Cobrança</h2>
+            <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
+              Cobranças vencidas por faixa de atraso com disparo de lembrete amigável via WhatsApp ou E-mail.
+            </p>
+          </div>
+          <button type="button" class="button compact primary" (click)="loadAging()">Atualizar</button>
+        </div>
+
+        @if (aging(); as ag) {
+          <div class="mgr-summary-strip" style="margin-bottom: 16px;">
+            <div style="cursor: pointer;" (click)="agingBucketFilter.set('ALL')">
+              <small>Total em Atraso ({{ ag.totalDelinquentCount }})</small>
+              <strong style="color: #991b1b;">{{ ag.totalDelinquentCents | centsCurrency }}</strong>
+            </div>
+            @for (b of ag.buckets; track b.key) {
+              <div style="cursor: pointer;" (click)="agingBucketFilter.set(agingBucketFilter() === b.key ? 'ALL' : b.key)">
+                <small>{{ b.label }} ({{ b.count }})</small>
+                <strong>{{ b.totalCents | centsCurrency }}</strong>
+              </div>
+            }
+          </div>
+
+          @if (filteredAgingItems().length === 0) {
+            <p class="empty-note">Nenhuma cobrança vencida encontrada para o filtro selecionado.</p>
+          } @else {
+            <div class="table-scroll">
+              <table class="patient-table">
+                <thead>
+                  <tr>
+                    <th>Paciente</th>
+                    <th>Procedimento</th>
+                    <th>Vencimento / Atraso</th>
+                    <th>Saldo Devedor</th>
+                    <th>Último Lembrete</th>
+                    <th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (item of filteredAgingItems(); track item.chargeId) {
+                    <tr>
+                      <td>
+                        <strong>{{ item.patientName }}</strong><br>
+                        <small style="color: var(--muted);">{{ item.patientPhone || item.patientEmail || 'Sem contato' }}</small>
+                      </td>
+                      <td>{{ item.procedureName }}</td>
+                      <td>
+                        {{ item.dueDate | date:'dd/MM/yyyy' }}<br>
+                        <span class="badge status-4">{{ item.daysOverdue }} dia(s)</span>
+                      </td>
+                      <td><strong style="color: #991b1b;">{{ item.remainingCents | centsCurrency }}</strong></td>
+                      <td>
+                        @if (item.lastReminderAt) {
+                          <small>{{ item.lastReminderChannel }} · {{ item.lastReminderAt | date:'dd/MM/yyyy HH:mm' }}</small>
+                        } @else {
+                          <small style="color: var(--muted);">Nunca enviado</small>
+                        }
+                      </td>
+                      <td>
+                        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                          <button
+                            type="button"
+                            class="button compact primary"
+                            [disabled]="item.remindedToday || !item.patientPhone"
+                            (click)="sendReminder(item, 'WHATSAPP')"
+                          >
+                            {{ item.remindedToday ? 'Enviado hoje' : 'Lembrar WhatsApp' }}
+                          </button>
+                          <button
+                            type="button"
+                            class="button compact"
+                            [disabled]="item.remindedToday || !item.patientEmail"
+                            (click)="sendReminder(item, 'EMAIL')"
+                          >
+                            E-mail
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
         }
       </section>
     }
@@ -613,9 +941,9 @@ export class ManagerialFinancePanelComponent implements OnInit {
   private readonly toast = inject(ToastService);
 
   readonly unitId = input<string | null>(null);
-  readonly initialSubTab = input<'payouts' | 'expenses' | 'dre' | null>(null);
+  readonly initialSubTab = input<'payouts' | 'expenses' | 'dre' | 'cashflow' | 'aging' | null>(null);
 
-  readonly subTab = signal<'payouts' | 'expenses' | 'dre'>('payouts');
+  readonly subTab = signal<'payouts' | 'expenses' | 'dre' | 'cashflow' | 'aging'>('payouts');
   readonly doctors = signal<ProfessionalResponseDto[]>([]);
   readonly procedures = signal<ProcedureDto[]>([]);
   readonly insurers = signal<HealthInsurerDto[]>([]);
@@ -625,6 +953,13 @@ export class ManagerialFinancePanelComponent implements OnInit {
   readonly categories = signal<ExpenseCategoryDto[]>([]);
   readonly expenses = signal<PayableExpenseDto[]>([]);
   readonly dre = signal<DreReportDto | null>(null);
+  readonly dreMode = signal<'single' | 'comparative' | 'by-unit'>('single');
+  readonly dreComparative = signal<DreComparativeReportDto | null>(null);
+  readonly dreByUnit = signal<DreByUnitReportDto | null>(null);
+  readonly cashFlow = signal<CashFlowReportDto | null>(null);
+  readonly paymentConfigs = signal<PaymentMethodConfigDto[]>([]);
+  readonly aging = signal<ReceivablesAgingReportDto | null>(null);
+  readonly agingBucketFilter = signal<string>('ALL');
 
   readonly savingRule = signal(false);
   readonly generatingStatement = signal(false);
@@ -663,12 +998,19 @@ export class ManagerialFinancePanelComponent implements OnInit {
     supplierName: '',
     description: '',
     dueDate: formatLocalDate(),
-    installments: 1
+    installments: 1,
+    recurrenceType: 'NONE' as ExpenseRecurrenceType
   };
   newExpenseReais = 500;
 
   dreFrom = formatLocalDate().slice(0, 8) + '01';
   dreTo = formatLocalDate();
+  dreMonths = 6;
+
+  cashFlowHorizon = 30;
+  cashFlowFrom = formatLocalDate(new Date(Date.now() - 7 * 86400000));
+  cashFlowTo = formatLocalDate(new Date(Date.now() + 30 * 86400000));
+  cashFlowGranularity = 'DAILY';
 
   constructor() {
     effect(() => {
@@ -676,6 +1018,10 @@ export class ManagerialFinancePanelComponent implements OnInit {
       if (target) {
         if (target === 'dre') {
           this.openDreTab();
+        } else if (target === 'cashflow') {
+          this.openCashFlowTab();
+        } else if (target === 'aging') {
+          this.openAgingTab();
         } else {
           this.subTab.set(target);
         }
@@ -725,7 +1071,122 @@ export class ManagerialFinancePanelComponent implements OnInit {
 
   openDreTab(): void {
     this.subTab.set('dre');
-    this.loadDre();
+    if (this.dreMode() === 'comparative') {
+      this.loadComparativeDre(this.dreMonths);
+    } else if (this.dreMode() === 'by-unit') {
+      this.loadDreByUnit();
+    } else {
+      this.loadDre();
+    }
+  }
+
+  setDreMode(mode: 'single' | 'comparative' | 'by-unit'): void {
+    this.dreMode.set(mode);
+    if (mode === 'comparative') {
+      this.loadComparativeDre(this.dreMonths);
+    } else if (mode === 'by-unit') {
+      this.loadDreByUnit();
+    } else {
+      this.loadDre();
+    }
+  }
+
+  loadComparativeDre(months: number): void {
+    this.dreMonths = months;
+    this.service.getComparativeDre(months, this.unitId()).subscribe({
+      next: (rep) => this.dreComparative.set(rep),
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao carregar DRE comparativa.')
+    });
+  }
+
+  loadDreByUnit(): void {
+    this.service.getDreByUnit(this.dreFrom, this.dreTo).subscribe({
+      next: (rep) => this.dreByUnit.set(rep),
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao carregar DRE por unidade.')
+    });
+  }
+
+  openCashFlowTab(): void {
+    this.subTab.set('cashflow');
+    this.loadCashFlow();
+    this.service.listPaymentMethodConfigs().subscribe({
+      next: (list) => this.paymentConfigs.set(list),
+      error: () => {}
+    });
+  }
+
+  openAgingTab(): void {
+    this.subTab.set('aging');
+    this.loadAging();
+  }
+
+  loadAging(): void {
+    this.service.getReceivablesAging(this.unitId()).subscribe({
+      next: (report) => this.aging.set(report),
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao carregar inadimplência.')
+    });
+  }
+
+  filteredAgingItems(): DelinquentChargeDto[] {
+    const report = this.aging();
+    if (!report) return [];
+    const bucket = this.agingBucketFilter();
+    if (bucket === 'ALL') return report.items;
+    return report.items.filter((i) => i.agingBucket === bucket);
+  }
+
+  sendReminder(item: DelinquentChargeDto, channel: 'WHATSAPP' | 'EMAIL'): void {
+    this.service.sendCollectionReminder(item.chargeId, channel).subscribe({
+      next: (res) => {
+        this.toast.show(res.message);
+        this.loadAging();
+      },
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao enviar lembrete de cobrança.')
+    });
+  }
+
+  setCashFlowHorizon(days: number): void {
+    this.cashFlowHorizon = days;
+    this.cashFlowFrom = formatLocalDate(new Date(Date.now() - 7 * 86400000));
+    this.cashFlowTo = formatLocalDate(new Date(Date.now() + days * 86400000));
+    this.cashFlowGranularity = days > 35 ? 'WEEKLY' : 'DAILY';
+    this.loadCashFlow();
+  }
+
+  loadCashFlow(): void {
+    this.service.getCashFlow(this.cashFlowFrom, this.cashFlowTo, this.unitId(), this.cashFlowGranularity).subscribe({
+      next: (report) => this.cashFlow.set(report),
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao carregar fluxo de caixa.')
+    });
+  }
+
+  savePaymentConfig(cfg: PaymentMethodConfigDto): void {
+    this.service.savePaymentMethodConfig({
+      paymentMethod: cfg.paymentMethod,
+      feePercent: Number(cfg.feePercent) || 0,
+      settlementDays: Number(cfg.settlementDays) || 0,
+      active: cfg.active
+    }).subscribe({
+      next: (updated) => {
+        this.paymentConfigs.update((list) => list.map((c) => (c.id === updated.id ? updated : c)));
+        this.toast.show('Taxa e prazo atualizados.');
+      },
+      error: (err) => this.toast.show(err?.error?.detail || 'Erro ao salvar taxa.')
+    });
+  }
+
+  paymentMethodLabel(method: string): string {
+    const map: Record<string, string> = {
+      PIX: 'PIX',
+      CASH: 'Dinheiro',
+      DEBIT_CARD: 'Cartão de Débito',
+      CREDIT_CARD: 'Cartão de Crédito',
+      BANK_TRANSFER: 'Transferência',
+      BOLETO: 'Boleto',
+      INSURANCE: 'Convênio',
+      OTHER: 'Outro'
+    };
+    return map[method] ?? method;
   }
 
   createRule(): void {
@@ -910,7 +1371,8 @@ export class ManagerialFinancePanelComponent implements OnInit {
       description: this.newExpense.description,
       dueDate: this.newExpense.dueDate,
       amountCents: Math.round((this.newExpenseReais || 0) * 100),
-      installments: this.newExpense.installments
+      installments: this.newExpense.installments,
+      recurrenceType: this.newExpense.recurrenceType
     }).subscribe({
       next: (created) => {
         this.savingExpense.set(false);

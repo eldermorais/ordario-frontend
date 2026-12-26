@@ -480,7 +480,7 @@ export class FinancePageComponent implements OnInit {
 
   readonly nfseEnabled = signal(false);
   readonly activeTab = signal<'charges' | 'cash-register' | 'tiss' | 'invoices' | 'managerial'>('charges');
-  readonly managerialSubTab = signal<'payouts' | 'expenses' | 'dre' | null>(null);
+  readonly managerialSubTab = signal<'payouts' | 'expenses' | 'dre' | 'cashflow' | 'aging' | null>(null);
   readonly metrics = signal<FinanceMetricsDto | null>(null);
   readonly allRows = signal<FinanceTableRow[]>([]);
   readonly allCharges = computed(() =>
@@ -537,7 +537,7 @@ export class FinancePageComponent implements OnInit {
       if (params['tab'] && ['charges', 'cash-register', 'tiss', 'managerial'].includes(params['tab'])) {
         this.activeTab.set(params['tab']);
       }
-      if (params['subtab'] && ['payouts', 'expenses', 'dre'].includes(params['subtab'])) {
+      if (params['subtab'] && ['payouts', 'expenses', 'dre', 'cashflow', 'aging'].includes(params['subtab'])) {
         this.managerialSubTab.set(params['subtab']);
       }
       if (params['status']) {

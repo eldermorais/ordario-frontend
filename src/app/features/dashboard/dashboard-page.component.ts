@@ -308,6 +308,43 @@ import { ProfessionalResponseDto, ProcedureDto } from '../../models/catalog.mode
             </button>
           </div>
 
+          <!-- Indicadores Executivos (Épico 2.3) -->
+          <section class="dashboard-section" style="margin-top: 24px;" aria-label="Indicadores executivos">
+            <div class="dashboard-section-title">
+              <div>
+                <span class="eyebrow">PERFORMANCE</span>
+                <h2>Indicadores executivos</h2>
+              </div>
+              <p>Eficiência da agenda, ticket e perfil da receita</p>
+            </div>
+
+            <div class="dashboard-grid financial" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+              <div class="dashboard-card static">
+                <span>Ticket médio</span>
+                <strong>{{ formatMoney(d.current.averageTicketCents) }}</strong>
+                <small>Receita líquida por consulta finalizada</small>
+              </div>
+
+              <div class="dashboard-card static">
+                <span>Aproveitamento da agenda</span>
+                <strong>{{ formatPercent(d.current.occupancyRatePercent) }}</strong>
+                <small>Consultas efetivas sobre total previsto</small>
+              </div>
+
+              <div class="dashboard-card static">
+                <span>Mix Particular × Convênio</span>
+                <strong>{{ formatPercent(d.current.privateRevenueSharePercent) }} / {{ formatPercent(d.current.insuranceRevenueSharePercent) }}</strong>
+                <small>Participação particular vs. TISS no período</small>
+              </div>
+
+              <div class="dashboard-card static">
+                <span>Pacientes novos × recorrentes</span>
+                <strong>{{ d.current.newPatientsCount ?? 0 }} / {{ d.current.returningPatientsCount ?? 0 }}</strong>
+                <small>Novos na clínica vs. retorno</small>
+              </div>
+            </div>
+          </section>
+
           <!-- Grade Financeira: Movimentação -->
           <section class="dashboard-section" style="margin-top: 24px;">
             <div class="dashboard-section-title">

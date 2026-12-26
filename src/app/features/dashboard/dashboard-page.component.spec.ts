@@ -133,6 +133,15 @@ describe('DashboardPageComponent', () => {
 
     const withAlerts: DashboardResponseDto = {
       ...mockResponse,
+      current: {
+        ...mockResponse.current,
+        averageTicketCents: 20000,
+        occupancyRatePercent: 85.5,
+        privateRevenueSharePercent: 75.0,
+        insuranceRevenueSharePercent: 25.0,
+        newPatientsCount: 4,
+        returningPatientsCount: 6
+      },
       alerts: {
         unchargedAppointmentsCount: 2,
         unchargedEstimatedCents: 40000,
@@ -175,6 +184,8 @@ describe('DashboardPageComponent', () => {
 
     expect(component.hasAlerts()).toBe(true);
     expect(component.goalProgressBarPercent(50)).toBe(50);
+    expect(component.data()?.current.averageTicketCents).toBe(20000);
+    expect(component.data()?.current.occupancyRatePercent).toBe(85.5);
 
     component.navigateToAlert('uncharged');
     expect(navSpy).toHaveBeenCalledWith(['/financeiro'], { queryParams: { tab: 'charges', status: 'UNBILLED' } });

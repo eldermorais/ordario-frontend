@@ -86,4 +86,8 @@ export class FinanceService {
   closeCashRegister(id: string, dto: CashRegisterCloseDto): Observable<CashRegisterResponseDto> {
     return this.http.post<CashRegisterResponseDto>(`/api/finance/cash-registers/${id}/close`, dto);
   }
+
+  downloadChargeReceiptPdf(chargeId: string): Observable<Blob> {
+    return this.http.get(`/api/finance/charges/${chargeId}/receipt/pdf`, { responseType: 'blob' });
+  }
 }

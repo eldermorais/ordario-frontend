@@ -203,6 +203,7 @@ export interface SoapVoiceSuggestionDto {
   chiefComplaint: string;
   hpi: string;
   physicalExam: string;
+  vitals?: VitalsDto | null;
   evolution: string;
   diagnosis: string;
   plan: string;

@@ -568,6 +568,11 @@ import {
                     </label>
                   </div>
 
+                  <label class="field" for="evolution">
+                    Avaliação / Evolução Clínica
+                    <textarea id="evolution" formControlName="evolution" rows="3" placeholder="Raciocínio clínico, interpretação de exames e evolução..."></textarea>
+                  </label>
+
                   <div class="field" style="margin-bottom: 12px;">
                     <span>Pesquisar CID-10 (opcional — preenche o diagnóstico)</span>
                     <app-cid-search-autocomplete
@@ -589,7 +594,7 @@ import {
 
                   <label class="field" for="clinical-plan">
                     Conduta Médica * <small>(obrigatório para finalizar)</small>
-                    <textarea id="clinical-plan" formControlName="plan" rows="3" placeholder="Orientações terapêuticas, medicações prescritas, encaminhamentos..."></textarea>
+                    <textarea id="clinical-plan" formControlName="plan" rows="6" placeholder="Orientações terapêuticas, medicações prescritas, encaminhamentos..."></textarea>
                   </label>
                 </fieldset>
 
@@ -880,8 +885,8 @@ import {
                   </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; align-items: end; margin-bottom: 14px;">
-                  <label class="field" for="encounter-attachment-file" style="margin: 0;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; align-items: end; margin-bottom: 14px;">
+                  <label class="field" for="encounter-attachment-file" style="margin: 0; grid-column: 1 / -1;">
                     Selecionar arquivo *
                     <input
                       #attachmentFileInput
@@ -1212,6 +1217,7 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
     hpi: new FormControl(''),
     background: new FormControl(''),
     exam: new FormControl(''),
+    evolution: new FormControl(''),
     pressure: new FormControl(''),
     heartRate: new FormControl(''),
     temperature: new FormControl(''),
@@ -1340,6 +1346,7 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
         this.selectedAttachmentFile = null;
         this.attachmentDescription = '';
         this.loadChartHistory(enc.patientId);
+        this.loadCachedEncounterBriefing(enc.patientId);
         this.loadPatientAttachments(enc.patientId);
         this.loadEncounterDocuments(enc.id);
         this.setupAutoSave();
@@ -1377,6 +1384,7 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
     const hpi = c.hpi ?? enc.hpi ?? '';
     const background = c.background ?? enc.background ?? '';
     const exam = c.exam ?? enc.physicalExam ?? '';
+    const evolution = c.evolution ?? enc.evolution ?? '';
     const diagnosis = c.diagnosis ?? enc.diagnosis ?? '';
     const plan = c.plan ?? enc.plan ?? '';
     const returnNote = c.returnNote ?? enc.returnNotes ?? '';
@@ -1386,6 +1394,7 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
       hpi,
       background,
       exam,
+      evolution,
       pressure: v.pressure || '',
       heartRate: v.heartRate || '',
       temperature: v.temperature || '',
@@ -1419,6 +1428,7 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
       hpi: f.hpi || undefined,
       background: f.background || undefined,
       exam: f.exam || undefined,
+      evolution: f.evolution || undefined,
       diagnosis: f.diagnosis || undefined,
       plan: f.plan || undefined,
       returnNote: f.returnNote || undefined,
@@ -1803,14 +1813,54 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
     });
   }
 
+  private loadCachedEncounterBriefing(patientId: string): void {
+    this.clinicalService.getPatientAiBriefing(patientId).subscribe({
+      next: (res) => {
+        if (res) {
+          this.encounterBriefing.set(res);
+        }
+      },
+      error: () => {}
+    });
+  }
+
   applySoapSuggestion(sug: SoapVoiceSuggestionDto): void {
     const patch: Record<string, string> = {};
     if (sug.chiefComplaint) patch['chief'] = sug.chiefComplaint;
     if (sug.hpi) patch['hpi'] = sug.hpi;
     if (sug.physicalExam) patch['exam'] = sug.physicalExam;
     if (sug.evolution) patch['evolution'] = sug.evolution;
-    if (sug.diagnosis) patch['diagnosis'] = sug.diagnosis;
+
+    let diagnosisText = (sug.diagnosis || this.clinicalForm.controls.diagnosis.value || '').trim();
+    const validatedCids = (sug.suggestedCids || []).filter(c => c.validatedInCatalog);
+    for (const cid of validatedCids) {
+      if (!diagnosisText.toLowerCase().includes(cid.code.toLowerCase())) {
+        const entry = `${cid.code} - ${cid.description}`;
+        diagnosisText = diagnosisText ? `${diagnosisText}\n${entry}` : entry;
+      }
+    }
+    if (diagnosisText) patch['diagnosis'] = diagnosisText;
+
     if (sug.plan) patch['plan'] = sug.plan;
+
+    const vitals = sug.vitals;
+    if (vitals?.pressure) patch['pressure'] = vitals.pressure;
+    if (vitals?.heartRate) patch['heartRate'] = vitals.heartRate;
+    if (vitals?.temperature) patch['temperature'] = vitals.temperature;
+    if (vitals?.saturation) patch['saturation'] = vitals.saturation;
+    if (vitals?.weight) patch['weight'] = vitals.weight;
+    if (vitals?.height) patch['height'] = vitals.height;
+
+    const examText = sug.physicalExam || '';
+    if (!patch['pressure']) {
+      const paMatch = examText.match(/\bPA\s*[:=]?\s*(\d{2,3}\s*[x\/]\s*\d{2,3})/i);
+      if (paMatch?.[1]) patch['pressure'] = paMatch[1].replace(/\s+/g, '');
+    }
+    if (!patch['heartRate']) {
+      const fcMatch = examText.match(/\b(?:FC|frequ[eê]ncia\s+card[ií]aca)\s*[:=]?\s*(\d{2,3})/i);
+      if (fcMatch?.[1]) patch['heartRate'] = fcMatch[1];
+    }
+
     this.clinicalForm.patchValue(patch);
     this.clinicalForm.markAsDirty();
     this.toast.success('Sugestões aplicadas ao prontuário para sua revisão.');

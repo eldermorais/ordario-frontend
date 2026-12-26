@@ -79,6 +79,7 @@ describe('EncounterWorkspaceComponent', () => {
 
     vi.spyOn(clinicalService, 'getEncounterById').mockReturnValue(of(mockEncounter));
     vi.spyOn(clinicalService, 'getPatientChart').mockReturnValue(of({ encounters: [], allergies: [], medications: [] } as any));
+    vi.spyOn(clinicalService, 'getPatientAiBriefing').mockReturnValue(of(null));
     vi.spyOn(attachmentService, 'listByPatient').mockReturnValue(of([]));
     vi.spyOn(agendaService, 'getProfessionals').mockReturnValue(of([]));
     vi.spyOn(agendaService, 'getProcedures').mockReturnValue(of([]));

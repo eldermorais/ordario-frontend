@@ -20,7 +20,10 @@ import {
   ClinicalContentDto,
   EncounterResponseDto,
   MedicationDto,
-  ReturnPlanDto
+  PatientAiBriefingDto,
+  ReturnPlanDto,
+  SoapVoiceSuggestionDto,
+  SuggestedCidDto
 } from '../../../models/medical.models';
 import { AgendaService } from '../../agenda/services/agenda.service';
 import { DocumentsService } from '../../documents/services/documents.service';
@@ -379,6 +382,109 @@ import {
                 </details>
               </section>
         } @else {
+              <!-- Assistente Clínico IA (Briefing + Ditado SOAP por Voz) -->
+              <section class="clinical-section" style="margin-bottom: 18px; border-left: 4px solid var(--primary); background: #f4faf8;">
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                  <div>
+                    <h3 style="margin: 0; font-size: 15px;">Assistente Clínico (IA)</h3>
+                    <small style="color: var(--muted);">Grave um resumo pós-consulta (até 3 min) para preencher o SOAP ou gere o briefing pré-consulta.</small>
+                  </div>
+                  <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button
+                      type="button"
+                      class="button compact"
+                      id="btn-encounter-briefing"
+                      [disabled]="isGeneratingBriefing()"
+                      (click)="generateEncounterBriefing()"
+                    >
+                      {{ isGeneratingBriefing() ? 'Gerando briefing...' : (encounterBriefing() ? 'Atualizar Briefing' : 'Briefing IA') }}
+                    </button>
+
+                    @if (!isRecordingAudio()) {
+                      <button
+                        type="button"
+                        class="button primary compact"
+                        id="btn-start-soap-voice"
+                        [disabled]="isProcessingVoice()"
+                        (click)="startVoiceRecording()"
+                      >
+                        {{ isProcessingVoice() ? 'Transcrevendo áudio...' : 'Gravar ditado SOAP' }}
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="button primary compact"
+                        id="btn-stop-soap-voice"
+                        (click)="stopAndProcessVoice()"
+                      >
+                        Parar e estruturar ({{ formatRecordingSeconds(recordingSeconds()) }})
+                      </button>
+                      <button
+                        type="button"
+                        class="button compact"
+                        (click)="cancelVoiceRecording()"
+                      >
+                        Cancelar
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                @if (encounterBriefing(); as eb) {
+                  <div style="margin-top: 12px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                      <strong>Briefing Pré-Consulta</strong>
+                      <small style="color: var(--muted);">{{ eb.modelUsed }}</small>
+                    </div>
+                    <p style="margin: 6px 0;">{{ eb.recentHistorySummary }}</p>
+                    @if (eb.lastPlanPendingItems.length > 0) {
+                      <p style="margin: 4px 0 0;"><strong>Pendências:</strong> {{ eb.lastPlanPendingItems.join(' · ') }}</p>
+                    }
+                  </div>
+                }
+
+                @if (soapSuggestion(); as sug) {
+                  <div style="margin-top: 12px; padding: 12px 14px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px;">
+                      <strong>Sugestão SOAP estruturada ({{ sug.modelUsed }})</strong>
+                      <div style="display: flex; gap: 8px;">
+                        <button type="button" class="button primary compact" id="btn-apply-soap-suggestion" (click)="applySoapSuggestion(sug)">
+                          Aplicar sugestões ao prontuário
+                        </button>
+                        <button type="button" class="button compact" (click)="soapSuggestion.set(null)">Descartar</button>
+                      </div>
+                    </div>
+                    @if (sug.transcript) {
+                      <p style="margin: 0 0 8px; color: var(--muted);"><strong>Transcrição:</strong> {{ sug.transcript }}</p>
+                    }
+                    <div style="display: grid; gap: 4px;">
+                      <div><strong>Queixa:</strong> {{ sug.chiefComplaint || '—' }}</div>
+                      <div><strong>HDA:</strong> {{ sug.hpi || '—' }}</div>
+                      <div><strong>Exame Físico:</strong> {{ sug.physicalExam || '—' }}</div>
+                      <div><strong>Avaliação / Evolução:</strong> {{ sug.evolution || '—' }}</div>
+                      <div><strong>Conduta:</strong> {{ sug.plan || '—' }}</div>
+                    </div>
+                    @if (sug.suggestedCids.length > 0) {
+                      <div style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                        <strong>CID-10 sugeridos:</strong>
+                        @for (cid of sug.suggestedCids; track cid.code) {
+                          <button type="button" class="badge status-1" style="cursor: pointer; border: none;" (click)="applySuggestedCid(cid)" title="Clique para incluir no diagnóstico">
+                            + {{ cid.code }} — {{ cid.description }}
+                          </button>
+                        }
+                      </div>
+                    }
+                    @if (sug.patientGuidance) {
+                      <div style="margin-top: 8px; padding: 8px 10px; background: #f8fafc; border-radius: var(--radius); display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                        <span><strong>Orientações ao paciente:</strong> {{ sug.patientGuidance }}</span>
+                        <button type="button" class="button compact" (click)="copyGuidance(sug.patientGuidance)">Copiar</button>
+                      </div>
+                    }
+                    <small style="display: block; margin-top: 8px; color: var(--muted);">{{ sug.disclaimer }}</small>
+                  </div>
+                }
+              </section>
+
               <!-- Formulário Ativo de Anamnese -->
               <form [formGroup]="clinicalForm" class="panel-form" novalidate>
                 <fieldset class="clinical-fieldset">
@@ -1124,7 +1230,17 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
     return 'Nenhuma alergia relatada';
   });
 
-  private readonly returnRevision = signal(0);
+  readonly returnRevision = signal(0);
+  readonly encounterBriefing = signal<PatientAiBriefingDto | null>(null);
+  readonly isGeneratingBriefing = signal(false);
+  readonly soapSuggestion = signal<SoapVoiceSuggestionDto | null>(null);
+  readonly isRecordingAudio = signal(false);
+  readonly isProcessingVoice = signal(false);
+  readonly recordingSeconds = signal(0);
+  private mediaRecorder: MediaRecorder | null = null;
+  private audioChunks: BlobPart[] = [];
+  private recordingTimer: any = null;
+  private shouldSubmitVoiceOnStop = false;
   private readonly appointmentDate = signal<string | null>(null);
   readonly calculatedPeriod = computed(() => {
     this.returnRevision();
@@ -1166,6 +1282,7 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
     if (this.autoSaveTimer) {
       clearTimeout(this.autoSaveTimer);
     }
+    this.cleanupVoiceRecorder();
   }
 
   loadEncounter(): void {
@@ -1534,6 +1651,149 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
   onDiagnosisCidCleared(): void {
     this.selectedCidCode.set(null);
     this.selectedCidDescription.set(null);
+  }
+
+  generateEncounterBriefing(): void {
+    const enc = this.encounter();
+    if (!enc) return;
+    this.isGeneratingBriefing.set(true);
+    this.clinicalService.generatePatientAiBriefing(enc.patientId, !!this.encounterBriefing()).subscribe({
+      next: (res) => {
+        this.encounterBriefing.set(res);
+        this.isGeneratingBriefing.set(false);
+      },
+      error: (err) => {
+        this.isGeneratingBriefing.set(false);
+        this.toast.error(err?.error?.detail || 'Erro ao gerar briefing pré-consulta.');
+      }
+    });
+  }
+
+  async startVoiceRecording(): Promise<void> {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      this.toast.error('Seu navegador não suporta gravação de áudio.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      this.audioChunks = [];
+      this.shouldSubmitVoiceOnStop = false;
+      this.recordingSeconds.set(0);
+
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) this.audioChunks.push(e.data);
+      };
+
+      recorder.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        if (this.recordingTimer) {
+          clearInterval(this.recordingTimer);
+          this.recordingTimer = null;
+        }
+        const elapsed = this.recordingSeconds();
+        const shouldSend = this.shouldSubmitVoiceOnStop;
+        const chunks = [...this.audioChunks];
+        this.isRecordingAudio.set(false);
+        this.mediaRecorder = null;
+
+        if (shouldSend && chunks.length > 0) {
+          const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+          this.sendVoiceForSoap(blob, elapsed);
+        }
+      };
+
+      this.mediaRecorder = recorder;
+      recorder.start();
+      this.isRecordingAudio.set(true);
+      this.recordingTimer = setInterval(() => {
+        const next = this.recordingSeconds() + 1;
+        this.recordingSeconds.set(next);
+        if (next >= 180) {
+          this.stopAndProcessVoice();
+        }
+      }, 1000);
+    } catch {
+      this.toast.error('Permissão de microfone negada ou indisponível.');
+    }
+  }
+
+  stopAndProcessVoice(): void {
+    if (!this.mediaRecorder || this.mediaRecorder.state === 'inactive') return;
+    this.shouldSubmitVoiceOnStop = true;
+    this.mediaRecorder.stop();
+  }
+
+  cancelVoiceRecording(): void {
+    this.shouldSubmitVoiceOnStop = false;
+    this.cleanupVoiceRecorder();
+    this.isRecordingAudio.set(false);
+    this.recordingSeconds.set(0);
+  }
+
+  private cleanupVoiceRecorder(): void {
+    if (this.recordingTimer) {
+      clearInterval(this.recordingTimer);
+      this.recordingTimer = null;
+    }
+    if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+      try {
+        this.mediaRecorder.stop();
+      } catch { /* noop */ }
+    }
+    this.mediaRecorder = null;
+  }
+
+  private sendVoiceForSoap(blob: Blob, durationSeconds: number): void {
+    const enc = this.encounter();
+    if (!enc) return;
+    this.isProcessingVoice.set(true);
+    this.clinicalService.generateSoapFromAudio(enc.id, blob, durationSeconds).subscribe({
+      next: (res) => {
+        this.soapSuggestion.set(res);
+        this.isProcessingVoice.set(false);
+        this.toast.success('Ditado estruturado em SOAP. Revise antes de aplicar.');
+      },
+      error: (err) => {
+        this.isProcessingVoice.set(false);
+        this.toast.error(err?.error?.detail || 'Falha ao processar áudio clínico.');
+      }
+    });
+  }
+
+  applySoapSuggestion(sug: SoapVoiceSuggestionDto): void {
+    const patch: Record<string, string> = {};
+    if (sug.chiefComplaint) patch['chief'] = sug.chiefComplaint;
+    if (sug.hpi) patch['hpi'] = sug.hpi;
+    if (sug.physicalExam) patch['exam'] = sug.physicalExam;
+    if (sug.evolution) patch['evolution'] = sug.evolution;
+    if (sug.diagnosis) patch['diagnosis'] = sug.diagnosis;
+    if (sug.plan) patch['plan'] = sug.plan;
+    this.clinicalForm.patchValue(patch);
+    this.clinicalForm.markAsDirty();
+    this.toast.success('Sugestões aplicadas ao prontuário para sua revisão.');
+  }
+
+  applySuggestedCid(cid: SuggestedCidDto): void {
+    const entry = `${cid.code} - ${cid.description}`;
+    const current = (this.clinicalForm.controls.diagnosis.value || '').trim();
+    if (!current.toLowerCase().includes(cid.code.toLowerCase())) {
+      this.clinicalForm.controls.diagnosis.setValue(current ? `${current}\n${entry}` : entry);
+      this.clinicalForm.markAsDirty();
+    }
+  }
+
+  copyGuidance(text: string): void {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(() => this.toast.success('Orientações copiadas.'));
+    }
+  }
+
+  formatRecordingSeconds(sec: number): string {
+    const m = Math.floor(sec / 60).toString().padStart(2, '0');
+    const s = (sec % 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
   }
 
   loadPatientAttachments(patientId: string): void {

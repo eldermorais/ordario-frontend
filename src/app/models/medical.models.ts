@@ -166,3 +166,49 @@ export interface ChartSummaryDto {
   latestAllergy?: AllergyDto;
   latestMedication?: MedicationDto;
 }
+
+export interface ClinicalAiStatusDto {
+  configured: boolean;
+  simulatedFallbackEnabled: boolean;
+  model: string;
+  briefingUsedThisMonth: number;
+  briefingMonthlyLimit: number;
+  soapVoiceUsedThisMonth: number;
+  soapVoiceMonthlyLimit: number;
+}
+
+export interface PatientAiBriefingDto {
+  patientId: string;
+  recentHistorySummary: string;
+  allergiesHighlight: string[];
+  activeMedications: string[];
+  lastPlanPendingItems: string[];
+  clinicalAlerts: string[];
+  modelUsed: string;
+  simulated: boolean;
+  fromCache: boolean;
+  stale: boolean;
+  generatedAt: string;
+  disclaimer: string;
+}
+
+export interface SuggestedCidDto {
+  code: string;
+  description: string;
+  validatedInCatalog: boolean;
+}
+
+export interface SoapVoiceSuggestionDto {
+  transcript: string;
+  chiefComplaint: string;
+  hpi: string;
+  physicalExam: string;
+  evolution: string;
+  diagnosis: string;
+  plan: string;
+  patientGuidance: string;
+  suggestedCids: SuggestedCidDto[];
+  modelUsed: string;
+  simulated: boolean;
+  disclaimer: string;
+}

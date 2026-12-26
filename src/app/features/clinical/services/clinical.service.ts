@@ -7,10 +7,13 @@ import {
   AttachmentDto,
   ChartAccessLogDto,
   ChartSummaryDto,
+  ClinicalAiStatusDto,
   ClinicalDraftDto,
   EncounterResponseDto,
   FinalizeEncounterDto,
   MedicationDto,
+  PatientAiBriefingDto,
+  SoapVoiceSuggestionDto,
   StartEncounterDto
 } from '../../../models/medical.models';
 
@@ -112,5 +115,28 @@ export class ClinicalService {
     let params = new HttpParams();
     if (encounterId) params = params.set('encounterId', encounterId);
     return this.http.post<AttachmentDto>(`/api/medical/patients/${patientId}/attachments`, dto, { params });
+  }
+
+  getAiStatus(): Observable<ClinicalAiStatusDto> {
+    return this.http.get<ClinicalAiStatusDto>('/api/medical/ai/status');
+  }
+
+  getPatientAiBriefing(patientId: string): Observable<PatientAiBriefingDto | null> {
+    return this.http.get<PatientAiBriefingDto | null>(`/api/medical/patients/${patientId}/ai-briefing`);
+  }
+
+  generatePatientAiBriefing(patientId: string, force = false): Observable<PatientAiBriefingDto> {
+    const params = new HttpParams().set('force', String(force));
+    return this.http.post<PatientAiBriefingDto>(`/api/medical/patients/${patientId}/ai-briefing`, {}, { params });
+  }
+
+  generateSoapFromAudio(encounterId: string, audioBlob: Blob, durationSeconds?: number): Observable<SoapVoiceSuggestionDto> {
+    const formData = new FormData();
+    formData.append('audio', audioBlob, 'ditado.webm');
+    let params = new HttpParams();
+    if (durationSeconds != null) {
+      params = params.set('durationSeconds', String(durationSeconds));
+    }
+    return this.http.post<SoapVoiceSuggestionDto>(`/api/encounters/${encounterId}/ai-soap-audio`, formData, { params });
   }
 }

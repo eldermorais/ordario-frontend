@@ -17,7 +17,8 @@ import {
   AttachmentCategory,
   AttachmentDto,
   ChartAccessLogDto,
-  ChartSummaryDto
+  ChartSummaryDto,
+  PatientAiBriefingDto
 } from '../../../models/medical.models';
 import { PatientResponseDto } from '../../../models/patient.models';
 
@@ -87,6 +88,85 @@ import { PatientResponseDto } from '../../../models/patient.models';
             <span class="badge status-1">Histórico Auditado</span>
           </div>
         </header>
+
+        <!-- Briefing Pré-Consulta em 1 Clique (IA Clínica) -->
+        @if (isDoctor()) {
+          <section class="clinical-section" style="margin-bottom: 20px; border-left: 4px solid var(--primary); background: #f4faf8;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <h3 style="margin: 0;">Briefing Pré-Consulta (IA)</h3>
+                  @if (aiBriefing()?.stale) {
+                    <span class="badge status-4">Desatualizado</span>
+                  }
+                  @if (aiBriefing()?.simulated) {
+                    <span class="badge neutral">Modo Simulação</span>
+                  }
+                </div>
+                <p style="margin: 2px 0 0; font-size: 12px; color: var(--muted);">
+                  Resumo objetivo das últimas evoluções, alergias, medicações e pendências (sem envio de PII).
+                </p>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <button
+                  type="button"
+                  class="button primary compact"
+                  id="btn-generate-ai-briefing"
+                  [disabled]="isGeneratingBriefing()"
+                  (click)="generateAiBriefing(!!aiBriefing())"
+                >
+                  @if (isGeneratingBriefing()) {
+                    Gerando resumo...
+                  } @else if (aiBriefing()) {
+                    Atualizar resumo
+                  } @else {
+                    Gerar resumo pré-consulta
+                  }
+                </button>
+              </div>
+            </div>
+
+            @if (aiBriefing(); as b) {
+              <div style="margin-top: 14px; display: grid; gap: 10px; font-size: 13px;">
+                <div>
+                  <strong>Histórico recente:</strong>
+                  <p style="margin: 4px 0 0;">{{ b.recentHistorySummary }}</p>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px;">
+                  <div>
+                    <strong>Alergias:</strong>
+                    <ul style="margin: 4px 0 0; padding-left: 18px;">
+                      @for (item of b.allergiesHighlight; track item) { <li>{{ item }}</li> }
+                      @if (b.allergiesHighlight.length === 0) { <li class="time-muted">Nenhuma registrada</li> }
+                    </ul>
+                  </div>
+                  <div>
+                    <strong>Medicações contínuas:</strong>
+                    <ul style="margin: 4px 0 0; padding-left: 18px;">
+                      @for (item of b.activeMedications; track item) { <li>{{ item }}</li> }
+                      @if (b.activeMedications.length === 0) { <li class="time-muted">Nenhuma registrada</li> }
+                    </ul>
+                  </div>
+                  <div>
+                    <strong>Pendências do último plano:</strong>
+                    <ul style="margin: 4px 0 0; padding-left: 18px;">
+                      @for (item of b.lastPlanPendingItems; track item) { <li>{{ item }}</li> }
+                      @if (b.lastPlanPendingItems.length === 0) { <li class="time-muted">Nenhuma pendência</li> }
+                    </ul>
+                  </div>
+                </div>
+                @if (b.clinicalAlerts.length > 0) {
+                  <div style="padding: 8px 10px; background: #fff8ec; border: 1px solid #e7c791; border-radius: var(--radius); color: #85541c;">
+                    <strong>Alertas:</strong> {{ b.clinicalAlerts.join(' · ') }}
+                  </div>
+                }
+                <small style="color: var(--muted);">
+                  {{ b.disclaimer }} · Modelo: {{ b.modelUsed }} · Gerado em {{ b.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+                </small>
+              </div>
+            }
+          </section>
+        }
 
         <!-- Seções Resumidas: Alergias e Medicações -->
         <div class="chart-summary-grid">
@@ -422,6 +502,8 @@ export class PatientChartComponent implements OnInit {
   ];
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
+  readonly aiBriefing = signal<PatientAiBriefingDto | null>(null);
+  readonly isGeneratingBriefing = signal<boolean>(false);
 
   readonly isDoctor = computed(() => this.auth.currentUser()?.role === 'DOCTOR');
 
@@ -471,6 +553,9 @@ export class PatientChartComponent implements OnInit {
         this.isLoading.set(false);
         this.loadAccessLogs(pid);
         this.loadAttachments(pid);
+        if (this.isDoctor()) {
+          this.loadCachedAiBriefing(pid);
+        }
       },
       error: (err) => {
         this.isLoading.set(false);
@@ -489,6 +574,28 @@ export class PatientChartComponent implements OnInit {
     this.attachmentService.listByPatient(patientId)
       .pipe(catchError(() => of([])))
       .subscribe((items) => this.attachments.set(items));
+  }
+
+  loadCachedAiBriefing(patientId: string): void {
+    this.clinicalService.getPatientAiBriefing(patientId)
+      .pipe(catchError(() => of(null)))
+      .subscribe((b) => this.aiBriefing.set(b));
+  }
+
+  generateAiBriefing(force = false): void {
+    const pid = this.patientId();
+    this.isGeneratingBriefing.set(true);
+    this.clinicalService.generatePatientAiBriefing(pid, force).subscribe({
+      next: (res) => {
+        this.aiBriefing.set(res);
+        this.isGeneratingBriefing.set(false);
+        this.toast.show(res.fromCache ? 'Briefing carregado do cache.' : 'Briefing pré-consulta atualizado.');
+      },
+      error: (err) => {
+        this.isGeneratingBriefing.set(false);
+        this.toast.show(err?.error?.detail || 'Não foi possível gerar o briefing clínico.');
+      }
+    });
   }
 
   toggleAttachmentForm(): void {

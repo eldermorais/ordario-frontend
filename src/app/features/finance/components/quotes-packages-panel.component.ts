@@ -13,6 +13,7 @@ import { PatientsService } from '../../patients/services/patients.service';
 import { ClinicContextService } from '../../../core/context/clinic-context.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
+import { DrawerComponent } from '../../../shared/components/drawer/drawer.component';
 import { formatLocalDate } from '../../../shared/utils/date-utils';
 import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.models';
 import { PatientSummaryDto } from '../../../models/patient.models';
@@ -28,7 +29,7 @@ interface DraftQuoteItem {
 @Component({
   selector: 'app-quotes-packages-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, CentsCurrencyPipe],
+  imports: [CommonModule, FormsModule, CentsCurrencyPipe, DrawerComponent],
   styles: [`
     .qp-subtabs {
       display: flex;
@@ -107,145 +108,25 @@ interface DraftQuoteItem {
     </div>
 
     @if (subTab() === 'quotes') {
-      <section class="patients-card" style="margin-bottom: 18px;">
-        <h2>Novo Orçamento / Plano de Tratamento</h2>
-        <form (ngSubmit)="createQuote()">
-          <div class="qp-grid">
-            @if (!unitId()) {
-              <label class="field">
-                Unidade *
-                <select [(ngModel)]="newQuote.unitId" name="quoteUnit" required>
-                  <option value="">Selecione...</option>
-                  @for (u of context.units(); track u.id) {
-                    <option [value]="u.id">{{ u.name }}</option>
-                  }
-                </select>
-              </label>
-            }
-            <label class="field">
-              Paciente *
-              <select [(ngModel)]="newQuote.patientId" name="quotePatient" required>
-                <option value="">Selecione...</option>
-                @for (p of patients(); track p.id) {
-                  <option [value]="p.id">{{ p.name }}</option>
-                }
-              </select>
-            </label>
-            <label class="field">
-              Profissional *
-              <select [(ngModel)]="newQuote.doctorId" name="quoteDoctor" required>
-                <option value="">Selecione...</option>
-                @for (doc of doctors(); track doc.id) {
-                  <option [value]="doc.id">{{ doc.fullName }}</option>
-                }
-              </select>
-            </label>
-            <label class="field">
-              Título do Plano *
-              <input type="text" [(ngModel)]="newQuote.title" name="quoteTitle" placeholder="Ex: Reabilitação 10 sessões" required />
-            </label>
-            <label class="field">
-              Validade
-              <input type="date" [(ngModel)]="newQuote.validUntil" name="quoteValidUntil" />
-            </label>
-            <label class="field">
-              Parcelas previstas
-              <input type="number" min="1" max="24" [(ngModel)]="newQuote.installmentsCount" name="quoteInstallments" />
-            </label>
-            <label class="field">
-              Forma prevista
-              <select [(ngModel)]="newQuote.paymentMethodPlanned" name="quoteMethod">
-                <option value="">A definir</option>
-                <option value="PIX">PIX</option>
-                <option value="CREDIT_CARD">Cartão de Crédito</option>
-                <option value="DEBIT_CARD">Cartão de Débito</option>
-                <option value="CASH">Dinheiro</option>
-                <option value="BANK_TRANSFER">Transferência</option>
-              </select>
-            </label>
-            <label class="field">
-              Desconto (R$)
-              <input type="number" min="0" step="0.01" [(ngModel)]="newQuote.discountReais" name="quoteDiscount" />
-            </label>
-          </div>
-
-          <div class="qp-items-box">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <strong style="font-size: 13px;">Itens do Orçamento</strong>
-              <button type="button" class="button compact" (click)="addQuoteItem()">+ Adicionar item</button>
-            </div>
-            @for (item of quoteItems(); track $index) {
-              <div class="qp-item-row">
-                <label class="field" style="margin: 0;">
-                  Procedimento (opcional)
-                  <select [(ngModel)]="item.procedureId" [name]="'itemProc' + $index" (ngModelChange)="onProcedureSelected($index, $event)">
-                    <option value="">Personalizado</option>
-                    @for (proc of procedures(); track proc.id) {
-                      <option [value]="proc.id">{{ proc.name }}</option>
-                    }
-                  </select>
-                </label>
-                <label class="field" style="margin: 0;">
-                  Descrição *
-                  <input type="text" [(ngModel)]="item.description" [name]="'itemDesc' + $index" placeholder="Descrição do procedimento" required />
-                </label>
-                <label class="field" style="margin: 0;">
-                  Qtd *
-                  <input type="number" min="1" [(ngModel)]="item.quantity" [name]="'itemQty' + $index" required />
-                </label>
-                <label class="field" style="margin: 0;">
-                  Valor Unit. (R$) *
-                  <input type="number" min="0" step="0.01" [(ngModel)]="item.unitPriceReais" [name]="'itemPrice' + $index" required />
-                </label>
-                <button
-                  type="button"
-                  class="button compact"
-                  [disabled]="quoteItems().length <= 1"
-                  (click)="removeQuoteItem($index)"
-                >
-                  Remover
-                </button>
-              </div>
-            }
-          </div>
-
-          <div class="qp-totals-bar">
-            <span>Bruto: <strong>{{ draftGrossCents() | centsCurrency }}</strong></span>
-            <span>Desconto: <strong>{{ draftDiscountCents() | centsCurrency }}</strong></span>
-            <span>Líquido estimado: <strong style="color: #0f766e;">{{ draftNetCents() | centsCurrency }}</strong></span>
-          </div>
-
-          <div style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap;">
-            <label class="field" style="flex: 1; min-width: 240px; margin: 0;">
-              Observações
-              <input
-                type="text"
-                [(ngModel)]="newQuote.notes"
-                name="quoteNotes"
-                placeholder="Observações para o paciente (opcional)"
-              />
-            </label>
-            <button type="submit" class="button primary" [disabled]="savingQuote()">
-              {{ savingQuote() ? 'Salvando...' : 'Criar Orçamento' }}
-            </button>
-          </div>
-        </form>
-      </section>
-
       <section class="patients-card">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
           <h2 style="margin: 0;">Orçamentos Emitidos</h2>
-          <label class="field" style="width: 190px; margin: 0;">
-            Status
-            <select [(ngModel)]="quoteStatusFilter" (change)="loadQuotes()">
-              <option value="ALL">Todos</option>
-              <option value="DRAFT">Rascunho</option>
-              <option value="SENT">Enviado</option>
-              <option value="APPROVED">Aprovado</option>
-              <option value="REJECTED">Recusado</option>
-              <option value="EXPIRED">Expirado</option>
-            </select>
-          </label>
+          <div style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap;">
+            <label class="field" style="width: 180px; margin: 0;">
+              Status
+              <select [(ngModel)]="quoteStatusFilter" (change)="loadQuotes()">
+                <option value="ALL">Todos</option>
+                <option value="DRAFT">Rascunho</option>
+                <option value="SENT">Enviado</option>
+                <option value="APPROVED">Aprovado</option>
+                <option value="REJECTED">Recusado</option>
+                <option value="EXPIRED">Expirado</option>
+              </select>
+            </label>
+            <button type="button" class="button primary compact" (click)="isQuoteDrawerOpen.set(true)">
+              Novo Orçamento
+            </button>
+          </div>
         </div>
 
         @if (quotes().length === 0) {
@@ -301,11 +182,155 @@ interface DraftQuoteItem {
             </table>
           </div>
         }
+      </section>
 
-        @if (approvingQuote(); as target) {
-          <div class="qp-approve-box">
-            <h3 style="margin-top: 0;">Aprovar Orçamento: {{ target.title }} ({{ target.netCents | centsCurrency }})</h3>
+      <app-drawer
+        [isOpen]="isQuoteDrawerOpen()"
+        title="Novo Orçamento / Plano de Tratamento"
+        kicker="ORÇAMENTOS"
+        width="660px"
+        (closed)="isQuoteDrawerOpen.set(false)"
+      >
+        <div class="panel-body">
+          <form (ngSubmit)="createQuote()">
             <div class="qp-grid">
+              @if (!unitId()) {
+                <label class="field">
+                  Unidade *
+                  <select [(ngModel)]="newQuote.unitId" name="quoteUnit" required>
+                    <option value="">Selecione...</option>
+                    @for (u of context.units(); track u.id) {
+                      <option [value]="u.id">{{ u.name }}</option>
+                    }
+                  </select>
+                </label>
+              }
+              <label class="field">
+                Paciente *
+                <select [(ngModel)]="newQuote.patientId" name="quotePatient" required>
+                  <option value="">Selecione...</option>
+                  @for (p of patients(); track p.id) {
+                    <option [value]="p.id">{{ p.name }}</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                Profissional *
+                <select [(ngModel)]="newQuote.doctorId" name="quoteDoctor" required>
+                  <option value="">Selecione...</option>
+                  @for (doc of doctors(); track doc.id) {
+                    <option [value]="doc.id">{{ doc.fullName }}</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                Título do Plano *
+                <input type="text" [(ngModel)]="newQuote.title" name="quoteTitle" placeholder="Ex: Reabilitação 10 sessões" required />
+              </label>
+              <label class="field">
+                Validade
+                <input type="date" [(ngModel)]="newQuote.validUntil" name="quoteValidUntil" />
+              </label>
+              <label class="field">
+                Parcelas previstas
+                <input type="number" min="1" max="24" [(ngModel)]="newQuote.installmentsCount" name="quoteInstallments" />
+              </label>
+              <label class="field">
+                Forma prevista
+                <select [(ngModel)]="newQuote.paymentMethodPlanned" name="quoteMethod">
+                  <option value="">A definir</option>
+                  <option value="PIX">PIX</option>
+                  <option value="CREDIT_CARD">Cartão de Crédito</option>
+                  <option value="DEBIT_CARD">Cartão de Débito</option>
+                  <option value="CASH">Dinheiro</option>
+                  <option value="BANK_TRANSFER">Transferência</option>
+                </select>
+              </label>
+              <label class="field">
+                Desconto (R$)
+                <input type="number" min="0" step="0.01" [(ngModel)]="newQuote.discountReais" name="quoteDiscount" />
+              </label>
+            </div>
+
+            <div class="qp-items-box">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <strong style="font-size: 13px;">Itens do Orçamento</strong>
+                <button type="button" class="button compact" (click)="addQuoteItem()">+ Adicionar item</button>
+              </div>
+              @for (item of quoteItems(); track $index) {
+                <div class="qp-item-row">
+                  <label class="field" style="margin: 0;">
+                    Procedimento (opcional)
+                    <select [(ngModel)]="item.procedureId" [name]="'itemProc' + $index" (ngModelChange)="onProcedureSelected($index, $event)">
+                      <option value="">Personalizado</option>
+                      @for (proc of procedures(); track proc.id) {
+                        <option [value]="proc.id">{{ proc.name }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label class="field" style="margin: 0;">
+                    Descrição *
+                    <input type="text" [(ngModel)]="item.description" [name]="'itemDesc' + $index" placeholder="Descrição do procedimento" required />
+                  </label>
+                  <label class="field" style="margin: 0;">
+                    Qtd *
+                    <input type="number" min="1" [(ngModel)]="item.quantity" [name]="'itemQty' + $index" required />
+                  </label>
+                  <label class="field" style="margin: 0;">
+                    Valor Unit. (R$) *
+                    <input type="number" min="0" step="0.01" [(ngModel)]="item.unitPriceReais" [name]="'itemPrice' + $index" required />
+                  </label>
+                  <button
+                    type="button"
+                    class="button compact"
+                    [disabled]="quoteItems().length <= 1"
+                    (click)="removeQuoteItem($index)"
+                  >
+                    Remover
+                  </button>
+                </div>
+              }
+            </div>
+
+            <div class="qp-totals-bar">
+              <span>Bruto: <strong>{{ draftGrossCents() | centsCurrency }}</strong></span>
+              <span>Desconto: <strong>{{ draftDiscountCents() | centsCurrency }}</strong></span>
+              <span>Líquido estimado: <strong style="color: #0f766e;">{{ draftNetCents() | centsCurrency }}</strong></span>
+            </div>
+
+            <label class="field" style="margin-bottom: 14px;">
+              Observações
+              <input
+                type="text"
+                [(ngModel)]="newQuote.notes"
+                name="quoteNotes"
+                placeholder="Observações para o paciente (opcional)"
+              />
+            </label>
+
+            <div class="panel-footer" style="padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
+              <button type="button" class="button" (click)="isQuoteDrawerOpen.set(false)">Cancelar</button>
+              <button type="submit" class="button primary" [disabled]="savingQuote()">
+                {{ savingQuote() ? 'Salvando...' : 'Criar Orçamento' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </app-drawer>
+
+      <app-drawer
+        [isOpen]="approvingQuote() !== null"
+        title="Aprovar Orçamento"
+        kicker="ORÇAMENTOS"
+        width="520px"
+        (closed)="approvingQuote.set(null)"
+      >
+        @if (approvingQuote(); as target) {
+          <div class="panel-body">
+            <p style="margin-top: 0; font-size: 14px;">
+              <strong>{{ target.title }}</strong> · Valor líquido: <strong style="color: #0f766e;">{{ target.netCents | centsCurrency }}</strong>
+            </p>
+            <div style="display: flex; flex-direction: column; gap: 12px;">
               <label class="field">
                 Parcelas em Cobranças
                 <input type="number" min="1" max="24" [(ngModel)]="approveForm.installmentsCount" name="appInstallments" />
@@ -325,13 +350,11 @@ interface DraftQuoteItem {
                   <option value="BANK_TRANSFER">Transferência</option>
                 </select>
               </label>
-            </div>
-            <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px;">
-              <input type="checkbox" [(ngModel)]="approveForm.createPackage" name="appCreatePackage" />
-              Gerar pacote de sessões automaticamente ao aprovar
-            </label>
-            @if (approveForm.createPackage) {
-              <div class="qp-grid">
+              <label style="display: flex; align-items: center; gap: 8px; font-size: 13px;">
+                <input type="checkbox" [(ngModel)]="approveForm.createPackage" name="appCreatePackage" />
+                Gerar pacote de sessões automaticamente ao aprovar
+              </label>
+              @if (approveForm.createPackage) {
                 <label class="field">
                   Nome do Pacote
                   <input type="text" [(ngModel)]="approveForm.packageName" name="appPkgName" />
@@ -340,96 +363,36 @@ interface DraftQuoteItem {
                   Validade do Pacote
                   <input type="date" [(ngModel)]="approveForm.packageExpiresAt" name="appPkgExp" />
                 </label>
+              }
+              <div class="panel-footer" style="padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px;">
+                <button type="button" class="button" (click)="approvingQuote.set(null)">Cancelar</button>
+                <button type="button" class="button primary" [disabled]="approvingBusy()" (click)="confirmApproveQuote()">
+                  {{ approvingBusy() ? 'Aprovando...' : 'Confirmar Aprovação' }}
+                </button>
               </div>
-            }
-            <div style="display: flex; gap: 8px;">
-              <button type="button" class="button primary" [disabled]="approvingBusy()" (click)="confirmApproveQuote()">
-                {{ approvingBusy() ? 'Aprovando...' : 'Confirmar Aprovação e Gerar Cobranças' }}
-              </button>
-              <button type="button" class="button" (click)="approvingQuote.set(null)">Cancelar</button>
             </div>
           </div>
         }
-      </section>
+      </app-drawer>
     } @else {
-      <section class="patients-card" style="margin-bottom: 18px;">
-        <h2>Novo Pacote de Sessões</h2>
-        <form class="qp-grid" (ngSubmit)="createPackage()">
-          @if (!unitId()) {
-            <label class="field">
-              Unidade *
-              <select [(ngModel)]="newPkg.unitId" name="pkgUnit" required>
-                <option value="">Selecione...</option>
-                @for (u of context.units(); track u.id) {
-                  <option [value]="u.id">{{ u.name }}</option>
-                }
-              </select>
-            </label>
-          }
-          <label class="field">
-            Paciente *
-            <select [(ngModel)]="newPkg.patientId" name="pkgPatient" required>
-              <option value="">Selecione...</option>
-              @for (p of patients(); track p.id) {
-                <option [value]="p.id">{{ p.name }}</option>
-              }
-            </select>
-          </label>
-          <label class="field">
-            Profissional (opcional)
-            <select [(ngModel)]="newPkg.doctorId" name="pkgDoctor">
-              <option value="">Qualquer profissional</option>
-              @for (doc of doctors(); track doc.id) {
-                <option [value]="doc.id">{{ doc.fullName }}</option>
-              }
-            </select>
-          </label>
-          <label class="field">
-            Procedimento (opcional)
-            <select [(ngModel)]="newPkg.procedureId" name="pkgProc">
-              <option value="">Selecione...</option>
-              @for (proc of procedures(); track proc.id) {
-                <option [value]="proc.id">{{ proc.name }}</option>
-              }
-            </select>
-          </label>
-          <label class="field">
-            Nome do Pacote *
-            <input type="text" [(ngModel)]="newPkg.name" name="pkgName" placeholder="Ex: Pacote 10 sessões Fisio" required />
-          </label>
-          <label class="field">
-            Total de Sessões *
-            <input type="number" min="1" [(ngModel)]="newPkg.totalSessions" name="pkgSessions" required />
-          </label>
-          <label class="field">
-            Valor Total (R$)
-            <input type="number" min="0" step="0.01" [(ngModel)]="newPkg.totalReais" name="pkgTotal" />
-          </label>
-          <label class="field">
-            Validade
-            <input type="date" [(ngModel)]="newPkg.expiresAt" name="pkgExpires" />
-          </label>
-          <div style="display: flex; align-items: end;">
-            <button type="submit" class="button primary" [disabled]="savingPkg()">
-              {{ savingPkg() ? 'Criando...' : 'Criar Pacote' }}
-            </button>
-          </div>
-        </form>
-      </section>
-
       <section class="patients-card">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
           <h2 style="margin: 0;">Pacotes de Sessões</h2>
-          <label class="field" style="width: 190px; margin: 0;">
-            Status
-            <select [(ngModel)]="packageStatusFilter" (change)="loadPackages()">
-              <option value="ALL">Todos</option>
-              <option value="ACTIVE">Ativo</option>
-              <option value="COMPLETED">Concluído</option>
-              <option value="EXPIRED">Expirado</option>
-              <option value="CANCELLED">Cancelado</option>
-            </select>
-          </label>
+          <div style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap;">
+            <label class="field" style="width: 180px; margin: 0;">
+              Status
+              <select [(ngModel)]="packageStatusFilter" (change)="loadPackages()">
+                <option value="ALL">Todos</option>
+                <option value="ACTIVE">Ativo</option>
+                <option value="COMPLETED">Concluído</option>
+                <option value="EXPIRED">Expirado</option>
+                <option value="CANCELLED">Cancelado</option>
+              </select>
+            </label>
+            <button type="button" class="button primary compact" (click)="isPackageDrawerOpen.set(true)">
+              Novo Pacote
+            </button>
+          </div>
         </div>
 
         @if (packages().length === 0) {
@@ -504,6 +467,83 @@ interface DraftQuoteItem {
           </div>
         }
       </section>
+
+      <app-drawer
+        [isOpen]="isPackageDrawerOpen()"
+        title="Novo Pacote de Sessões"
+        kicker="PACOTES"
+        width="540px"
+        (closed)="isPackageDrawerOpen.set(false)"
+      >
+        <div class="panel-body">
+          <form (ngSubmit)="createPackage()" style="display: flex; flex-direction: column; gap: 12px;">
+            @if (!unitId()) {
+              <label class="field">
+                Unidade *
+                <select [(ngModel)]="newPkg.unitId" name="pkgUnit" required>
+                  <option value="">Selecione...</option>
+                  @for (u of context.units(); track u.id) {
+                    <option [value]="u.id">{{ u.name }}</option>
+                  }
+                </select>
+              </label>
+            }
+            <label class="field">
+              Paciente *
+              <select [(ngModel)]="newPkg.patientId" name="pkgPatient" required>
+                <option value="">Selecione...</option>
+                @for (p of patients(); track p.id) {
+                  <option [value]="p.id">{{ p.name }}</option>
+                }
+              </select>
+            </label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Profissional (opcional)
+                <select [(ngModel)]="newPkg.doctorId" name="pkgDoctor">
+                  <option value="">Qualquer profissional</option>
+                  @for (doc of doctors(); track doc.id) {
+                    <option [value]="doc.id">{{ doc.fullName }}</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                Procedimento (opcional)
+                <select [(ngModel)]="newPkg.procedureId" name="pkgProc">
+                  <option value="">Selecione...</option>
+                  @for (proc of procedures(); track proc.id) {
+                    <option [value]="proc.id">{{ proc.name }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+            <label class="field">
+              Nome do Pacote *
+              <input type="text" [(ngModel)]="newPkg.name" name="pkgName" placeholder="Ex: Pacote 10 sessões Fisio" required />
+            </label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Total de Sessões *
+                <input type="number" min="1" [(ngModel)]="newPkg.totalSessions" name="pkgSessions" required />
+              </label>
+              <label class="field">
+                Valor Total (R$)
+                <input type="number" min="0" step="0.01" [(ngModel)]="newPkg.totalReais" name="pkgTotal" />
+              </label>
+              <label class="field">
+                Validade
+                <input type="date" [(ngModel)]="newPkg.expiresAt" name="pkgExpires" />
+              </label>
+            </div>
+            <div class="panel-footer" style="padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px;">
+              <button type="button" class="button" (click)="isPackageDrawerOpen.set(false)">Cancelar</button>
+              <button type="submit" class="button primary" [disabled]="savingPkg()">
+                {{ savingPkg() ? 'Criando...' : 'Criar Pacote' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </app-drawer>
     }
   `
 })
@@ -526,6 +566,8 @@ export class QuotesPackagesPanelComponent implements OnInit {
   readonly savingQuote = signal(false);
   readonly approvingBusy = signal(false);
   readonly savingPkg = signal(false);
+  readonly isQuoteDrawerOpen = signal(false);
+  readonly isPackageDrawerOpen = signal(false);
   readonly approvingQuote = signal<TreatmentQuoteDto | null>(null);
   readonly expandedPackageId = signal<string | null>(null);
 
@@ -681,6 +723,7 @@ export class QuotesPackagesPanelComponent implements OnInit {
           this.newQuote.notes = '';
           this.newQuote.discountReais = 0;
           this.quoteItems.set([{ procedureId: '', description: '', quantity: 1, unitPriceReais: 0 }]);
+          this.isQuoteDrawerOpen.set(false);
           this.toast.show('Orçamento criado com sucesso.');
         },
         error: (err) => {
@@ -784,6 +827,7 @@ export class QuotesPackagesPanelComponent implements OnInit {
           this.savingPkg.set(false);
           this.packages.update((list) => [created, ...list]);
           this.newPkg.name = '';
+          this.isPackageDrawerOpen.set(false);
           this.toast.show('Pacote de sessões criado.');
         },
         error: (err) => {

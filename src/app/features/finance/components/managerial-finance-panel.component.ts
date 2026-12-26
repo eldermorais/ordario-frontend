@@ -25,13 +25,14 @@ import { HealthInsurerDto, TissBillingService } from '../services/tiss-billing.s
 import { AgendaService } from '../../agenda/services/agenda.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
+import { DrawerComponent } from '../../../shared/components/drawer/drawer.component';
 import { formatLocalDate } from '../../../shared/utils/date-utils';
 import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.models';
 
 @Component({
   selector: 'app-managerial-finance-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, CentsCurrencyPipe],
+  imports: [CommonModule, FormsModule, CentsCurrencyPipe, DrawerComponent],
   template: `
     <div class="mgr-subtabs">
       <button type="button" class="button compact" [class.primary]="subTab() === 'payouts'" (click)="subTab.set('payouts')">
@@ -56,90 +57,17 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
 
     @if (subTab() === 'payouts') {
       <section class="patients-card" style="margin-bottom: 18px;">
-        <h2>{{ editingRuleId() ? 'Editar Regra de Repasse Médico' : 'Nova Regra de Repasse Médico' }}</h2>
-        <form class="mgr-form-grid" (ngSubmit)="createRule()">
-          <label class="field">
-            Profissional (padrão clínica)
-            <select [(ngModel)]="newRule.doctorId" name="ruleDoctor">
-              <option value="">Padrão da Clínica</option>
-              @for (doc of doctors(); track doc.id) {
-                <option [value]="doc.id">{{ doc.fullName }}</option>
-              }
-            </select>
-          </label>
-          <label class="field">
-            Procedimento
-            <select [(ngModel)]="newRule.procedureId" name="ruleProcedure">
-              <option value="">Todos os procedimentos</option>
-              @for (proc of procedures(); track proc.id) {
-                <option [value]="proc.id">{{ proc.name }}</option>
-              }
-            </select>
-          </label>
-          <label class="field">
-            Origem
-            <select [(ngModel)]="newRule.billingSource" name="ruleSource">
-              <option value="ALL">Todas as origens</option>
-              <option value="PRIVATE">Somente Particular</option>
-              <option value="INSURANCE">Somente Convênio</option>
-            </select>
-          </label>
-          @if (newRule.billingSource === 'INSURANCE') {
-            <label class="field">
-              Convênio (opcional)
-              <select [(ngModel)]="newRule.insurerId" name="ruleInsurer">
-                <option value="">Todos os convênios</option>
-                @for (ins of insurers(); track ins.id) {
-                  <option [value]="ins.id">{{ ins.tradeName }}</option>
-                }
-              </select>
-            </label>
-          }
-          <label class="field">
-            Regime
-            <select [(ngModel)]="newRule.basisMode" name="ruleBasis">
-              <option value="CASH">Caixa (Pago)</option>
-              <option value="ACCRUAL">Competência (Atendimento)</option>
-            </select>
-          </label>
-          <label class="field">
-            Modo de Cálculo
-            <select [(ngModel)]="newRule.calculationMode" name="ruleMode">
-              <option value="PERCENTAGE">Percentual (%)</option>
-              <option value="FIXED_CENTS">Valor Fixo (R$)</option>
-            </select>
-          </label>
-          @if (newRule.calculationMode === 'PERCENTAGE') {
-            <label class="field">
-              Percentual (%) *
-              <input type="number" [(ngModel)]="newRule.percentageValue" name="rulePct" min="1" max="100" step="0.5" required />
-            </label>
-          } @else {
-            <label class="field">
-              Valor Fixo (R$) *
-              <input type="number" [(ngModel)]="newRuleFixedReais" name="ruleFixed" min="1" step="0.01" required />
-            </label>
-          }
-          <label class="field">
-            Descontar Taxa Cartão (%)
-            <input type="number" [(ngModel)]="newRule.deductCardFeePercent" name="ruleCard" min="0" max="20" step="0.1" />
-          </label>
-          <label class="field">
-            Descontar Imposto (%)
-            <input type="number" [(ngModel)]="newRule.deductTaxPercent" name="ruleTax" min="0" max="30" step="0.1" />
-          </label>
-          <div style="display: flex; gap: 8px; align-items: end;">
-            <button type="submit" class="button primary" [disabled]="savingRule()">
-              {{ savingRule() ? 'Salvando...' : (editingRuleId() ? 'Salvar Alterações' : 'Cadastrar Regra') }}
-            </button>
-            @if (editingRuleId()) {
-              <button type="button" class="button" (click)="cancelEditRule()">Cancelar</button>
-            }
-          </div>
-        </form>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+          <h2 style="margin: 0;">Regras de Repasse Médico</h2>
+          <button type="button" class="button primary compact" (click)="openCreateRuleDrawer()">
+            Nova Regra
+          </button>
+        </div>
 
-        @if (rules().length > 0) {
-          <div class="table-scroll" style="margin-top: 14px;">
+        @if (rules().length === 0) {
+          <p class="empty-note">Nenhuma regra de repasse cadastrada.</p>
+        } @else {
+          <div class="table-scroll">
             <table class="patient-table">
               <thead>
                 <tr>
@@ -186,33 +114,15 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
       <section class="patients-card">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
           <h2 style="margin: 0;">Extratos de Repasse</h2>
-          <button type="button" class="button compact" [disabled]="generatingBatch()" (click)="generateBatch()">
-            {{ generatingBatch() ? 'Gerando lote...' : 'Gerar em Lote (Todos os Profissionais)' }}
-          </button>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="button primary compact" (click)="isGenerateDrawerOpen.set(true)">
+              Gerar Extrato
+            </button>
+            <button type="button" class="button compact" [disabled]="generatingBatch()" (click)="generateBatch()">
+              {{ generatingBatch() ? 'Gerando lote...' : 'Gerar em Lote (Todos os Profissionais)' }}
+            </button>
+          </div>
         </div>
-
-        <form class="mgr-form-grid" (ngSubmit)="generateStatement()" style="margin-bottom: 16px;">
-          <label class="field">
-            Profissional *
-            <select [(ngModel)]="genDoctorId" name="genDoctor" required>
-              <option value="">Selecione...</option>
-              @for (doc of doctors(); track doc.id) {
-                <option [value]="doc.id">{{ doc.fullName }}</option>
-              }
-            </select>
-          </label>
-          <label class="field">
-            Período De *
-            <input type="date" [(ngModel)]="genStart" name="genStart" required />
-          </label>
-          <label class="field">
-            Período Até *
-            <input type="date" [(ngModel)]="genEnd" name="genEnd" required />
-          </label>
-          <button type="submit" class="button primary" [disabled]="generatingStatement()">
-            {{ generatingStatement() ? 'Calculando...' : 'Gerar Extrato' }}
-          </button>
-        </form>
 
         @if (statements().length === 0) {
           <p class="empty-note">Nenhum extrato de repasse gerado.</p>
@@ -262,192 +172,287 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
         }
       </section>
 
-      @if (selectedStatement(); as detail) {
-        <section class="patients-card" style="margin-top: 18px; border: 1px solid #cbd5e1;">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;">
-            <div>
-              <h2 style="margin: 0;">Extrato: {{ detail.doctorName }}</h2>
-              <small style="color: var(--muted);">
-                {{ detail.periodStart | date:'dd/MM/yyyy' }} a {{ detail.periodEnd | date:'dd/MM/yyyy' }} ·
-                Status: {{ statementStatusLabel(detail.status) }}
-                @if (detail.payableExpenseId) { · Integrado em Contas a Pagar }
-              </small>
-            </div>
-            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-              <button type="button" class="button compact" (click)="downloadPdf(detail)">Baixar PDF</button>
-              <button type="button" class="button compact" (click)="notifyStatement(detail, 'EMAIL')">Enviar E-mail</button>
-              <button type="button" class="button compact" (click)="notifyStatement(detail, 'WHATSAPP')">Enviar WhatsApp</button>
-              <button type="button" class="button compact" (click)="selectedStatement.set(null)">Fechar</button>
-            </div>
-          </div>
-
-          <div class="mgr-summary-strip">
-            <div><small>Bruto</small><strong>{{ detail.grossCollectedCents | centsCurrency }}</strong></div>
-            <div><small>Deduções</small><strong>-{{ detail.deductionsCents | centsCurrency }}</strong></div>
-            <div><small>Ajustes</small><strong>{{ (detail.adjustmentsCents || 0) | centsCurrency }}</strong></div>
-            <div><small>Líquido a Pagar</small><strong style="color: #0f766e;">{{ detail.netPayoutCents | centsCurrency }}</strong></div>
-          </div>
-
-          @if (detail.status === 'DRAFT') {
-            <div style="margin: 14px 0; padding: 12px; background: #f8fafc; border-radius: 8px;">
-              <h3 style="margin: 0 0 8px; font-size: 14px;">Adicionar Ajuste Manual</h3>
-              <form class="mgr-form-grid" (ngSubmit)="addAdjustment(detail)">
-                <label class="field">
-                  Tipo
-                  <select [(ngModel)]="newAdj.adjustmentType" name="adjType">
-                    <option value="BONUS">Bonificação (+)</option>
-                    <option value="ADVANCE">Adiantamento / Vale (-)</option>
-                    <option value="ROOM_FEE">Taxa de Sala (-)</option>
-                    <option value="DISALLOWANCE_CLAWBACK">Estorno de Glosa (-)</option>
-                    <option value="DEDUCTION">Outro Desconto (-)</option>
-                  </select>
-                </label>
-                <label class="field">
-                  Descrição *
-                  <input type="text" [(ngModel)]="newAdj.description" name="adjDesc" required />
-                </label>
-                <label class="field">
-                  Valor (R$) *
-                  <input type="number" [(ngModel)]="newAdjReais" name="adjVal" min="0.01" step="0.01" required />
-                </label>
-                <button type="submit" class="button primary" [disabled]="savingAdj()">
-                  {{ savingAdj() ? 'Aplicando...' : 'Aplicar Ajuste' }}
-                </button>
-              </form>
-            </div>
-          }
-
-          @if ((detail.adjustments?.length ?? 0) > 0) {
-            <h3 style="font-size: 14px; margin: 12px 0 6px;">Ajustes Aplicados</h3>
-            <div class="table-scroll" style="margin-bottom: 14px;">
-              <table class="patient-table">
-                <thead>
-                  <tr>
-                    <th>Tipo</th>
-                    <th>Descrição</th>
-                    <th>Valor</th>
-                    @if (detail.status === 'DRAFT') { <th>Ação</th> }
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (adj of detail.adjustments ?? []; track adj.id) {
-                    <tr>
-                      <td>{{ adjustmentLabel(adj.adjustmentType) }}</td>
-                      <td>{{ adj.description }}</td>
-                      <td><strong>{{ adj.amountCents | centsCurrency }}</strong></td>
-                      @if (detail.status === 'DRAFT') {
-                        <td>
-                          <button type="button" class="button compact danger" (click)="removeAdjustment(detail, adj.id)">Remover</button>
-                        </td>
-                      }
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
-
-          @if ((detail.items?.length ?? 0) > 0) {
-            <h3 style="font-size: 14px; margin: 12px 0 6px;">Atendimentos Incluídos ({{ detail.items?.length }})</h3>
-            <div class="table-scroll">
-              <table class="patient-table">
-                <thead>
-                  <tr>
-                    <th>Data</th>
-                    <th>Paciente</th>
-                    <th>Procedimento</th>
-                    <th>Arrecadado</th>
-                    <th>Regra</th>
-                    <th>Repasse</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (item of detail.items ?? []; track item.id) {
-                    <tr>
-                      <td>{{ item.serviceDate | date:'dd/MM/yyyy' }}</td>
-                      <td>{{ item.patientName }}</td>
-                      <td>{{ item.procedureName }}</td>
-                      <td>{{ item.collectedCents | centsCurrency }}</td>
-                      <td>{{ item.ruleSummary }}</td>
-                      <td><strong>{{ item.payoutCents | centsCurrency }}</strong></td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
-
-          @if (detail.status === 'DRAFT') {
-            <div style="display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
-              <label style="display: flex; align-items: center; gap: 6px; font-size: 13px;">
-                <input type="checkbox" [(ngModel)]="approveCreatePayable" name="approveCreatePayable" />
-                Lançar automaticamente em Contas a Pagar
+      <app-drawer
+        [isOpen]="isRuleDrawerOpen()"
+        [title]="editingRuleId() ? 'Editar Regra de Repasse' : 'Nova Regra de Repasse'"
+        kicker="REPASSES MÉDICOS"
+        width="540px"
+        (closed)="closeRuleDrawer()"
+      >
+        <div class="panel-body">
+          <form (ngSubmit)="createRule()" style="display: flex; flex-direction: column; gap: 12px;">
+            <label class="field">
+              Profissional (padrão clínica)
+              <select [(ngModel)]="newRule.doctorId" name="ruleDoctor">
+                <option value="">Padrão da Clínica</option>
+                @for (doc of doctors(); track doc.id) {
+                  <option [value]="doc.id">{{ doc.fullName }}</option>
+                }
+              </select>
+            </label>
+            <label class="field">
+              Procedimento
+              <select [(ngModel)]="newRule.procedureId" name="ruleProcedure">
+                <option value="">Todos os procedimentos</option>
+                @for (proc of procedures(); track proc.id) {
+                  <option [value]="proc.id">{{ proc.name }}</option>
+                }
+              </select>
+            </label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Origem
+                <select [(ngModel)]="newRule.billingSource" name="ruleSource">
+                  <option value="ALL">Todas as origens</option>
+                  <option value="PRIVATE">Somente Particular</option>
+                  <option value="INSURANCE">Somente Convênio</option>
+                </select>
               </label>
-              @if (approveCreatePayable) {
-                <label class="field" style="margin: 0;">
-                  Vencimento
-                  <input type="date" [(ngModel)]="approveDueDate" name="approveDueDate" />
+              <label class="field">
+                Regime
+                <select [(ngModel)]="newRule.basisMode" name="ruleBasis">
+                  <option value="CASH">Caixa (Pago)</option>
+                  <option value="ACCRUAL">Competência (Atendimento)</option>
+                </select>
+              </label>
+            </div>
+            @if (newRule.billingSource === 'INSURANCE') {
+              <label class="field">
+                Convênio (opcional)
+                <select [(ngModel)]="newRule.insurerId" name="ruleInsurer">
+                  <option value="">Todos os convênios</option>
+                  @for (ins of insurers(); track ins.id) {
+                    <option [value]="ins.id">{{ ins.tradeName }}</option>
+                  }
+                </select>
+              </label>
+            }
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Modo de Cálculo
+                <select [(ngModel)]="newRule.calculationMode" name="ruleMode">
+                  <option value="PERCENTAGE">Percentual (%)</option>
+                  <option value="FIXED_CENTS">Valor Fixo (R$)</option>
+                </select>
+              </label>
+              @if (newRule.calculationMode === 'PERCENTAGE') {
+                <label class="field">
+                  Percentual (%) *
+                  <input type="number" [(ngModel)]="newRule.percentageValue" name="rulePct" min="1" max="100" step="0.5" required />
+                </label>
+              } @else {
+                <label class="field">
+                  Valor Fixo (R$) *
+                  <input type="number" [(ngModel)]="newRuleFixedReais" name="ruleFixed" min="1" step="0.01" required />
                 </label>
               }
-              <button type="button" class="button primary" (click)="approveStatement(detail)">
-                Aprovar Extrato
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Descontar Taxa Cartão (%)
+                <input type="number" [(ngModel)]="newRule.deductCardFeePercent" name="ruleCard" min="0" max="20" step="0.1" />
+              </label>
+              <label class="field">
+                Descontar Imposto (%)
+                <input type="number" [(ngModel)]="newRule.deductTaxPercent" name="ruleTax" min="0" max="30" step="0.1" />
+              </label>
+            </div>
+            <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
+              <button type="button" class="button" (click)="closeRuleDrawer()">Cancelar</button>
+              <button type="submit" class="button primary" [disabled]="savingRule()">
+                {{ savingRule() ? 'Salvando...' : (editingRuleId() ? 'Salvar Alterações' : 'Cadastrar Regra') }}
               </button>
             </div>
-          }
-        </section>
-      }
+          </form>
+        </div>
+      </app-drawer>
+
+      <app-drawer
+        [isOpen]="isGenerateDrawerOpen()"
+        title="Gerar Extrato de Repasse"
+        kicker="REPASSES MÉDICOS"
+        width="480px"
+        (closed)="isGenerateDrawerOpen.set(false)"
+      >
+        <div class="panel-body">
+          <form (ngSubmit)="generateStatement()" style="display: flex; flex-direction: column; gap: 12px;">
+            <label class="field">
+              Profissional *
+              <select [(ngModel)]="genDoctorId" name="genDoctor" required>
+                <option value="">Selecione...</option>
+                @for (doc of doctors(); track doc.id) {
+                  <option [value]="doc.id">{{ doc.fullName }}</option>
+                }
+              </select>
+            </label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Período De *
+                <input type="date" [(ngModel)]="genStart" name="genStart" required />
+              </label>
+              <label class="field">
+                Período Até *
+                <input type="date" [(ngModel)]="genEnd" name="genEnd" required />
+              </label>
+            </div>
+            <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
+              <button type="button" class="button" (click)="isGenerateDrawerOpen.set(false)">Cancelar</button>
+              <button type="submit" class="button primary" [disabled]="generatingStatement()">
+                {{ generatingStatement() ? 'Calculando...' : 'Gerar Extrato' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </app-drawer>
+
+      <app-drawer
+        [isOpen]="selectedStatement() !== null"
+        [title]="'Extrato: ' + (selectedStatement()?.doctorName || '')"
+        kicker="DETALHES DO REPASSE"
+        width="680px"
+        (closed)="selectedStatement.set(null)"
+      >
+        @if (selectedStatement(); as detail) {
+          <div class="panel-body">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;">
+              <small style="color: var(--muted);">
+                {{ detail.periodStart | date:'dd/MM/yyyy' }} a {{ detail.periodEnd | date:'dd/MM/yyyy' }} ·
+                Status: <strong>{{ statementStatusLabel(detail.status) }}</strong>
+                @if (detail.payableExpenseId) { · Integrado em Contas a Pagar }
+              </small>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                <button type="button" class="button compact" (click)="downloadPdf(detail)">Baixar PDF</button>
+                <button type="button" class="button compact" (click)="notifyStatement(detail, 'EMAIL')">Enviar E-mail</button>
+                <button type="button" class="button compact" (click)="notifyStatement(detail, 'WHATSAPP')">Enviar WhatsApp</button>
+              </div>
+            </div>
+
+            <div class="mgr-summary-strip">
+              <div><small>Bruto</small><strong>{{ detail.grossCollectedCents | centsCurrency }}</strong></div>
+              <div><small>Deduções</small><strong>-{{ detail.deductionsCents | centsCurrency }}</strong></div>
+              <div><small>Ajustes</small><strong>{{ (detail.adjustmentsCents || 0) | centsCurrency }}</strong></div>
+              <div><small>Líquido a Pagar</small><strong style="color: #0f766e;">{{ detail.netPayoutCents | centsCurrency }}</strong></div>
+            </div>
+
+            @if (detail.status === 'DRAFT') {
+              <div style="margin: 14px 0; padding: 12px; background: #f8fafc; border-radius: 8px; border: 1px solid var(--line);">
+                <h3 style="margin: 0 0 8px; font-size: 14px;">Adicionar Ajuste Manual</h3>
+                <form class="mgr-form-grid" (ngSubmit)="addAdjustment(detail)">
+                  <label class="field">
+                    Tipo
+                    <select [(ngModel)]="newAdj.adjustmentType" name="adjType">
+                      <option value="BONUS">Bonificação (+)</option>
+                      <option value="ADVANCE">Adiantamento / Vale (-)</option>
+                      <option value="ROOM_FEE">Taxa de Sala (-)</option>
+                      <option value="DISALLOWANCE_CLAWBACK">Estorno de Glosa (-)</option>
+                      <option value="DEDUCTION">Outro Desconto (-)</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    Descrição *
+                    <input type="text" [(ngModel)]="newAdj.description" name="adjDesc" required />
+                  </label>
+                  <label class="field">
+                    Valor (R$) *
+                    <input type="number" [(ngModel)]="newAdjReais" name="adjVal" min="0.01" step="0.01" required />
+                  </label>
+                  <button type="submit" class="button primary" [disabled]="savingAdj()">
+                    {{ savingAdj() ? 'Aplicando...' : 'Aplicar Ajuste' }}
+                  </button>
+                </form>
+              </div>
+            }
+
+            @if ((detail.adjustments?.length ?? 0) > 0) {
+              <h3 style="font-size: 14px; margin: 12px 0 6px;">Ajustes Aplicados</h3>
+              <div class="table-scroll" style="margin-bottom: 14px;">
+                <table class="patient-table">
+                  <thead>
+                    <tr>
+                      <th>Tipo</th>
+                      <th>Descrição</th>
+                      <th>Valor</th>
+                      @if (detail.status === 'DRAFT') { <th>Ação</th> }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (adj of detail.adjustments ?? []; track adj.id) {
+                      <tr>
+                        <td>{{ adjustmentLabel(adj.adjustmentType) }}</td>
+                        <td>{{ adj.description }}</td>
+                        <td><strong>{{ adj.amountCents | centsCurrency }}</strong></td>
+                        @if (detail.status === 'DRAFT') {
+                          <td>
+                            <button type="button" class="button compact danger" (click)="removeAdjustment(detail, adj.id)">Remover</button>
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            @if ((detail.items?.length ?? 0) > 0) {
+              <h3 style="font-size: 14px; margin: 12px 0 6px;">Atendimentos Incluídos ({{ detail.items?.length }})</h3>
+              <div class="table-scroll">
+                <table class="patient-table">
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Paciente</th>
+                      <th>Procedimento</th>
+                      <th>Arrecadado</th>
+                      <th>Regra</th>
+                      <th>Repasse</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (item of detail.items ?? []; track item.id) {
+                      <tr>
+                        <td>{{ item.serviceDate | date:'dd/MM/yyyy' }}</td>
+                        <td>{{ item.patientName }}</td>
+                        <td>{{ item.procedureName }}</td>
+                        <td>{{ item.collectedCents | centsCurrency }}</td>
+                        <td>{{ item.ruleSummary }}</td>
+                        <td><strong>{{ item.payoutCents | centsCurrency }}</strong></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            @if (detail.status === 'DRAFT') {
+              <div style="display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
+                <label style="display: flex; align-items: center; gap: 6px; font-size: 13px;">
+                  <input type="checkbox" [(ngModel)]="approveCreatePayable" name="approveCreatePayable" />
+                  Lançar automaticamente em Contas a Pagar
+                </label>
+                @if (approveCreatePayable) {
+                  <label class="field" style="margin: 0;">
+                    Vencimento
+                    <input type="date" [(ngModel)]="approveDueDate" name="approveDueDate" />
+                  </label>
+                }
+                <button type="button" class="button primary" (click)="approveStatement(detail)">
+                  Aprovar Extrato
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </app-drawer>
     }
 
     @if (subTab() === 'expenses') {
-      <section class="patients-card" style="margin-bottom: 18px;">
-        <h2>Nova Conta a Pagar / Despesa</h2>
-        <form class="mgr-form-grid" (ngSubmit)="createExpense()">
-          <label class="field">
-            Categoria *
-            <select [(ngModel)]="newExpense.categoryId" name="expCat" required>
-              <option value="">Selecione...</option>
-              @for (cat of categories(); track cat.id) {
-                <option [value]="cat.id">{{ cat.name }}</option>
-              }
-            </select>
-          </label>
-          <label class="field">
-            Fornecedor *
-            <input type="text" [(ngModel)]="newExpense.supplierName" name="expSup" required />
-          </label>
-          <label class="field">
-            Descrição *
-            <input type="text" [(ngModel)]="newExpense.description" name="expDesc" required />
-          </label>
-          <label class="field">
-            Vencimento *
-            <input type="date" [(ngModel)]="newExpense.dueDate" name="expDue" required />
-          </label>
-          <label class="field">
-            Valor (R$) *
-            <input type="number" [(ngModel)]="newExpenseReais" name="expVal" min="1" step="0.01" required />
-          </label>
-          <label class="field">
-            Parcelas / Repetições
-            <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
-          </label>
-          <label class="field">
-            Recorrência
-            <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
-              <option value="NONE">Única / Parcelamento mensal</option>
-              <option value="WEEKLY">Semanal</option>
-              <option value="MONTHLY">Mensal</option>
-              <option value="ANNUAL">Anual</option>
-            </select>
-          </label>
-          <button type="submit" class="button primary" [disabled]="savingExpense()">
-            {{ savingExpense() ? 'Lançando...' : 'Lançar Despesa' }}
-          </button>
-        </form>
-      </section>
-
       <section class="patients-card">
-        <h2>Contas a Pagar</h2>
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+          <h2 style="margin: 0;">Contas a Pagar</h2>
+          <button type="button" class="button primary compact" (click)="isExpenseDrawerOpen.set(true)">
+            Nova Despesa
+          </button>
+        </div>
         @if (expenses().length === 0) {
           <p class="empty-note">Nenhuma despesa cadastrada.</p>
         } @else {
@@ -495,6 +500,67 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
           </div>
         }
       </section>
+
+      <app-drawer
+        [isOpen]="isExpenseDrawerOpen()"
+        title="Nova Conta a Pagar / Despesa"
+        kicker="CONTAS A PAGAR"
+        width="540px"
+        (closed)="isExpenseDrawerOpen.set(false)"
+      >
+        <div class="panel-body">
+          <form (ngSubmit)="createExpense()" style="display: flex; flex-direction: column; gap: 12px;">
+            <label class="field">
+              Categoria *
+              <select [(ngModel)]="newExpense.categoryId" name="expCat" required>
+                <option value="">Selecione...</option>
+                @for (cat of categories(); track cat.id) {
+                  <option [value]="cat.id">{{ cat.name }}</option>
+                }
+              </select>
+            </label>
+            <label class="field">
+              Fornecedor *
+              <input type="text" [(ngModel)]="newExpense.supplierName" name="expSup" required />
+            </label>
+            <label class="field">
+              Descrição *
+              <input type="text" [(ngModel)]="newExpense.description" name="expDesc" required />
+            </label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Vencimento *
+                <input type="date" [(ngModel)]="newExpense.dueDate" name="expDue" required />
+              </label>
+              <label class="field">
+                Valor (R$) *
+                <input type="number" [(ngModel)]="newExpenseReais" name="expVal" min="1" step="0.01" required />
+              </label>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Parcelas / Repetições
+                <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
+              </label>
+              <label class="field">
+                Recorrência
+                <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
+                  <option value="NONE">Única / Parcelamento mensal</option>
+                  <option value="WEEKLY">Semanal</option>
+                  <option value="MONTHLY">Mensal</option>
+                  <option value="ANNUAL">Anual</option>
+                </select>
+              </label>
+            </div>
+            <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
+              <button type="button" class="button" (click)="isExpenseDrawerOpen.set(false)">Cancelar</button>
+              <button type="submit" class="button primary" [disabled]="savingExpense()">
+                {{ savingExpense() ? 'Lançando...' : 'Lançar Despesa' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </app-drawer>
     }
 
     @if (subTab() === 'dre') {
@@ -665,6 +731,67 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
           </div>
         }
       </section>
+
+      <app-drawer
+        [isOpen]="isExpenseDrawerOpen()"
+        title="Nova Conta a Pagar / Despesa"
+        kicker="CONTAS A PAGAR"
+        width="540px"
+        (closed)="isExpenseDrawerOpen.set(false)"
+      >
+        <div class="panel-body">
+          <form (ngSubmit)="createExpense()" style="display: flex; flex-direction: column; gap: 12px;">
+            <label class="field">
+              Categoria *
+              <select [(ngModel)]="newExpense.categoryId" name="expCat" required>
+                <option value="">Selecione...</option>
+                @for (cat of categories(); track cat.id) {
+                  <option [value]="cat.id">{{ cat.name }}</option>
+                }
+              </select>
+            </label>
+            <label class="field">
+              Fornecedor *
+              <input type="text" [(ngModel)]="newExpense.supplierName" name="expSup" required />
+            </label>
+            <label class="field">
+              Descrição *
+              <input type="text" [(ngModel)]="newExpense.description" name="expDesc" required />
+            </label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Vencimento *
+                <input type="date" [(ngModel)]="newExpense.dueDate" name="expDue" required />
+              </label>
+              <label class="field">
+                Valor (R$) *
+                <input type="number" [(ngModel)]="newExpenseReais" name="expVal" min="1" step="0.01" required />
+              </label>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Parcelas / Repetições
+                <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
+              </label>
+              <label class="field">
+                Recorrência
+                <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
+                  <option value="NONE">Única / Parcelamento mensal</option>
+                  <option value="WEEKLY">Semanal</option>
+                  <option value="MONTHLY">Mensal</option>
+                  <option value="ANNUAL">Anual</option>
+                </select>
+              </label>
+            </div>
+            <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
+              <button type="button" class="button" (click)="isExpenseDrawerOpen.set(false)">Cancelar</button>
+              <button type="submit" class="button primary" [disabled]="savingExpense()">
+                {{ savingExpense() ? 'Lançando...' : 'Lançar Despesa' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </app-drawer>
     }
 
     @if (subTab() === 'cashflow') {
@@ -789,6 +916,67 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
           </div>
         }
       </section>
+
+      <app-drawer
+        [isOpen]="isExpenseDrawerOpen()"
+        title="Nova Conta a Pagar / Despesa"
+        kicker="CONTAS A PAGAR"
+        width="540px"
+        (closed)="isExpenseDrawerOpen.set(false)"
+      >
+        <div class="panel-body">
+          <form (ngSubmit)="createExpense()" style="display: flex; flex-direction: column; gap: 12px;">
+            <label class="field">
+              Categoria *
+              <select [(ngModel)]="newExpense.categoryId" name="expCat" required>
+                <option value="">Selecione...</option>
+                @for (cat of categories(); track cat.id) {
+                  <option [value]="cat.id">{{ cat.name }}</option>
+                }
+              </select>
+            </label>
+            <label class="field">
+              Fornecedor *
+              <input type="text" [(ngModel)]="newExpense.supplierName" name="expSup" required />
+            </label>
+            <label class="field">
+              Descrição *
+              <input type="text" [(ngModel)]="newExpense.description" name="expDesc" required />
+            </label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Vencimento *
+                <input type="date" [(ngModel)]="newExpense.dueDate" name="expDue" required />
+              </label>
+              <label class="field">
+                Valor (R$) *
+                <input type="number" [(ngModel)]="newExpenseReais" name="expVal" min="1" step="0.01" required />
+              </label>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Parcelas / Repetições
+                <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
+              </label>
+              <label class="field">
+                Recorrência
+                <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
+                  <option value="NONE">Única / Parcelamento mensal</option>
+                  <option value="WEEKLY">Semanal</option>
+                  <option value="MONTHLY">Mensal</option>
+                  <option value="ANNUAL">Anual</option>
+                </select>
+              </label>
+            </div>
+            <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
+              <button type="button" class="button" (click)="isExpenseDrawerOpen.set(false)">Cancelar</button>
+              <button type="submit" class="button primary" [disabled]="savingExpense()">
+                {{ savingExpense() ? 'Lançando...' : 'Lançar Despesa' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </app-drawer>
     }
 
     @if (subTab() === 'aging') {
@@ -956,6 +1144,67 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
           </div>
         }
       </section>
+
+      <app-drawer
+        [isOpen]="isExpenseDrawerOpen()"
+        title="Nova Conta a Pagar / Despesa"
+        kicker="CONTAS A PAGAR"
+        width="540px"
+        (closed)="isExpenseDrawerOpen.set(false)"
+      >
+        <div class="panel-body">
+          <form (ngSubmit)="createExpense()" style="display: flex; flex-direction: column; gap: 12px;">
+            <label class="field">
+              Categoria *
+              <select [(ngModel)]="newExpense.categoryId" name="expCat" required>
+                <option value="">Selecione...</option>
+                @for (cat of categories(); track cat.id) {
+                  <option [value]="cat.id">{{ cat.name }}</option>
+                }
+              </select>
+            </label>
+            <label class="field">
+              Fornecedor *
+              <input type="text" [(ngModel)]="newExpense.supplierName" name="expSup" required />
+            </label>
+            <label class="field">
+              Descrição *
+              <input type="text" [(ngModel)]="newExpense.description" name="expDesc" required />
+            </label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Vencimento *
+                <input type="date" [(ngModel)]="newExpense.dueDate" name="expDue" required />
+              </label>
+              <label class="field">
+                Valor (R$) *
+                <input type="number" [(ngModel)]="newExpenseReais" name="expVal" min="1" step="0.01" required />
+              </label>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Parcelas / Repetições
+                <input type="number" [(ngModel)]="newExpense.installments" name="expInst" min="1" max="36" />
+              </label>
+              <label class="field">
+                Recorrência
+                <select [(ngModel)]="newExpense.recurrenceType" name="expRecurrence">
+                  <option value="NONE">Única / Parcelamento mensal</option>
+                  <option value="WEEKLY">Semanal</option>
+                  <option value="MONTHLY">Mensal</option>
+                  <option value="ANNUAL">Anual</option>
+                </select>
+              </label>
+            </div>
+            <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
+              <button type="button" class="button" (click)="isExpenseDrawerOpen.set(false)">Cancelar</button>
+              <button type="submit" class="button primary" [disabled]="savingExpense()">
+                {{ savingExpense() ? 'Lançando...' : 'Lançar Despesa' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </app-drawer>
     }
   `,
   styles: [`
@@ -1055,6 +1304,9 @@ export class ManagerialFinancePanelComponent implements OnInit {
 
   readonly savingRule = signal(false);
   readonly editingRuleId = signal<string | null>(null);
+  readonly isRuleDrawerOpen = signal(false);
+  readonly isGenerateDrawerOpen = signal(false);
+  readonly isExpenseDrawerOpen = signal(false);
   readonly generatingStatement = signal(false);
   readonly generatingBatch = signal(false);
   readonly savingAdj = signal(false);
@@ -1310,6 +1562,16 @@ export class ManagerialFinancePanelComponent implements OnInit {
     return map[method] ?? method;
   }
 
+  openCreateRuleDrawer(): void {
+    this.cancelEditRule();
+    this.isRuleDrawerOpen.set(true);
+  }
+
+  closeRuleDrawer(): void {
+    this.isRuleDrawerOpen.set(false);
+    this.cancelEditRule();
+  }
+
   startEditRule(rule: CommissionRuleDto): void {
     this.editingRuleId.set(rule.id);
     this.newRule = {
@@ -1324,6 +1586,7 @@ export class ManagerialFinancePanelComponent implements OnInit {
       deductTaxPercent: rule.deductTaxPercent ?? 0
     };
     this.newRuleFixedReais = rule.fixedCents ? rule.fixedCents / 100 : 100;
+    this.isRuleDrawerOpen.set(true);
   }
 
   cancelEditRule(): void {
@@ -1363,7 +1626,7 @@ export class ManagerialFinancePanelComponent implements OnInit {
         next: (updated) => {
           this.savingRule.set(false);
           this.rules.update((list) => list.map((r) => (r.id === updated.id ? updated : r)));
-          this.cancelEditRule();
+          this.closeRuleDrawer();
           this.toast.show('Regra de repasse atualizada.');
         },
         error: (err) => {
@@ -1378,6 +1641,7 @@ export class ManagerialFinancePanelComponent implements OnInit {
       next: (created) => {
         this.savingRule.set(false);
         this.rules.update((list) => [created, ...list]);
+        this.closeRuleDrawer();
         this.toast.show('Regra de repasse cadastrada.');
       },
       error: (err) => {
@@ -1412,6 +1676,7 @@ export class ManagerialFinancePanelComponent implements OnInit {
       next: (st) => {
         this.generatingStatement.set(false);
         this.statements.update((list) => [st, ...list]);
+        this.isGenerateDrawerOpen.set(false);
         this.toast.show('Extrato de repasse gerado.');
       },
       error: (err) => {
@@ -1554,6 +1819,7 @@ export class ManagerialFinancePanelComponent implements OnInit {
         this.expenses.update((list) => [...created, ...list]);
         this.newExpense.supplierName = '';
         this.newExpense.description = '';
+        this.isExpenseDrawerOpen.set(false);
         this.toast.show(`${created.length} conta(s) a pagar lançada(s).`);
       },
       error: (err) => {

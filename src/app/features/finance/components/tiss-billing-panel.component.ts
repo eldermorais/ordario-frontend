@@ -14,6 +14,7 @@ import { PatientsService } from '../../patients/services/patients.service';
 import { AgendaService } from '../../agenda/services/agenda.service';
 import { ToastService } from '../../../core/services/toast.service';
 import { CentsCurrencyPipe } from '../../../shared/pipes/cents-currency.pipe';
+import { DrawerComponent } from '../../../shared/components/drawer/drawer.component';
 import { formatLocalDate } from '../../../shared/utils/date-utils';
 import { PatientSummaryDto } from '../../../models/patient.models';
 import { ProfessionalResponseDto } from '../../../models/catalog.models';
@@ -25,7 +26,7 @@ import {
 @Component({
   selector: 'app-tiss-billing-panel',
   standalone: true,
-  imports: [CommonModule, FormsModule, CentsCurrencyPipe],
+  imports: [CommonModule, FormsModule, CentsCurrencyPipe, DrawerComponent],
   template: `
     <div class="tiss-subtabs">
       <button type="button" class="button compact" [class.primary]="subTab() === 'insurers'" (click)="subTab.set('insurers')">
@@ -40,37 +41,13 @@ import {
     </div>
 
     @if (subTab() === 'insurers') {
-      <section class="patients-card" style="margin-bottom: 18px;">
-        <h2>Cadastrar Convênio / Operadora ANS</h2>
-        <form class="tiss-form-grid" (ngSubmit)="createInsurer()">
-          <label class="field">
-            Registro ANS *
-            <input type="text" [(ngModel)]="newInsurer.ansCode" name="ansCode" placeholder="Ex.: 359017" required />
-          </label>
-          <label class="field">
-            CNPJ *
-            <input type="text" [(ngModel)]="newInsurer.cnpj" name="insurerCnpj" placeholder="00.000.000/0001-00" required />
-          </label>
-          <label class="field">
-            Razão Social *
-            <input type="text" [(ngModel)]="newInsurer.corporateName" name="corporateName" required />
-          </label>
-          <label class="field">
-            Nome Fantasia *
-            <input type="text" [(ngModel)]="newInsurer.tradeName" name="tradeName" required />
-          </label>
-          <label class="field">
-            Prazo (dias)
-            <input type="number" [(ngModel)]="newInsurer.paymentTermDays" name="paymentTermDays" min="1" />
-          </label>
-          <button type="submit" class="button primary" [disabled]="savingInsurer()">
-            {{ savingInsurer() ? 'Salvando...' : 'Cadastrar Convênio' }}
-          </button>
-        </form>
-      </section>
-
       <section class="patients-card">
-        <h2>Operadoras Cadastradas</h2>
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
+          <h2 style="margin: 0;">Operadoras Cadastradas</h2>
+          <button type="button" class="button primary compact" (click)="isInsurerDrawerOpen.set(true)">
+            Novo Convênio
+          </button>
+        </div>
         @if (insurers().length === 0) {
           <p class="empty-note">Nenhum convênio cadastrado ainda.</p>
         } @else {
@@ -210,68 +187,52 @@ import {
           </div>
         }
       </section>
+
+      <app-drawer
+        [isOpen]="isInsurerDrawerOpen()"
+        title="Cadastrar Convênio / Operadora ANS"
+        kicker="CONVÊNIOS & TISS"
+        width="520px"
+        (closed)="isInsurerDrawerOpen.set(false)"
+      >
+        <div class="panel-body">
+          <form (ngSubmit)="createInsurer()" style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Registro ANS *
+                <input type="text" [(ngModel)]="newInsurer.ansCode" name="ansCode" placeholder="Ex.: 359017" required />
+              </label>
+              <label class="field">
+                CNPJ *
+                <input type="text" [(ngModel)]="newInsurer.cnpj" name="insurerCnpj" placeholder="00.000.000/0001-00" required />
+              </label>
+            </div>
+            <label class="field">
+              Razão Social *
+              <input type="text" [(ngModel)]="newInsurer.corporateName" name="corporateName" required />
+            </label>
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px;">
+              <label class="field">
+                Nome Fantasia *
+                <input type="text" [(ngModel)]="newInsurer.tradeName" name="tradeName" required />
+              </label>
+              <label class="field">
+                Prazo (dias)
+                <input type="number" [(ngModel)]="newInsurer.paymentTermDays" name="paymentTermDays" min="1" />
+              </label>
+            </div>
+            <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
+              <button type="button" class="button" (click)="isInsurerDrawerOpen.set(false)">Cancelar</button>
+              <button type="submit" class="button primary" [disabled]="savingInsurer()">
+                {{ savingInsurer() ? 'Salvando...' : 'Cadastrar Convênio' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </app-drawer>
     }
 
     @if (subTab() === 'guides') {
-      <section class="patients-card" style="margin-bottom: 18px;">
-        <h2>Nova Guia TISS</h2>
-        <form class="tiss-form-grid" (ngSubmit)="createGuide()">
-          <label class="field">
-            Convênio *
-            <select [(ngModel)]="newGuide.healthInsurerId" name="guideInsurerId" required>
-              <option value="">Selecione...</option>
-              @for (ins of insurers(); track ins.id) {
-                <option [value]="ins.id">{{ ins.tradeName }} (ANS {{ ins.ansCode }})</option>
-              }
-            </select>
-          </label>
-          <label class="field">
-            Paciente *
-            <select [(ngModel)]="newGuide.patientId" name="guidePatientId" required>
-              <option value="">Selecione...</option>
-              @for (pat of patients(); track pat.id) {
-                <option [value]="pat.id">{{ pat.name }}</option>
-              }
-            </select>
-          </label>
-          <label class="field">
-            Profissional *
-            <select [(ngModel)]="newGuide.doctorId" name="guideDoctorId" required>
-              <option value="">Selecione...</option>
-              @for (doc of doctors(); track doc.id) {
-                <option [value]="doc.id">{{ doc.fullName }}</option>
-              }
-            </select>
-          </label>
-          <label class="field">
-            Tipo de Guia
-            <select [(ngModel)]="newGuide.guideType" name="guideType">
-              <option value="CONSULTATION">Consulta</option>
-              <option value="SP_SADT">SP/SADT</option>
-            </select>
-          </label>
-          <label class="field">
-            Carteirinha *
-            <input type="text" [(ngModel)]="newGuide.beneficiaryCardNumber" name="cardNum" required />
-          </label>
-          <label class="field">
-            Código TUSS *
-            <input type="text" [(ngModel)]="newGuide.tussCode" name="tussCode" placeholder="10101012" required />
-          </label>
-          <label class="field">
-            Data Atendimento *
-            <input type="date" [(ngModel)]="newGuide.serviceDate" name="serviceDate" required />
-          </label>
-          <label class="field">
-            Valor Faturado (R$) *
-            <input type="number" [(ngModel)]="newGuideBilledReais" name="billedReais" min="1" step="0.01" required />
-          </label>
-          <button type="submit" class="button primary" [disabled]="savingGuide()">
-            {{ savingGuide() ? 'Emitindo...' : 'Criar Guia TISS' }}
-          </button>
-        </form>
-      </section>
-
       <section class="patients-card" style="margin-bottom: 18px;">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px;">
           <h2 style="margin: 0;">Guias TISS</h2>
@@ -282,8 +243,11 @@ import {
                 <option [value]="ins.id">{{ ins.tradeName }}</option>
               }
             </select>
-            <button type="button" class="button primary compact" [disabled]="generatingBatch() || !batchInsurerId" (click)="generateBatch()">
+            <button type="button" class="button compact" [disabled]="generatingBatch() || !batchInsurerId" (click)="generateBatch()">
               {{ generatingBatch() ? 'Gerando XML...' : 'Gerar Lote XML TISS' }}
+            </button>
+            <button type="button" class="button primary compact" (click)="isGuideDrawerOpen.set(true)">
+              Nova Guia TISS
             </button>
           </div>
         </div>
@@ -336,10 +300,93 @@ import {
           </div>
         }
 
+      </section>
+
+      <app-drawer
+        [isOpen]="isGuideDrawerOpen()"
+        title="Nova Guia TISS"
+        kicker="CONVÊNIOS & TISS"
+        width="540px"
+        (closed)="isGuideDrawerOpen.set(false)"
+      >
+        <div class="panel-body">
+          <form (ngSubmit)="createGuide()" style="display: flex; flex-direction: column; gap: 12px;">
+            <label class="field">
+              Convênio *
+              <select [(ngModel)]="newGuide.healthInsurerId" name="guideInsurerId" required>
+                <option value="">Selecione...</option>
+                @for (ins of insurers(); track ins.id) {
+                  <option [value]="ins.id">{{ ins.tradeName }} (ANS {{ ins.ansCode }})</option>
+                }
+              </select>
+            </label>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Paciente *
+                <select [(ngModel)]="newGuide.patientId" name="guidePatientId" required>
+                  <option value="">Selecione...</option>
+                  @for (pat of patients(); track pat.id) {
+                    <option [value]="pat.id">{{ pat.name }}</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                Profissional *
+                <select [(ngModel)]="newGuide.doctorId" name="guideDoctorId" required>
+                  <option value="">Selecione...</option>
+                  @for (doc of doctors(); track doc.id) {
+                    <option [value]="doc.id">{{ doc.fullName }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Tipo de Guia
+                <select [(ngModel)]="newGuide.guideType" name="guideType">
+                  <option value="CONSULTATION">Consulta</option>
+                  <option value="SP_SADT">SP/SADT</option>
+                </select>
+              </label>
+              <label class="field">
+                Carteirinha *
+                <input type="text" [(ngModel)]="newGuide.beneficiaryCardNumber" name="cardNum" required />
+              </label>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px;">
+              <label class="field">
+                Código TUSS *
+                <input type="text" [(ngModel)]="newGuide.tussCode" name="tussCode" placeholder="10101012" required />
+              </label>
+              <label class="field">
+                Data Atendimento *
+                <input type="date" [(ngModel)]="newGuide.serviceDate" name="serviceDate" required />
+              </label>
+              <label class="field">
+                Valor Faturado (R$) *
+                <input type="number" [(ngModel)]="newGuideBilledReais" name="billedReais" min="1" step="0.01" required />
+              </label>
+            </div>
+            <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
+              <button type="button" class="button" (click)="isGuideDrawerOpen.set(false)">Cancelar</button>
+              <button type="submit" class="button primary" [disabled]="savingGuide()">
+                {{ savingGuide() ? 'Emitindo...' : 'Criar Guia TISS' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </app-drawer>
+
+      <app-drawer
+        [isOpen]="settlingGuide() !== null"
+        [title]="'Registrar Baixa / Glosa — Guia ' + (settlingGuide()?.guideNumber || '')"
+        kicker="CONVÊNIOS & TISS"
+        width="500px"
+        (closed)="settlingGuide.set(null)"
+      >
         @if (settlingGuide(); as sg) {
-          <div style="margin-top: 16px; padding: 16px; background: #f8fafc; border: 1px solid var(--line); border-radius: 8px;">
-            <h4 style="margin: 0 0 10px;">Registrar Baixa / Glosa — Guia {{ sg.guideNumber }}</h4>
-            <div class="tiss-form-grid">
+          <div class="panel-body" style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
               <label class="field">
                 Aprovado (R$)
                 <input type="number" [(ngModel)]="settleApprovedReais" name="settleApproved" min="0" step="0.01" />
@@ -348,22 +395,22 @@ import {
                 Glosado (R$)
                 <input type="number" [(ngModel)]="settleDisallowedReais" name="settleDisallowed" min="0" step="0.01" />
               </label>
-              <label class="field">
-                Código ANS Glosa
-                <input type="text" [(ngModel)]="settleReasonCode" name="settleReasonCode" placeholder="1801" />
-              </label>
-              <label class="field">
-                Motivo
-                <input type="text" [(ngModel)]="settleReasonDesc" name="settleReasonDesc" placeholder="Descrição da glosa" />
-              </label>
-              <div style="display: flex; gap: 8px; align-items: end;">
-                <button type="button" class="button primary compact" (click)="submitSettlement()">Confirmar Baixa</button>
-                <button type="button" class="button compact" (click)="settlingGuide.set(null)">Cancelar</button>
-              </div>
+            </div>
+            <label class="field">
+              Código ANS Glosa
+              <input type="text" [(ngModel)]="settleReasonCode" name="settleReasonCode" placeholder="1801" />
+            </label>
+            <label class="field">
+              Motivo
+              <input type="text" [(ngModel)]="settleReasonDesc" name="settleReasonDesc" placeholder="Descrição da glosa" />
+            </label>
+            <div class="panel-footer" style="margin-top: 8px; padding: 0; border: 0; display: flex; gap: 10px; justify-content: flex-end;">
+              <button type="button" class="button" (click)="settlingGuide.set(null)">Cancelar</button>
+              <button type="button" class="button primary" (click)="submitSettlement()">Confirmar Baixa</button>
             </div>
           </div>
         }
-      </section>
+      </app-drawer>
 
       <section class="patients-card">
         <h2>Lotes XML TISS (ANS 4.01.00)</h2>
@@ -503,6 +550,8 @@ export class TissBillingPanelComponent implements OnInit {
 
   readonly savingInsurer = signal(false);
   readonly savingGuide = signal(false);
+  readonly isInsurerDrawerOpen = signal(false);
+  readonly isGuideDrawerOpen = signal(false);
   readonly generatingBatch = signal(false);
   readonly settlingGuide = signal<TissGuideDto | null>(null);
 
@@ -572,6 +621,7 @@ export class TissBillingPanelComponent implements OnInit {
         this.insurers.update((list) => [...list, created]);
         this.batchInsurerId = created.id;
         this.newInsurer = { ansCode: '', cnpj: '', corporateName: '', tradeName: '', tissVersion: '4.01.00', paymentTermDays: 30 };
+        this.isInsurerDrawerOpen.set(false);
         this.toast.show('Convênio cadastrado com sucesso.');
       },
       error: (err) => {
@@ -673,6 +723,7 @@ export class TissBillingPanelComponent implements OnInit {
       next: (created) => {
         this.savingGuide.set(false);
         this.guides.update((list) => [created, ...list]);
+        this.isGuideDrawerOpen.set(false);
         this.toast.show('Guia TISS criada com sucesso.');
       },
       error: (err) => {

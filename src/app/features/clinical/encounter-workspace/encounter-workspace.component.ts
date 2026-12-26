@@ -430,6 +430,33 @@ import {
                   </div>
                 </div>
 
+                @if (!isRecordingAudio() && failedVoiceRecording(); as pendingAudio) {
+                  <div style="margin-top: 10px; padding: 10px 12px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: var(--radius); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px;">
+                    <span>
+                      Áudio gravado ({{ formatRecordingSeconds(pendingAudio.durationSeconds) }}) não enviado — você pode reenviar sem gravar novamente.
+                    </span>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                      <button
+                        type="button"
+                        class="button primary compact"
+                        id="btn-retry-soap-voice"
+                        [disabled]="isProcessingVoice()"
+                        (click)="retryFailedVoiceSoap()"
+                      >
+                        {{ isProcessingVoice() ? 'Reenviando...' : 'Reenviar áudio' }}
+                      </button>
+                      <button
+                        type="button"
+                        class="button compact"
+                        [disabled]="isProcessingVoice()"
+                        (click)="discardFailedVoiceSoap()"
+                      >
+                        Descartar
+                      </button>
+                    </div>
+                  </div>
+                }
+
                 @if (encounterBriefing(); as eb) {
                   <div style="margin-top: 12px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); font-size: 13px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
@@ -1237,6 +1264,7 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
   readonly isRecordingAudio = signal(false);
   readonly isProcessingVoice = signal(false);
   readonly recordingSeconds = signal(0);
+  readonly failedVoiceRecording = signal<{ blob: Blob; durationSeconds: number } | null>(null);
   private mediaRecorder: MediaRecorder | null = null;
   private audioChunks: BlobPart[] = [];
   private recordingTimer: any = null;
@@ -1680,6 +1708,7 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       this.audioChunks = [];
       this.shouldSubmitVoiceOnStop = false;
+      this.failedVoiceRecording.set(null);
       this.recordingSeconds.set(0);
 
       recorder.ondataavailable = (e) => {
@@ -1745,6 +1774,16 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
     this.mediaRecorder = null;
   }
 
+  retryFailedVoiceSoap(): void {
+    const pending = this.failedVoiceRecording();
+    if (!pending || this.isProcessingVoice()) return;
+    this.sendVoiceForSoap(pending.blob, pending.durationSeconds);
+  }
+
+  discardFailedVoiceSoap(): void {
+    this.failedVoiceRecording.set(null);
+  }
+
   private sendVoiceForSoap(blob: Blob, durationSeconds: number): void {
     const enc = this.encounter();
     if (!enc) return;
@@ -1752,12 +1791,14 @@ export class EncounterWorkspaceComponent implements OnInit, OnDestroy {
     this.clinicalService.generateSoapFromAudio(enc.id, blob, durationSeconds).subscribe({
       next: (res) => {
         this.soapSuggestion.set(res);
+        this.failedVoiceRecording.set(null);
         this.isProcessingVoice.set(false);
         this.toast.success('Ditado estruturado em SOAP. Revise antes de aplicar.');
       },
       error: (err) => {
+        this.failedVoiceRecording.set({ blob, durationSeconds });
         this.isProcessingVoice.set(false);
-        this.toast.error(err?.error?.detail || 'Falha ao processar áudio clínico.');
+        this.toast.error(err?.error?.detail || 'Falha ao processar áudio clínico. Você pode reenviar sem gravar novamente.');
       }
     });
   }

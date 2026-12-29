@@ -345,6 +345,22 @@ import { PlatformService } from './services/platform.service';
                     <option value="TEXT">Mensagem simples (24h)</option>
                   </select>
                 </label>
+                @if (waTestMode() === 'TEMPLATE') {
+                  <label class="field" style="margin: 0; grid-column: 1 / -1;">
+                    Template para testar
+                    <select [ngModel]="waTestTemplateName()" (ngModelChange)="waTestTemplateName.set($event)">
+                      @for (tpl of waTemplates(); track tpl.name) {
+                        <option [value]="tpl.name">{{ tpl.name }} ({{ tpl.status }})</option>
+                      }
+                      @if (waTemplates().length === 0) {
+                        <option value="ordario_confirmacao_consulta">ordario_confirmacao_consulta</option>
+                        <option value="ordario_envio_documento">ordario_envio_documento</option>
+                        <option value="ordario_lembrete_retorno">ordario_lembrete_retorno</option>
+                        <option value="ordario_vaga_lista_espera">ordario_vaga_lista_espera</option>
+                      }
+                    </select>
+                  </label>
+                }
               </div>
               <div class="wa-plat-test-actions">
                 <label class="field" style="flex: 1; margin: 0;">
@@ -880,6 +896,7 @@ export class PlatformTenantsPageComponent implements OnInit {
   readonly waQuotaEnterprise = signal<number>(4000);
   readonly waTestPhone = signal<string>('');
   readonly waTestMode = signal<WhatsAppTestMessageMode>('TEMPLATE');
+  readonly waTestTemplateName = signal<string>('ordario_confirmacao_consulta');
   readonly waTestMsg = signal<string>('');
   readonly waTestResult = signal<WhatsAppTestMessageResultDto | null>(null);
   readonly waTemplatesOverview = signal<WhatsAppTemplatesOverviewDto | null>(null);
@@ -1039,6 +1056,7 @@ export class PlatformTenantsPageComponent implements OnInit {
     this.platformService.sendPlatformWhatsAppTestMessage({
       phone: this.waTestPhone().trim(),
       mode: this.waTestMode(),
+      templateName: this.waTestMode() === 'TEMPLATE' ? this.waTestTemplateName() : undefined,
       message: this.waTestMsg().trim() || undefined
     }).subscribe({
       next: (res) => {

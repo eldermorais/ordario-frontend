@@ -90,6 +90,7 @@ export interface WhatsAppTestMessageRequestDto {
   phone: string;
   message?: string;
   mode?: WhatsAppTestMessageMode;
+  templateName?: string;
 }
 
 export interface WhatsAppTestMessageResultDto {

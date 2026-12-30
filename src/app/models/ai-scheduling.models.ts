@@ -21,6 +21,7 @@ export interface AiSchedulingSettingsDto {
   monthlySessionQuota: number;
   monthlyUsedCount: number;
   aiConfigured: boolean;
+  ownMetaConnected?: boolean;
 }
 
 export interface AiSchedulingSettingsUpdateDto {

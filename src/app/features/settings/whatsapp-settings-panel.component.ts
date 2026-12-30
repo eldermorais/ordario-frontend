@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { DialogService } from '../../core/services/dialog.service';
 import { ToastService } from '../../core/services/toast.service';
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
+import { AiSchedulingService } from '../confirmations/services/ai-scheduling.service';
 import {
   IntegrationConfigResponseDto,
   IntegrationEnvironment,
@@ -1601,6 +1602,8 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
   formButtons: WhatsAppTemplateButtonDto[] = [];
 
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly aiSchedulingService = inject(AiSchedulingService, { optional: true });
+  readonly aiSecretaryEnabled = signal(false);
   private qrPollTimer: ReturnType<typeof setInterval> | null = null;
   private fbSdkPromise: Promise<void> | null = null;
   private metaFallbackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1608,6 +1611,10 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.loadAll();
+    this.aiSchedulingService?.getSettings().subscribe({
+      next: (s) => this.aiSecretaryEnabled.set(Boolean(s?.enabled)),
+      error: () => {}
+    });
   }
 
   ngOnDestroy(): void {
@@ -1686,7 +1693,19 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
     this.testMessageFeedback.set(null);
   }
 
-  switchActiveMode(providerCode: 'ORDARIO_MANAGED' | 'META_CLOUD_API'): void {
+  async switchActiveMode(providerCode: 'ORDARIO_MANAGED' | 'META_CLOUD_API'): Promise<void> {
+    const willDisableAi = providerCode === 'ORDARIO_MANAGED' && !this.isManagedActive() && this.aiSecretaryEnabled();
+    if (willDisableAi) {
+      const confirmed = await this.dialog.confirm({
+        title: 'Desativar Secretária IA?',
+        message: 'A Secretária IA está ativa e funciona apenas com o Número Próprio da Clínica (API Oficial da Meta). Ao mudar para o WhatsApp Oficial do Ordário, a Secretária IA será desativada automaticamente. Deseja continuar?',
+        confirmText: 'Continuar e desativar IA',
+        cancelText: 'Cancelar'
+      });
+      if (!confirmed) {
+        return;
+      }
+    }
     this.switchingMode.set(true);
     this.testMessageFeedback.set(null);
     this.service
@@ -1703,6 +1722,11 @@ export class WhatsappSettingsPanelComponent implements OnInit, OnDestroy {
           this.enabledValue = status.enabled;
           if (status.receptionWhatsapp) {
             this.receptionWhatsappValue = status.receptionWhatsapp;
+          }
+          if (willDisableAi) {
+            this.aiSecretaryEnabled.set(false);
+            this.toast.show('WhatsApp Oficial do Ordário ativado e Secretária IA desativada.');
+            return;
           }
           this.toast.show(
             providerCode === 'ORDARIO_MANAGED'

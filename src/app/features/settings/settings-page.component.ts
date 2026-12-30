@@ -661,7 +661,7 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
     }
 
     @if (activeTab() === 'ai-assistant') {
-      <app-ai-scheduling-settings-panel />
+      <app-ai-scheduling-settings-panel (openWhatsappTab)="setTab('whatsapp')" />
     }
 
     @if (activeTab() === 'integrations') {

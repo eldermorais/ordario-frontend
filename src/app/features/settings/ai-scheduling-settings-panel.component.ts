@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AiSchedulingService } from '../confirmations/services/ai-scheduling.service';
@@ -35,6 +35,17 @@ import { UiBadgeComponent } from '../../shared/components/ui-badge/ui-badge.comp
       @if (loading()) {
         <p style="color: var(--muted);">Carregando configurações da Secretária IA...</p>
       } @else {
+        @if (settings()?.ownMetaConnected === false) {
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; border-radius:12px; background:#fef5e2; border:1px solid #f0d7a7; margin-bottom:16px;">
+            <div style="color:#6d4504; font-size:13.5px;">
+              <strong>Número Próprio da Clínica obrigatório:</strong>
+              A Secretária IA funciona exclusivamente com o WhatsApp próprio da clínica conectado via API Oficial da Meta (Coexistência). Conecte seu número na aba WhatsApp para ativar.
+            </div>
+            <button type="button" class="table-action primary-soft" (click)="openWhatsappTab.emit()">
+              Ir para configurações de WhatsApp
+            </button>
+          </div>
+        }
         <div class="ai-settings-grid">
           <div>
             <label class="toggle-box" style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px; border-radius:12px; background:#eaf5f2; border:1px solid #c5e2da; margin-bottom:14px; cursor:pointer;">
@@ -42,7 +53,7 @@ import { UiBadgeComponent } from '../../shared/components/ui-badge/ui-badge.comp
                 <strong>Ativar Secretária IA no WhatsApp da Clínica</strong>
                 <div style="font-size:12.5px; color:#5a726e;">Responde pedidos de agendamento, remarcação em texto livre, retornos e dúvidas frequentes.</div>
               </div>
-              <input type="checkbox" [(ngModel)]="enabled" name="aiEnabled" />
+              <input type="checkbox" [(ngModel)]="enabled" name="aiEnabled" [disabled]="settings()?.ownMetaConnected === false" />
             </label>
 
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">
@@ -160,6 +171,7 @@ import { UiBadgeComponent } from '../../shared/components/ui-badge/ui-badge.comp
   `]
 })
 export class AiSchedulingSettingsPanelComponent implements OnInit {
+  readonly openWhatsappTab = output<void>();
   private readonly service = inject(AiSchedulingService);
   private readonly toast = inject(ToastService);
 

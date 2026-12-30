@@ -1,6 +1,7 @@
 import { Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { ShellLayoutService } from '../../../core/services/shell-layout.service';
 import { TenantThemeService } from '../../../core/theme/tenant-theme.service';
 import { merge } from 'rxjs';
 import { SiteInboxService } from '../../../features/platform/services/site-inbox.service';
@@ -11,6 +12,7 @@ interface NavItem {
   icon: string;
   route: string;
   count?: number;
+  group?: string;
 }
 
 @Component({
@@ -18,48 +20,54 @@ interface NavItem {
   standalone: true,
   imports: [RouterLink, RouterLinkActive, IconComponent],
   template: `
-    <aside class="sidebar" [class.mobile-open]="mobileMenuOpen()">
-      <a class="brand" [routerLink]="isSuperAdmin() ? '/plataforma' : '/agenda'" [attr.aria-label]="tenantTheme.brandName() + ' Início'" (click)="closeMobileMenu()">
-        @if (tenantTheme.logoUrl(); as logo) {
-          <img [src]="logo" [alt]="tenantTheme.brandName()" class="brand-logo-img" />
-        } @else {
-          <span class="brandmark">
-            @if (tenantTheme.iconUrl(); as icon) {
-              <img [src]="icon" [alt]="tenantTheme.brandName()" style="width: 22px; height: 22px; object-fit: contain; border-radius: 4px;" />
-            } @else {
-              <app-icon name="plus" [size]="20" />
-            }
-          </span>
-          <span class="brand-text" [title]="tenantTheme.brandName()">
-            {{ tenantTheme.brandName() }}
-          </span>
-        }
-      </a>
+    @if (mobileMenuOpen()) {
+      <div class="sidebar-backdrop" (click)="closeMobileMenu()"></div>
+    }
 
-      <button
-        type="button"
-        class="mobile-menu-toggle"
-        aria-label="Abrir menu de navegação"
-        [attr.aria-expanded]="mobileMenuOpen()"
-        (click)="toggleMobileMenu()"
-      >
-        <app-icon [name]="mobileMenuOpen() ? 'close' : 'menu'" [size]="22" />
-      </button>
+    <aside class="sidebar" [class.mobile-open]="mobileMenuOpen()" [class.collapsed]="shellLayout.sidebarCollapsed()">
+      <div class="sidebar-head">
+        <a class="brand" [routerLink]="isSuperAdmin() ? '/plataforma' : '/agenda'" [attr.aria-label]="tenantTheme.brandName() + ' Início'" (click)="closeMobileMenu()">
+          @if (tenantTheme.logoUrl(); as logo) {
+            <img [src]="logo" [alt]="tenantTheme.brandName()" class="brand-logo-img" />
+          } @else {
+            <span class="brandmark">
+              @if (tenantTheme.iconUrl(); as icon) {
+                <img [src]="icon" [alt]="tenantTheme.brandName()" style="width: 22px; height: 22px; object-fit: contain; border-radius: 4px;" />
+              } @else {
+                <app-icon name="plus" [size]="20" />
+              }
+            </span>
+            <span class="brand-text" [title]="tenantTheme.brandName()">
+              {{ tenantTheme.brandName() }}
+            </span>
+          }
+        </a>
+
+        <button
+          type="button"
+          class="mobile-menu-toggle"
+          aria-label="Fechar menu de navegação"
+          [attr.aria-expanded]="mobileMenuOpen()"
+          (click)="closeMobileMenu()"
+        >
+          <app-icon name="close" [size]="20" />
+        </button>
+      </div>
 
       <div class="workspace-label">{{ isSuperAdmin() ? 'PLATAFORMA SAAS' : 'GESTÃO DA CLÍNICA' }}</div>
 
-      @if (mobileMenuOpen()) {
-        <div class="sidebar-backdrop" (click)="closeMobileMenu()"></div>
-      }
-
       <nav aria-label="Menu principal">
-        @for (item of navItems(); track item.route) {
+        @for (item of navItems(); track item.route; let idx = $index) {
+          @if (item.group && (idx === 0 || navItems()[idx - 1].group !== item.group)) {
+            <div class="nav-group-label">{{ item.group }}</div>
+          }
           <a
             [routerLink]="item.route"
             routerLinkActive="active"
             [routerLinkActiveOptions]="{ exact: item.route === '/plataforma' }"
             ariaCurrentWhenActive="page"
             class="nav-item"
+            [title]="item.label"
             [attr.aria-label]="item.count ? item.label + ', ' + item.count + (item.count === 1 ? ' novo' : ' novos') : item.label"
             [attr.data-page]="item.label"
             (click)="closeMobileMenu()"
@@ -72,6 +80,18 @@ interface NavItem {
           </a>
         }
       </nav>
+
+      <button
+        type="button"
+        id="btn-toggle-sidebar-collapse"
+        class="sidebar-collapse-footer-btn"
+        [attr.aria-label]="shellLayout.sidebarCollapsed() ? 'Expandir menu lateral' : 'Recolher menu lateral'"
+        [attr.title]="shellLayout.sidebarCollapsed() ? 'Expandir menu' : 'Recolher menu'"
+        (click)="shellLayout.toggleSidebarCollapsed()"
+      >
+        <app-icon name="chevron" [size]="15" [customClass]="shellLayout.sidebarCollapsed() ? '' : 'flip'" />
+        <span>Recolher menu</span>
+      </button>
 
       <div class="sidebar-bottom">
         <span class="prototype-dot"></span>
@@ -90,7 +110,8 @@ export class SidebarComponent {
   private readonly siteInbox = inject(SiteInboxService);
   readonly auth = inject(AuthService);
   readonly tenantTheme = inject(TenantThemeService);
-  readonly mobileMenuOpen = signal<boolean>(false);
+  readonly shellLayout = inject(ShellLayoutService);
+  readonly mobileMenuOpen = this.shellLayout.mobileMenuOpen;
   readonly isSuperAdmin = computed(() => this.auth.currentUser()?.role === 'SUPER_ADMIN');
 
   constructor() {
@@ -103,11 +124,11 @@ export class SidebarComponent {
   }
 
   toggleMobileMenu(): void {
-    this.mobileMenuOpen.update(open => !open);
+    this.shellLayout.toggleMobileMenu();
   }
 
   closeMobileMenu(): void {
-    this.mobileMenuOpen.set(false);
+    this.shellLayout.closeMobileMenu();
   }
 
   @HostListener('window:keydown.escape')
@@ -144,27 +165,27 @@ export class SidebarComponent {
 
     if (role === 'DOCTOR') {
       return [
-        { label: 'Atendimentos', icon: 'user-doctor', route: '/atendimento' },
-        { label: 'Agenda', icon: 'calendar', route: '/agenda' },
-        { label: 'Pacientes', icon: 'users', route: '/pacientes' },
-        { label: 'Confirmações', icon: 'clock', route: '/confirmacoes' },
-        { label: 'Documentos', icon: 'document', route: '/documentos' },
-        { label: 'Meus Repasses', icon: 'wallet', route: '/meus-repasses' }
+        { label: 'Atendimentos', icon: 'user-doctor', route: '/atendimento', group: 'Consultório' },
+        { label: 'Agenda', icon: 'calendar', route: '/agenda', group: 'Consultório' },
+        { label: 'Pacientes', icon: 'users', route: '/pacientes', group: 'Consultório' },
+        { label: 'Confirmações', icon: 'clock', route: '/confirmacoes', group: 'Consultório' },
+        { label: 'Documentos', icon: 'document', route: '/documentos', group: 'Gestão' },
+        { label: 'Meus Repasses', icon: 'wallet', route: '/meus-repasses', group: 'Gestão' }
       ];
     }
 
     if (role === 'ADMIN') {
       return [
-        { label: 'Painel gerencial', icon: 'chart', route: '/dashboard' },
-        { label: 'Agenda', icon: 'calendar', route: '/agenda' },
-        { label: 'Pacientes', icon: 'users', route: '/pacientes' },
-        { label: 'Recepção', icon: 'reception', route: '/recepcao' },
-        { label: 'Retornos', icon: 'refresh', route: '/retornos' },
-        { label: 'Confirmações', icon: 'clock', route: '/confirmacoes' },
-        { label: 'Financeiro', icon: 'wallet', route: '/financeiro' },
-        { label: 'Relatórios', icon: 'chart', route: '/relatorios' },
-        { label: 'Documentos', icon: 'document', route: '/documentos' },
-        { label: 'Configurações', icon: 'settings', route: '/configuracoes' }
+        { label: 'Painel gerencial', icon: 'chart', route: '/dashboard', group: 'Visão Geral' },
+        { label: 'Agenda', icon: 'calendar', route: '/agenda', group: 'Operação Clínica' },
+        { label: 'Pacientes', icon: 'users', route: '/pacientes', group: 'Operação Clínica' },
+        { label: 'Recepção', icon: 'reception', route: '/recepcao', group: 'Operação Clínica' },
+        { label: 'Retornos', icon: 'refresh', route: '/retornos', group: 'Operação Clínica' },
+        { label: 'Confirmações', icon: 'clock', route: '/confirmacoes', group: 'Operação Clínica' },
+        { label: 'Financeiro', icon: 'wallet', route: '/financeiro', group: 'Financeiro & Gestão' },
+        { label: 'Relatórios', icon: 'chart', route: '/relatorios', group: 'Financeiro & Gestão' },
+        { label: 'Documentos', icon: 'document', route: '/documentos', group: 'Sistema' },
+        { label: 'Configurações', icon: 'settings', route: '/configuracoes', group: 'Sistema' }
       ];
     }
 

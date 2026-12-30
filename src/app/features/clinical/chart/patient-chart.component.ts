@@ -28,17 +28,50 @@ import { PatientResponseDto } from '../../../models/patient.models';
   imports: [CommonModule, FormsModule, IconComponent, CpfPipe, AttachmentViewerModalComponent],
   styles: [`
     .allergy-alert-card {
-      background: #fff8ec !important;
-      border-color: #e7c791 !important;
+      background: #fff5f5 !important;
+      border-color: #f3c4c4 !important;
+      border-left: 4px solid #dc2626 !important;
     }
     .allergy-alert-card h3 {
-      color: #85541c;
+      color: #9f2d2d;
     }
     .allergy-lock-note {
       display: block;
-      color: #85541c;
+      color: #9f2d2d;
       font-size: 12px;
       margin-bottom: 8px;
+    }
+    .chart-two-col {
+      display: grid;
+      grid-template-columns: 350px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+      margin-top: 18px;
+    }
+    .chart-left-rail {
+      position: sticky;
+      top: 82px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .chart-left-rail .clinical-section,
+    .chart-right-main .clinical-section {
+      margin: 0 !important;
+    }
+    .chart-right-main {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      min-width: 0;
+    }
+    @media (max-width: 1080px) {
+      .chart-two-col {
+        grid-template-columns: 1fr;
+      }
+      .chart-left-rail {
+        position: static;
+      }
     }
     .chart-page .document-card-status .badge {
       width: fit-content;
@@ -168,9 +201,10 @@ import { PatientResponseDto } from '../../../models/patient.models';
           </section>
         }
 
-        <!-- Seções Resumidas: Alergias e Medicações -->
-        <div class="chart-summary-grid">
-          <section class="clinical-section" [class.allergy-alert-card]="hasRegisteredAllergy()">
+        <div class="chart-two-col">
+          <!-- Coluna Esquerda Fixa: Alergias, Medicações e Auditoria -->
+          <aside class="chart-left-rail">
+            <section class="clinical-section" [class.allergy-alert-card]="hasRegisteredAllergy()">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;">
               <h3 style="margin: 0;">Alergias Registradas</h3>
               @if (isDoctor()) {
@@ -259,10 +293,31 @@ import { PatientResponseDto } from '../../../models/patient.models';
               <p class="time-muted">Nenhum medicamento contínuo registrado.</p>
             }
           </section>
-        </div>
 
-        <!-- Linha do Tempo Longitudinal dos Atendimentos -->
-        <section class="clinical-section" style="margin-top: 24px;">
+            <!-- Auditoria de Acessos ao Prontuário (compacta na rail) -->
+            <details class="clinical-section" id="chart-access-audit">
+              <summary style="cursor: pointer; font-weight: 600; font-size: 14px;">
+                Auditoria de Acessos ({{ accessLogs().length }})
+              </summary>
+              @if (accessLogs().length > 0) {
+                <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; max-height: 220px; overflow: auto;">
+                  @for (log of accessLogs(); track log.id) {
+                    <div style="display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line);">
+                      <span><strong>{{ log.origin || 'web' }}</strong>@if (log.doctorName) { · {{ log.doctorName }} }</span>
+                      <small class="time-muted">{{ log.occurredAt | date:'dd/MM/yyyy HH:mm' }}</small>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <p class="time-muted" style="margin-top: 8px;">Nenhum acesso auditado registrado.</p>
+              }
+            </details>
+          </aside>
+
+          <!-- Coluna Direita: Linha do Tempo, Documentos e Anexos -->
+          <div class="chart-right-main">
+            <!-- Linha do Tempo Longitudinal dos Atendimentos -->
+            <section class="clinical-section">
           <h2>Linha do Tempo dos Atendimentos</h2>
 
           @if (chartEncounters().length; as count) {
@@ -444,25 +499,8 @@ import { PatientResponseDto } from '../../../models/patient.models';
             <p class="time-muted">Nenhum exame ou anexo registrado para este paciente.</p>
           }
         </section>
-
-        <!-- Auditoria de Acessos ao Prontuário -->
-        <details class="clinical-section" id="chart-access-audit" style="margin-top: 24px;">
-          <summary style="cursor: pointer; font-weight: 600;">
-            Auditoria de Acessos ao Prontuário ({{ accessLogs().length }})
-          </summary>
-          @if (accessLogs().length > 0) {
-            <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px;">
-              @for (log of accessLogs(); track log.id) {
-                <div style="display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line);">
-                  <span><strong>{{ log.origin || 'web' }}</strong>@if (log.doctorName) { · {{ log.doctorName }} }</span>
-                  <small class="time-muted">{{ log.occurredAt | date:'dd/MM/yyyy HH:mm:ss' }}</small>
-                </div>
-              }
-            </div>
-          } @else {
-            <p class="time-muted" style="margin-top: 10px;">Nenhum acesso auditado registrado.</p>
-          }
-        </details>
+          </div>
+        </div>
       }
     </div>
 

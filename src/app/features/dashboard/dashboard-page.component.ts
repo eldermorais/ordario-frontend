@@ -778,7 +778,7 @@ const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
               <article class="dash-panel-card" aria-label="Meta do mês">
                 <div class="dash-card-head">
                   <div>
-                    <h3>Meta de {{ goal.yearMonth }} e projeção de fechamento</h3>
+                    <h3>Meta de {{ formatYearMonthPt(goal.yearMonth) }} e projeção de fechamento</h3>
                     @if (goal.configured) {
                       <small>
                         Acumulado: <strong>{{ formatMoney(goal.currentMonthRevenueCents) }}</strong> de
@@ -1625,6 +1625,14 @@ export class DashboardPageComponent implements OnInit {
     if (parts.length === 0) return '?';
     if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+
+  formatYearMonthPt(ym?: string | null): string {
+    if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || '';
+    const [year, month] = ym.split('-');
+    const months = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+    const idx = Number(month) - 1;
+    return idx >= 0 && idx < 12 ? `${months[idx]} de ${year}` : ym;
   }
 
   formatMoney(cents?: number): string {

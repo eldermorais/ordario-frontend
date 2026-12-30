@@ -9,6 +9,8 @@ import { ClinicContextService } from '../../core/context/clinic-context.service'
 import { AuthService } from '../../core/auth/auth.service';
 import { CentsCurrencyPipe } from '../../shared/pipes/cents-currency.pipe';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+import { UiPageHeaderComponent } from '../../shared/components/ui-page-header/ui-page-header.component';
+import { UiKpiCardComponent } from '../../shared/components/ui-kpi-card/ui-kpi-card.component';
 import { ChargeDetailModalComponent } from './components/charge-detail-modal.component';
 import { ChargeCreateDrawerComponent } from './components/charge-create-drawer.component';
 import { CashRegisterPanelComponent } from './components/cash-register-panel.component';
@@ -47,6 +49,8 @@ interface FinanceTableRow {
     FormsModule,
     CentsCurrencyPipe,
     IconComponent,
+    UiPageHeaderComponent,
+    UiKpiCardComponent,
     ChargeDetailModalComponent,
     ChargeCreateDrawerComponent,
     CashRegisterPanelComponent,
@@ -182,18 +186,18 @@ interface FinanceTableRow {
       </section>
     } @else {
       <!-- VISÃO ADMINISTRATIVA / RECEPÇÃO COMPLETA -->
-      <div class="page-heading">
-        <div>
-          <div class="eyebrow">GESTÃO ADMINISTRATIVA</div>
-          <h1>Financeiro</h1>
-          <p>Gestão de cobranças particulares, pagamentos e recibos da clínica</p>
-        </div>
-        @if (!auth.isTissBiller()) {
-          <button type="button" class="button primary" (click)="openCreateCharge()">
+      <app-page-header
+        eyebrow="GESTÃO ADMINISTRATIVA"
+        title="Financeiro"
+        subtitle="Gestão de cobranças particulares, pagamentos e recibos da clínica"
+      >
+        @if (!auth.isTissBiller() && activeTab() === 'charges') {
+          <button actions type="button" class="button primary" (click)="openCreateCharge()">
+            <app-icon name="plus" [size]="16" />
             Nova cobrança
           </button>
         }
-      </div>
+      </app-page-header>
 
       <div class="patient-tabs finance-tabs" role="tablist" aria-label="Módulos financeiros" style="margin-bottom: 20px;">
         @if (!auth.isTissBiller()) {
@@ -277,8 +281,8 @@ interface FinanceTableRow {
       } @else {
       <!-- Filtros Administrativos -->
       <section class="finance-filter-card" aria-label="Filtros financeiros">
-        <div style="display: flex; align-items: flex-end; flex-wrap: wrap; gap: 14px; margin-bottom: 14px;">
-          <label class="field" style="flex: 1 1 200px; min-width: 180px;">
+        <div style="display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px;">
+          <label class="field" style="flex: 1.5 1 220px; min-width: 190px;">
             Buscar paciente
             <input
               type="text"
@@ -287,25 +291,7 @@ interface FinanceTableRow {
               placeholder="Nome do paciente"
             />
           </label>
-          <label class="field" style="flex: 0 1 155px; min-width: 140px;">
-            Médico
-            <select [(ngModel)]="filterDoctor" (change)="applyFilters()">
-              <option value="all">Todos</option>
-              @for (doc of doctors(); track doc.id) {
-                <option [value]="doc.id">{{ doc.name }}</option>
-              }
-            </select>
-          </label>
-          <label class="field" style="flex: 0 1 155px; min-width: 140px;">
-            Procedimento
-            <select [(ngModel)]="filterProcedure" (change)="applyFilters()">
-              <option value="all">Todos</option>
-              @for (proc of procedures(); track proc.id) {
-                <option [value]="proc.name">{{ proc.name }}</option>
-              }
-            </select>
-          </label>
-          <label class="field" style="flex: 0 1 145px; min-width: 135px;">
+          <label class="field" style="flex: 0 1 165px; min-width: 145px;">
             Status
             <select [(ngModel)]="filterStatus" (change)="applyFilters()">
               <option value="all">Todos</option>
@@ -316,56 +302,86 @@ interface FinanceTableRow {
               <option value="UNBILLED">Não cobrada</option>
             </select>
           </label>
-          <label class="field" style="flex: 0 1 150px; min-width: 135px;">
-            Forma utilizada
-            <select [(ngModel)]="filterMethod" (change)="applyFilters()">
-              <option value="all">Todas</option>
-              <option value="PIX">PIX</option>
-              <option value="CREDIT_CARD">Cartão de Crédito</option>
-              <option value="DEBIT_CARD">Cartão de Débito</option>
-              <option value="CASH">Dinheiro</option>
-              <option value="BANK_TRANSFER">Transferência Bancária</option>
-            </select>
-          </label>
-          <label class="field" style="flex: 0 1 140px; min-width: 130px;">
+          <label class="field" style="flex: 0 1 145px; min-width: 135px;">
             De
             <input type="date" [(ngModel)]="startDate" (change)="loadData()" />
           </label>
-          <label class="field" style="flex: 0 1 140px; min-width: 130px;">
+          <label class="field" style="flex: 0 1 145px; min-width: 135px;">
             Até
             <input type="date" [(ngModel)]="endDate" (change)="loadData()" />
           </label>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="button" (click)="showAdvancedFilters.set(!showAdvancedFilters())">
+              {{ showAdvancedFilters() ? 'Ocultar filtros' : 'Mais filtros' }}
+            </button>
+            <button type="button" class="button" (click)="clearFilters()">
+              Limpar filtros
+            </button>
+          </div>
         </div>
 
-        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-          <button type="button" class="button" (click)="clearFilters()">
-            Limpar filtros
-          </button>
-          <span style="font-size: 12px; color: var(--muted);">
-            Filtros aplicados automaticamente · Datas consideram a data da consulta.
-          </span>
-        </div>
+        @if (showAdvancedFilters()) {
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line);">
+            <label class="field">
+              Médico
+              <select [(ngModel)]="filterDoctor" (change)="applyFilters()">
+                <option value="all">Todos</option>
+                @for (doc of doctors(); track doc.id) {
+                  <option [value]="doc.id">{{ doc.name }}</option>
+                }
+              </select>
+            </label>
+            <label class="field">
+              Procedimento
+              <select [(ngModel)]="filterProcedure" (change)="applyFilters()">
+                <option value="all">Todos</option>
+                @for (proc of procedures(); track proc.id) {
+                  <option [value]="proc.name">{{ proc.name }}</option>
+                }
+              </select>
+            </label>
+            <label class="field">
+              Forma utilizada
+              <select [(ngModel)]="filterMethod" (change)="applyFilters()">
+                <option value="all">Todas</option>
+                <option value="PIX">PIX</option>
+                <option value="CREDIT_CARD">Cartão de Crédito</option>
+                <option value="DEBIT_CARD">Cartão de Débito</option>
+                <option value="CASH">Dinheiro</option>
+                <option value="BANK_TRANSFER">Transferência Bancária</option>
+              </select>
+            </label>
+          </div>
+        }
       </section>
 
       <!-- Métricas Consolidadas -->
-      <p style="font-size: 12px; color: var(--muted);">Totais gerais da clínica ou unidade selecionada, sem aplicar os filtros da lista. Recebidos inclui pagamentos parciais.</p>
+      <p style="font-size: 12px; color: var(--muted); margin: 0 0 10px;">Totais gerais da clínica ou unidade selecionada, sem aplicar os filtros da lista. Recebidos inclui pagamentos parciais.</p>
       <div class="finance-metrics" style="margin-bottom: 24px;">
-        <div>
-          <span>Pendentes</span>
-          <strong>{{ (metrics()?.pendingAmountCents ?? metrics()?.totalPendingCents ?? 0) | centsCurrency }}</strong>
-        </div>
-        <div>
-          <span>Parciais</span>
-          <strong>{{ (metrics()?.partialAmountCents ?? 0) | centsCurrency }}</strong>
-        </div>
-        <div>
-          <span>Recebidos</span>
-          <strong>{{ (metrics()?.paidAmountCents ?? metrics()?.totalPaidCents ?? 0) | centsCurrency }}</strong>
-        </div>
-        <div>
-          <span>Canceladas</span>
-          <strong>{{ metrics()?.cancelledCount ?? 0 }}</strong>
-        </div>
+        <app-kpi-card
+          label="Pendentes"
+          [value]="((metrics()?.pendingAmountCents ?? metrics()?.totalPendingCents ?? 0) | centsCurrency) || 'R$ 0,00'"
+          icon="clock"
+          tone="warn"
+        />
+        <app-kpi-card
+          label="Parciais"
+          [value]="((metrics()?.partialAmountCents ?? 0) | centsCurrency) || 'R$ 0,00'"
+          icon="wallet"
+          tone="info"
+        />
+        <app-kpi-card
+          label="Recebidos"
+          [value]="((metrics()?.paidAmountCents ?? metrics()?.totalPaidCents ?? 0) | centsCurrency) || 'R$ 0,00'"
+          icon="check"
+          tone="primary"
+        />
+        <app-kpi-card
+          label="Canceladas"
+          [value]="metrics()?.cancelledCount ?? 0"
+          icon="info"
+          tone="danger"
+        />
       </div>
 
       <!-- Tabela de Cobranças -->
@@ -452,11 +468,11 @@ interface FinanceTableRow {
                     </td>
                     <td>
                       @if (row.charge) {
-                        <button type="button" class="table-action" (click)="openChargeDetails(row.charge)">
+                        <button type="button" class="table-action primary-soft" (click)="openChargeDetails(row.charge)">
                           Detalhes
                         </button>
                       } @else {
-                        <button type="button" class="table-action" (click)="createChargeFor(row.appointment!)">
+                        <button type="button" class="table-action primary-soft" (click)="createChargeFor(row.appointment!)">
                           Criar cobrança
                         </button>
                       }
@@ -521,6 +537,7 @@ export class FinancePageComponent implements OnInit {
   readonly procedures = signal<ProcedureDto[]>([]);
 
   // Filtros
+  readonly showAdvancedFilters = signal(false);
   startDate = formatLocalDate();
   endDate = formatLocalDate();
   searchPatient = '';

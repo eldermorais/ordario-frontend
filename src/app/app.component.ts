@@ -5,6 +5,7 @@ import { CommonModule } from '@angular/common';
 import { filter, map } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
 import { ClinicContextService } from './core/context/clinic-context.service';
+import { ShellLayoutService } from './core/services/shell-layout.service';
 import { SidebarComponent } from './shared/components/app-shell/sidebar.component';
 import { TopbarComponent } from './shared/components/app-shell/topbar.component';
 import { ToastComponent } from './shared/components/toast/toast.component';
@@ -48,7 +49,7 @@ import { QuickCommandPaletteComponent } from './shared/components/quick-command-
         </div>
       }
       <app-sidebar />
-      <div class="shell">
+      <div class="shell" [class.sidebar-collapsed]="shellLayout.sidebarCollapsed()">
         <app-topbar />
         <main id="main" tabindex="-1">
           <router-outlet />
@@ -65,6 +66,7 @@ import { QuickCommandPaletteComponent } from './shared/components/quick-command-
 export class AppComponent {
   readonly auth = inject(AuthService);
   readonly clinicContext = inject(ClinicContextService);
+  readonly shellLayout = inject(ShellLayoutService);
   readonly router = inject(Router);
 
   private readonly currentUrl = toSignal(

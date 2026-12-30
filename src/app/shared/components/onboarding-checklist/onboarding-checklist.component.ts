@@ -221,19 +221,23 @@ export interface OnboardingChecklistDto {
       justify-content: flex-end;
     }
     .onb-reopen-bar {
-      display: flex;
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
       gap: 10px;
-      padding: 8px 14px;
-      margin-bottom: 16px;
+      width: fit-content;
+      padding: 6px 14px;
+      margin-bottom: 12px;
       background: #f8faf9;
       border: 1px dashed var(--line);
-      border-radius: 8px;
+      border-radius: 999px;
       font-size: 12px;
+      line-height: 1.2;
       color: var(--muted);
     }
     .onb-reopen-bar .text-btn {
+      margin: 0;
+      padding: 0;
+      line-height: 1.2;
       font-size: 12px;
       font-weight: 600;
       color: var(--primary);

@@ -7,6 +7,7 @@ import { PatientResponseDto, PatientSummaryDto } from '../../models/patient.mode
 import { AppointmentResponseDto } from '../../models/scheduling.models';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { AvatarComponent } from '../../shared/components/avatar/avatar.component';
+import { UiPageHeaderComponent } from '../../shared/components/ui-page-header/ui-page-header.component';
 import { PatientFormDrawerComponent } from './components/patient-form-drawer.component';
 import { PatientProfileComponent } from './components/patient-profile.component';
 import { AppointmentFormDrawerComponent } from '../agenda/components/appointment-form-drawer.component';
@@ -23,6 +24,7 @@ import { DialogService } from '../../core/services/dialog.service';
     FormsModule,
     IconComponent,
     AvatarComponent,
+    UiPageHeaderComponent,
     PatientFormDrawerComponent,
     PatientProfileComponent,
     AppointmentFormDrawerComponent,
@@ -47,21 +49,18 @@ import { DialogService } from '../../core/services/dialog.service';
       }
     } @else {
       <!-- Cabeçalho da Página -->
-      <div class="page-heading">
-        <div>
-          <div class="eyebrow">CADASTROS</div>
-          <h1>Pacientes</h1>
-          <p>Cadastros organizados para um atendimento mais próximo e seguro.</p>
-        </div>
+      <app-page-header
+        eyebrow="CADASTROS"
+        title="Pacientes"
+        subtitle="Cadastros organizados para um atendimento mais próximo e seguro."
+      >
         @if (!auth.isDoctor()) {
-          <div class="heading-actions">
-            <button type="button" class="button primary" aria-label="Novo paciente" (click)="openCreateDrawer()">
-              <app-icon name="plus" [size]="18" />
-              Novo paciente
-            </button>
-          </div>
+          <button actions type="button" class="button primary" aria-label="Novo paciente" (click)="openCreateDrawer()">
+            <app-icon name="plus" [size]="18" />
+            Novo paciente
+          </button>
         }
-      </div>
+      </app-page-header>
 
       <!-- Card Principal de Pacientes -->
       <section class="patients-card">
@@ -145,7 +144,7 @@ import { DialogService } from '../../core/services/dialog.service';
                             {{ patient.socialName || patient.name }}
                           </button>
                           <small>
-                            {{ patient.socialName ? 'Nome civil: ' + patient.name : 'Cadastro ' + patient.id.slice(0, 8).toUpperCase() }}
+                            {{ patient.socialName ? 'Nome civil: ' + patient.name : (patient.active ? 'Paciente ativo' : 'Cadastro inativo') }}
                           </small>
                         </div>
                       </div>
@@ -182,7 +181,7 @@ import { DialogService } from '../../core/services/dialog.service';
                         @if (auth.isDoctor()) {
                           <button
                             type="button"
-                            class="table-action"
+                            class="table-action primary-soft"
                             (click)="openDoctorChart(patient.id)"
                           >
                             Ver prontuário
@@ -197,7 +196,7 @@ import { DialogService } from '../../core/services/dialog.service';
                           </button>
                           <button
                             type="button"
-                            class="table-action"
+                            class="table-action primary-soft"
                             (click)="onRowBooking(patient)"
                           >
                             {{ patient.active ? 'Agendar' : 'Reativar' }}

@@ -108,11 +108,12 @@ interface VisualEvent {
         <app-mini-calendar [(selectedDate)]="selectedDate" />
 
         <section class="doctor-filter">
-          <div class="filter-head-row">
-            <div class="section-label" style="margin: 0;">
-              Profissionais <span>{{ selectedDoctorsCount() }}/{{ doctors().length }}</span>
+          <div class="filter-head-row" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;">
+            <div class="section-label" style="margin: 0; display: flex; align-items: center; gap: 6px;">
+              <span>Profissionais</span>
+              <span style="float: none;">{{ selectedDoctorsCount() }}/{{ doctors().length }}</span>
             </div>
-            <button type="button" class="text-btn" (click)="toggleSelectAllDoctors()">
+            <button type="button" class="text-btn" style="margin: 0;" (click)="toggleSelectAllDoctors()">
               {{ selectedDoctorsCount() === doctors().length ? 'Limpar' : 'Todos' }}
             </button>
           </div>
@@ -123,7 +124,7 @@ interface VisualEvent {
               type="text"
               [ngModel]="doctorSearch()"
               (ngModelChange)="doctorSearch.set($event)"
-              placeholder="Buscar profissional ou especialidade..."
+              placeholder="Buscar profissional..."
               aria-label="Buscar profissional ou especialidade"
             />
             @if (doctorSearch()) {
@@ -891,7 +892,11 @@ export class AgendaPageComponent implements OnInit {
     this.agendaService.getProfessionals(true).subscribe({
       next: (docs) => {
         this.doctors.set(docs);
-        const set = new Set(docs.map(d => d.id));
+        const currentUser = this.auth.currentUser();
+        const ownDoc = this.auth.isDoctor()
+          ? docs.find(d => d.id === currentUser?.professionalId || (currentUser?.professionalName && d.name.toLowerCase() === currentUser.professionalName.toLowerCase()))
+          : undefined;
+        const set = ownDoc ? new Set([ownDoc.id]) : new Set(docs.map(d => d.id));
         this.selectedDoctorIds.set(set);
         this.loadAppointments();
       },

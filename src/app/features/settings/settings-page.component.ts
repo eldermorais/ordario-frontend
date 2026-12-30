@@ -251,10 +251,6 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
             <h2>Identificação e Informações Cadastrais</h2>
             <p class="section-desc">Dados oficiais utilizados para faturamento, receitas e documentos clínicos.</p>
           </div>
-          <button type="button" class="button secondary" (click)="openEditClinicDrawer()">
-            <app-icon [name]="'edit'" [size]="16" />
-            Editar Dados
-          </button>
         </div>
 
         @if (isLoadingClinic()) {
@@ -353,7 +349,7 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
           </div>
         } @else {
           <div class="table-scroll">
-            <table class="patient-table">
+            <table class="patient-table settings-table">
               <caption class="sr-only">Unidades de Atendimento</caption>
               <thead>
                 <tr>
@@ -462,7 +458,7 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
           </div>
         } @else {
           <div class="table-scroll">
-            <table class="patient-table">
+            <table class="patient-table settings-table">
               <caption class="sr-only">Corpo Clínico e Profissionais</caption>
               <thead>
                 <tr>
@@ -612,7 +608,7 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
           </div>
 
           <div class="table-scroll">
-            <table class="patient-table">
+            <table class="patient-table settings-table">
               <thead>
                 <tr>
                   <th scope="col">Nome</th>
@@ -710,7 +706,7 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
           </div>
         } @else {
           <div class="table-scroll">
-            <table class="patient-table">
+            <table class="patient-table settings-table">
               <caption class="sr-only">Lista de Operadores e Usuários</caption>
               <thead>
                 <tr>
@@ -785,9 +781,8 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
                         </button>
                         <button
                           type="button"
-                          class="table-action"
+                          class="table-action primary-soft"
                           (click)="openResetPasswordModal(user)"
-                          style="color: var(--primary);"
                         >
                           Redefinir Senha
                         </button>

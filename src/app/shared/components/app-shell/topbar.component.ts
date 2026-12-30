@@ -1,10 +1,11 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ClinicContextService } from '../../../core/context/clinic-context.service';
 import { CommandPaletteService } from '../../../core/services/command-palette.service';
+import { ShellLayoutService } from '../../../core/services/shell-layout.service';
 import { TenantThemeService } from '../../../core/theme/tenant-theme.service';
 import { IconComponent } from '../icon/icon.component';
 import { AvatarComponent } from '../avatar/avatar.component';
@@ -16,17 +17,20 @@ import { AvatarComponent } from '../avatar/avatar.component';
   template: `
     <header class="topbar">
       <div class="clinic">
+        <button
+          type="button"
+          id="btn-mobile-menu-topbar"
+          class="topbar-mobile-menu-btn"
+          aria-label="Abrir menu de navegação"
+          [attr.aria-expanded]="shellLayout.mobileMenuOpen()"
+          (click)="shellLayout.toggleMobileMenu()"
+        >
+          <app-icon [name]="shellLayout.mobileMenuOpen() ? 'close' : 'menu'" [size]="20" />
+        </button>
         <app-icon name="reception" [size]="20" />
         @if (isSuperAdmin()) {
           <span class="clinic-brand-name">Plataforma Ordário · Gestão SaaS</span>
         } @else {
-          <span
-            class="clinic-brand-name"
-            [title]="tenantTheme.brandName() !== 'Ordário' ? tenantTheme.brandName() : (context.clinic()?.name || context.clinic()?.tradeName || context.clinic()?.legalName || 'Ordário')"
-          >
-            {{ tenantTheme.brandName() !== 'Ordário' ? tenantTheme.brandName() : (context.clinic()?.name || context.clinic()?.tradeName || context.clinic()?.legalName || 'Ordário') }}
-          </span>
-          <span class="divider"></span>
           <label class="unit-context">
             <span class="sr-only">Unidade Operacional</span>
             <select
@@ -64,37 +68,65 @@ import { AvatarComponent } from '../avatar/avatar.component';
               <kbd class="topbar-search-kbd">Ctrl+K</kbd>
             </button>
           }
-          <a
-            routerLink="/perfil"
-            class="profile-link"
-            title="Meu Perfil e Alterar Senha"
-            aria-label="Abrir Meu Perfil"
-          >
-            <app-avatar [initials]="userInitials()" [color]="userColor()" size="small" />
-            <div>
-              <strong>{{ user.name }}</strong>
-              <small>{{ roleLabel() }}</small>
-            </div>
-          </a>
-          <button
-            type="button"
-            class="button compact"
-            style="margin-left: 8px;"
-            aria-label="Encerrar sessão"
-            (click)="auth.logout()"
-          >
-            Sair
-          </button>
+          <div class="user-menu-wrap">
+            <button
+              type="button"
+              id="btn-user-menu"
+              class="profile-trigger"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="userMenuOpen()"
+              aria-label="Menu do usuário"
+              (click)="toggleUserMenu()"
+            >
+              <app-avatar [initials]="userInitials()" [color]="userColor()" size="small" />
+              <div class="profile-trigger-text">
+                <strong>{{ user.name }}</strong>
+                <small>{{ roleLabel() }}</small>
+              </div>
+              <app-icon name="chevron" [size]="14" customClass="profile-trigger-chevron" />
+            </button>
+
+            @if (userMenuOpen()) {
+              <div class="user-menu-popover" role="menu" aria-label="Opções da conta">
+                <div class="user-menu-header">
+                  <strong>{{ user.name }}</strong>
+                  <small>{{ roleLabel() }}{{ user.email ? ' · ' + user.email : '' }}</small>
+                </div>
+                <a
+                  routerLink="/perfil"
+                  class="user-menu-item"
+                  role="menuitem"
+                  (click)="closeUserMenu()"
+                >
+                  <app-icon name="user" [size]="15" />
+                  <span>Meu Perfil e Senha</span>
+                </a>
+                <button
+                  type="button"
+                  class="user-menu-item danger"
+                  role="menuitem"
+                  aria-label="Encerrar sessão"
+                  (click)="closeUserMenu(); auth.logout()"
+                >
+                  <app-icon name="lock" [size]="15" />
+                  <span>Sair da conta</span>
+                </button>
+              </div>
+            }
+          </div>
         }
       </div>
     </header>
   `
 })
 export class TopbarComponent {
+  private readonly el = inject(ElementRef<HTMLElement>);
   readonly auth = inject(AuthService);
   readonly context = inject(ClinicContextService);
   readonly commandPalette = inject(CommandPaletteService);
   readonly tenantTheme = inject(TenantThemeService);
+  readonly shellLayout = inject(ShellLayoutService);
+  readonly userMenuOpen = signal(false);
 
   readonly isSuperAdmin = computed(() => this.auth.currentUser()?.role === 'SUPER_ADMIN');
 
@@ -132,5 +164,29 @@ export class TopbarComponent {
 
   onUnitSelect(unitId: string): void {
     this.context.setUnit(unitId || '');
+  }
+
+  toggleUserMenu(): void {
+    this.userMenuOpen.update(open => !open);
+  }
+
+  closeUserMenu(): void {
+    this.userMenuOpen.set(false);
+  }
+
+  @HostListener('window:keydown.escape')
+  onEscape(): void {
+    if (this.userMenuOpen()) {
+      this.closeUserMenu();
+    }
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.userMenuOpen()) return;
+    const target = event.target as Node | null;
+    if (target && !this.el.nativeElement.contains(target)) {
+      this.closeUserMenu();
+    }
   }
 }

@@ -10,6 +10,8 @@ import { ToastService } from '../../core/services/toast.service';
 import { DialogService } from '../../core/services/dialog.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
+import { UiPageHeaderComponent } from '../../shared/components/ui-page-header/ui-page-header.component';
+import { UiKpiCardComponent } from '../../shared/components/ui-kpi-card/ui-kpi-card.component';
 import { CheckinDrawerComponent } from './components/checkin-drawer.component';
 import { ReceptionReasonDrawerComponent } from './components/reception-reason-drawer.component';
 import { AppointmentDetailDrawerComponent } from '../agenda/components/appointment-detail-drawer.component';
@@ -26,6 +28,8 @@ import { formatLocalDate, formatTimeShort } from '../../shared/utils/date-utils'
     FormsModule,
     IconComponent,
     StatusBadgeComponent,
+    UiPageHeaderComponent,
+    UiKpiCardComponent,
     CheckinDrawerComponent,
     ReceptionReasonDrawerComponent,
     AppointmentDetailDrawerComponent
@@ -77,13 +81,11 @@ import { formatLocalDate, formatTimeShort } from '../../shared/utils/date-utils'
   `],
   template: `
     <!-- Cabeçalho da Página -->
-    <div class="page-heading">
-      <div>
-        <div class="eyebrow">RECEPÇÃO E ATENDIMENTO</div>
-        <h1>Fila da Recepção</h1>
-        <p>Acompanhe cada chegada, da sala de espera ao consultório médico.</p>
-      </div>
-    </div>
+    <app-page-header
+      eyebrow="RECEPÇÃO E ATENDIMENTO"
+      title="Fila da Recepção"
+      subtitle="Acompanhe cada chegada, da sala de espera ao consultório médico."
+    />
 
     <!-- Controles e Filtros -->
     <section class="reception-controls" aria-label="Filtros da recepção">
@@ -143,60 +145,61 @@ import { formatLocalDate, formatTimeShort } from '../../shared/utils/date-utils'
 
     <!-- Cards de Métricas e Contadores -->
     <div class="reception-counters">
-      <button
-        type="button"
-        class="reception-counter"
-        [class.active]="selectedStatus === 'expected'"
-        (click)="onCounterClick('expected')"
-        aria-label="Filtrar previstos para chegar"
-      >
-        <span>Previstos para chegar <app-icon name="calendar" [size]="17" /></span>
-        <strong>{{ metrics()?.expected ?? metrics()?.expectedCount ?? 0 }}</strong>
-      </button>
+      <app-kpi-card
+        label="Previstos para chegar"
+        [value]="metrics()?.expected ?? metrics()?.expectedCount ?? 0"
+        icon="calendar"
+        tone="info"
+        [clickable]="true"
+        [active]="selectedStatus === 'expected'"
+        ariaLabel="Filtrar previstos para chegar"
+        (cardClick)="onCounterClick('expected')"
+      />
 
-      <button
-        type="button"
-        class="reception-counter waiting"
-        [class.active]="selectedStatus === 'WAITING'"
-        (click)="onCounterClick('WAITING')"
-        aria-label="Filtrar aguardando atendimento"
-      >
-        <span>Aguardando <app-icon name="clock" [size]="17" /></span>
-        <strong>{{ metrics()?.waiting ?? metrics()?.waitingCount ?? 0 }}</strong>
-      </button>
+      <app-kpi-card
+        label="Aguardando"
+        [value]="metrics()?.waiting ?? metrics()?.waitingCount ?? 0"
+        icon="clock"
+        tone="warn"
+        [clickable]="true"
+        [active]="selectedStatus === 'WAITING'"
+        ariaLabel="Filtrar aguardando atendimento"
+        (cardClick)="onCounterClick('WAITING')"
+      />
 
-      <button
-        type="button"
-        class="reception-counter"
-        [class.active]="selectedStatus === 'IN_PROGRESS'"
-        (click)="onCounterClick('IN_PROGRESS')"
-        aria-label="Filtrar em atendimento"
-      >
-        <span>Em atendimento <app-icon name="reception" [size]="17" /></span>
-        <strong>{{ metrics()?.inProgress ?? metrics()?.inProgressCount ?? 0 }}</strong>
-      </button>
+      <app-kpi-card
+        label="Em atendimento"
+        [value]="metrics()?.inProgress ?? metrics()?.inProgressCount ?? 0"
+        icon="reception"
+        tone="slate"
+        [clickable]="true"
+        [active]="selectedStatus === 'IN_PROGRESS'"
+        ariaLabel="Filtrar em atendimento"
+        (cardClick)="onCounterClick('IN_PROGRESS')"
+      />
 
-      <button
-        type="button"
-        class="reception-counter"
-        [class.active]="selectedStatus === 'FINISHED'"
-        (click)="onCounterClick('FINISHED')"
-        aria-label="Filtrar finalizados"
-      >
-        <span>Finalizados <app-icon name="check" [size]="17" /></span>
-        <strong>{{ metrics()?.finished ?? metrics()?.finishedCount ?? 0 }}</strong>
-      </button>
+      <app-kpi-card
+        label="Finalizados"
+        [value]="metrics()?.finished ?? metrics()?.finishedCount ?? 0"
+        icon="check"
+        tone="primary"
+        [clickable]="true"
+        [active]="selectedStatus === 'FINISHED'"
+        ariaLabel="Filtrar finalizados"
+        (cardClick)="onCounterClick('FINISHED')"
+      />
 
-      <button
-        type="button"
-        class="reception-counter absent"
-        [class.active]="selectedStatus === 'ABSENT'"
-        (click)="onCounterClick('ABSENT')"
-        aria-label="Filtrar faltas"
-      >
-        <span>Faltas <app-icon name="info" [size]="17" /></span>
-        <strong>{{ metrics()?.absent ?? metrics()?.absentCount ?? 0 }}</strong>
-      </button>
+      <app-kpi-card
+        class="absent"
+        label="Faltas"
+        [value]="metrics()?.absent ?? metrics()?.absentCount ?? 0"
+        icon="info"
+        tone="danger"
+        [clickable]="true"
+        [active]="selectedStatus === 'ABSENT'"
+        ariaLabel="Filtrar faltas"
+        (cardClick)="onCounterClick('ABSENT')"
+      />
     </div>
     <p class="counter-caption">
       Contadores da data e unidade selecionadas, com os filtros de médico e paciente. O filtro de status altera somente a lista.
@@ -514,7 +517,7 @@ export class ReceptionPageComponent implements OnInit, OnDestroy {
   }
 
   formatTimeZoneLabel(tz?: string | null): string {
-    if (!tz || tz === 'America/Sao_Paulo') return 'BRT (-03)';
+    if (!tz || tz === 'America/Sao_Paulo') return 'BRT -03';
     return tz;
   }
 

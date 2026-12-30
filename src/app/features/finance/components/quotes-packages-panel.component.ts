@@ -109,12 +109,12 @@ interface DraftQuoteItem {
 
     @if (subTab() === 'quotes') {
       <section class="patients-card">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line);">
           <h2 style="margin: 0;">Orçamentos Emitidos</h2>
-          <div style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap;">
-            <label class="field" style="width: 180px; margin: 0;">
-              Status
-              <select [(ngModel)]="quoteStatusFilter" (change)="loadQuotes()">
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <label class="field" style="width: 180px; margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px;">
+              <span>Status</span>
+              <select [(ngModel)]="quoteStatusFilter" (change)="loadQuotes()" style="margin-top: 0;">
                 <option value="ALL">Todos</option>
                 <option value="DRAFT">Rascunho</option>
                 <option value="SENT">Enviado</option>
@@ -161,7 +161,15 @@ interface DraftQuoteItem {
                     <td><strong>{{ q.netCents | centsCurrency }}</strong></td>
                     <td>{{ q.installmentsCount }}x</td>
                     <td>
-                      <span class="badge">{{ quoteStatusLabel(q.status) }}</span>
+                      <span
+                        class="badge"
+                        [class.status-1]="q.status === 'APPROVED'"
+                        [class.status-4]="q.status === 'REJECTED'"
+                        [class.status-0]="q.status === 'SENT'"
+                        [class.status-3]="q.status === 'DRAFT' || q.status === 'EXPIRED'"
+                      >
+                        {{ quoteStatusLabel(q.status) }}
+                      </span>
                     </td>
                     <td>
                       <div class="row-actions">
@@ -171,11 +179,11 @@ interface DraftQuoteItem {
                         }
                         @if (q.status === 'DRAFT' || q.status === 'SENT') {
                           <button type="button" class="table-action" (click)="startEditQuote(q)">Editar</button>
-                          <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="startApproveQuote(q)">Aprovar</button>
-                          <button type="button" class="table-action" style="color: #ad3d3d;" (click)="changeQuoteStatus(q, 'REJECTED')">Recusar</button>
+                          <button type="button" class="table-action primary-soft" (click)="startApproveQuote(q)">Aprovar</button>
+                          <button type="button" class="table-action danger" (click)="changeQuoteStatus(q, 'REJECTED')">Recusar</button>
                         }
                         @if (q.status === 'DRAFT') {
-                          <button type="button" class="table-action" style="color: #ad3d3d;" (click)="deleteQuote(q)">Excluir</button>
+                          <button type="button" class="table-action danger" (click)="deleteQuote(q)">Excluir</button>
                         }
                       </div>
                     </td>
@@ -379,12 +387,12 @@ interface DraftQuoteItem {
       </app-drawer>
     } @else {
       <section class="patients-card">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line);">
           <h2 style="margin: 0;">Pacotes de Sessões</h2>
-          <div style="display: flex; gap: 10px; align-items: end; flex-wrap: wrap;">
-            <label class="field" style="width: 180px; margin: 0;">
-              Status
-              <select [(ngModel)]="packageStatusFilter" (change)="loadPackages()">
+          <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+            <label class="field" style="width: 180px; margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px;">
+              <span>Status</span>
+              <select [(ngModel)]="packageStatusFilter" (change)="loadPackages()" style="margin-top: 0;">
                 <option value="ALL">Todos</option>
                 <option value="ACTIVE">Ativo</option>
                 <option value="COMPLETED">Concluído</option>
@@ -431,11 +439,20 @@ interface DraftQuoteItem {
                       <small class="time-muted"> ({{ pkg.remainingSessions }} rest.)</small>
                     </td>
                     <td>{{ pkg.totalCents | centsCurrency }}</td>
-                    <td><span class="badge">{{ packageStatusLabel(pkg.status) }}</span></td>
+                    <td>
+                      <span
+                        class="badge"
+                        [class.status-1]="pkg.status === 'ACTIVE' || pkg.status === 'COMPLETED'"
+                        [class.status-4]="pkg.status === 'CANCELLED'"
+                        [class.status-3]="pkg.status === 'EXPIRED'"
+                      >
+                        {{ packageStatusLabel(pkg.status) }}
+                      </span>
+                    </td>
                     <td>
                       <div class="row-actions">
                         @if (pkg.status === 'ACTIVE' && pkg.remainingSessions > 0) {
-                          <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="consumeSession(pkg)">
+                          <button type="button" class="table-action primary-soft" (click)="consumeSession(pkg)">
                             Consumir 1 sessão
                           </button>
                         }
@@ -444,10 +461,10 @@ interface DraftQuoteItem {
                         </button>
                         @if (pkg.status === 'ACTIVE') {
                           <button type="button" class="table-action" (click)="startEditPackage(pkg)">Editar</button>
-                          <button type="button" class="table-action" style="color: #ad3d3d;" (click)="cancelPackage(pkg)">Cancelar</button>
+                          <button type="button" class="table-action danger" (click)="cancelPackage(pkg)">Cancelar</button>
                         }
                         @if (pkg.usedSessions === 0) {
-                          <button type="button" class="table-action" style="color: #ad3d3d;" (click)="deletePackage(pkg)">Excluir</button>
+                          <button type="button" class="table-action danger" (click)="deletePackage(pkg)">Excluir</button>
                         }
                       </div>
                     </td>

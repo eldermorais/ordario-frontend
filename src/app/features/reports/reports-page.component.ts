@@ -9,12 +9,15 @@ import {
 import { ClinicContextService } from '../../core/context/clinic-context.service';
 import { ToastService } from '../../core/services/toast.service';
 import { CentsCurrencyPipe } from '../../shared/pipes/cents-currency.pipe';
+import { IconComponent } from '../../shared/components/icon/icon.component';
+import { UiPageHeaderComponent } from '../../shared/components/ui-page-header/ui-page-header.component';
+import { UiSegmentedTabsComponent, SegmentedTabItem } from '../../shared/components/ui-segmented-tabs/ui-segmented-tabs.component';
 import { formatLocalDate } from '../../shared/utils/date-utils';
 
 @Component({
   selector: 'app-reports-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, CentsCurrencyPipe],
+  imports: [CommonModule, FormsModule, CentsCurrencyPipe, IconComponent, UiPageHeaderComponent, UiSegmentedTabsComponent],
   styles: [`
     .patient-tabs button.active {
       color: var(--primary);
@@ -29,24 +32,19 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
     }
   `],
   template: `
-    <div class="page-heading">
-      <div>
-        <div class="eyebrow">GESTÃO E RELATÓRIOS</div>
-        <h1>Central de Relatórios</h1>
-        <p>Análises de rentabilidade real, faltas e exportações em Excel (.xlsx) e PDF.</p>
-      </div>
-    </div>
+    <app-page-header
+      eyebrow="GESTÃO E RELATÓRIOS"
+      title="Central de Relatórios"
+      subtitle="Análises de rentabilidade real, faltas e exportações em Excel (.xlsx) e PDF."
+    />
 
-    <div class="patient-tabs" role="tablist" style="margin-bottom: 20px;">
-      <button type="button" role="tab" [class.active]="activeTab() === 'profitability'" (click)="openTab('profitability')">
-        Rentabilidade
-      </button>
-      <button type="button" role="tab" [class.active]="activeTab() === 'noshow'" (click)="openTab('noshow')">
-        No-Show e Cancelamentos
-      </button>
-      <button type="button" role="tab" [class.active]="activeTab() === 'exports'" (click)="openTab('exports')">
-        DRE & Pacote do Contador
-      </button>
+    <div style="margin-bottom: 20px;">
+      <app-segmented-tabs
+        [tabs]="reportTabs"
+        [activeId]="activeTab()"
+        ariaLabel="Abas de relatórios"
+        (tabChange)="openTab($any($event))"
+      />
     </div>
 
     @if (activeTab() === 'profitability') {
@@ -72,8 +70,14 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
             <button type="button" class="button primary compact" (click)="loadProfitability()">Atualizar</button>
           </div>
           <div style="display: flex; gap: 8px;">
-            <button type="button" class="button compact" (click)="downloadProfitability('xlsx')">Excel (.xlsx)</button>
-            <button type="button" class="button compact" (click)="downloadProfitability('pdf')">PDF</button>
+            <button type="button" class="button compact" (click)="downloadProfitability('xlsx')">
+              <app-icon name="download" [size]="15" />
+              Excel (.xlsx)
+            </button>
+            <button type="button" class="button compact" (click)="downloadProfitability('pdf')">
+              <app-icon name="document" [size]="15" />
+              PDF
+            </button>
           </div>
         </div>
 
@@ -92,7 +96,7 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
               <strong>{{ rep.totalPayoutCents > 0 ? '-' : '' }}{{ rep.totalPayoutCents | centsCurrency }}</strong>
             </div>
             <div class="dashboard-card static">
-              <span>Margem Real ({{ rep.overallMarginPercent }}%)</span>
+              <span>Margem Real ({{ formatPercentPt(rep.overallMarginPercent) }})</span>
               <strong style="color: var(--primary);">{{ rep.totalMarginCents | centsCurrency }}</strong>
             </div>
           </div>
@@ -122,7 +126,7 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
                       <td>{{ line.payoutCents > 0 ? '-' : '' }}{{ line.payoutCents | centsCurrency }}</td>
                       <td>
                         <strong [style.color]="line.marginCents < 0 ? '#991b1b' : '#0f766e'">
-                          {{ line.marginCents | centsCurrency }} ({{ line.marginPercent }}%)
+                          {{ line.marginCents | centsCurrency }} ({{ formatPercentPt(line.marginPercent) }})
                         </strong>
                       </td>
                     </tr>
@@ -150,8 +154,14 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
             <button type="button" class="button primary compact" (click)="loadNoShow()">Atualizar</button>
           </div>
           <div style="display: flex; gap: 8px;">
-            <button type="button" class="button compact" (click)="downloadNoShow('xlsx')">Excel (.xlsx)</button>
-            <button type="button" class="button compact" (click)="downloadNoShow('pdf')">PDF</button>
+            <button type="button" class="button compact" (click)="downloadNoShow('xlsx')">
+              <app-icon name="download" [size]="15" />
+              Excel (.xlsx)
+            </button>
+            <button type="button" class="button compact" (click)="downloadNoShow('pdf')">
+              <app-icon name="document" [size]="15" />
+              PDF
+            </button>
           </div>
         </div>
 
@@ -163,11 +173,11 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
             </div>
             <div class="dashboard-card static">
               <span>Faltas (No-Show)</span>
-              <strong>{{ ns.totalAbsent }} ({{ ns.overallAbsenceRatePercent }}%)</strong>
+              <strong>{{ ns.totalAbsent }} ({{ formatPercentPt(ns.overallAbsenceRatePercent) }})</strong>
             </div>
             <div class="dashboard-card static">
               <span>Cancelamentos</span>
-              <strong>{{ ns.totalCancelled }} ({{ ns.overallCancellationRatePercent }}%)</strong>
+              <strong>{{ ns.totalCancelled }} ({{ formatPercentPt(ns.overallCancellationRatePercent) }})</strong>
             </div>
           </div>
 
@@ -219,8 +229,8 @@ import { formatLocalDate } from '../../shared/utils/date-utils';
                     <td>{{ w.totalAppointments }}</td>
                     <td>{{ w.absentCount }}</td>
                     <td>{{ w.cancelledCount }}</td>
-                    <td>{{ w.absenceRatePercent }}%</td>
-                    <td>{{ w.cancellationRatePercent }}%</td>
+                    <td>{{ formatPercentPt(w.absenceRatePercent) }}</td>
+                    <td>{{ formatPercentPt(w.cancellationRatePercent) }}</td>
                   </tr>
                 }
               </tbody>
@@ -283,6 +293,11 @@ export class ReportsPageComponent implements OnInit {
   private readonly toast = inject(ToastService);
 
   readonly activeTab = signal<'profitability' | 'noshow' | 'exports'>('profitability');
+  readonly reportTabs: SegmentedTabItem[] = [
+    { id: 'profitability', label: 'Rentabilidade' },
+    { id: 'noshow', label: 'No-Show e Cancelamentos' },
+    { id: 'exports', label: 'DRE & Pacote do Contador' }
+  ];
   readonly profitability = signal<ProfitabilityReportDto | null>(null);
   readonly noShow = signal<NoShowReportDto | null>(null);
 
@@ -293,6 +308,11 @@ export class ReportsPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadProfitability();
+  }
+
+  formatPercentPt(val?: number | null): string {
+    const num = Number(val ?? 0);
+    return `${num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
   }
 
   openTab(tab: 'profitability' | 'noshow' | 'exports'): void {

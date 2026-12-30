@@ -12,6 +12,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { DialogService } from '../../core/services/dialog.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
+import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { AppointmentFormDrawerComponent } from '../agenda/components/appointment-form-drawer.component';
 import {
   AutomationRunSummaryDto,
@@ -32,7 +33,7 @@ interface AppointmentWithReminder {
 @Component({
   selector: 'app-confirmations-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, IconComponent, DrawerComponent, AppointmentFormDrawerComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, IconComponent, DrawerComponent, StatusBadgeComponent, AppointmentFormDrawerComponent],
   template: `
     <div class="page-heading">
       <div>
@@ -113,7 +114,7 @@ interface AppointmentWithReminder {
       <!-- Aba de Preferências -->
       <section class="settings-card">
         <h2>Preferências de lembrete</h2>
-        <p>A preparação é manual. O navegador fechado não executa envios.</p>
+        <p>Configure antecedência, janela de horários, automação em segundo plano e texto padrão para E-mail ou envio manual.</p>
 
         <form id="confirmation-settings" (ngSubmit)="saveSettings()" class="panel-form">
           <div class="settings-grid confirm-pref-row" style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px;">
@@ -150,8 +151,8 @@ interface AppointmentWithReminder {
             </label>
           </div>
 
-          <label class="field" style="margin-bottom: 12px;">
-            Modelo de mensagem *
+          <label class="field" style="margin-bottom: 6px;">
+            Mensagem para E-mail e envio manual *
             <textarea
               name="template"
               rows="5"
@@ -159,6 +160,9 @@ interface AppointmentWithReminder {
               required
             ></textarea>
           </label>
+          <p style="font-size: 12px; color: var(--muted); margin: 4px 0 16px;">
+            Para disparos pelo <strong>WhatsApp Oficial</strong>, o texto enviado segue os templates aprovados em <strong>Configurações → WhatsApp</strong>.
+          </p>
 
           <div class="settings-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 16px; align-items: center;">
             <label class="check-field">
@@ -176,11 +180,6 @@ interface AppointmentWithReminder {
               <span>Cancelar consulta automaticamente via webhook</span>
             </label>
 
-            <label class="field" style="margin-bottom: 0;">
-              Token de verificação do Webhook
-              <input name="webhookVerifyToken" type="text" [(ngModel)]="settings.webhookVerifyToken" placeholder="Ex.: ordario-wh-2026" />
-            </label>
-
             <label class="check-field">
               <input type="checkbox" name="emailEnabled" [(ngModel)]="settings.emailEnabled" />
               <span>Habilitar envio de lembretes por E-mail</span>
@@ -192,13 +191,7 @@ interface AppointmentWithReminder {
             </label>
           </div>
 
-          @if (settings.clinicId) {
-            <p class="help" style="font-size: 12px; color: var(--muted); margin-bottom: 12px;">
-              Endpoint do Webhook WhatsApp: <code>/api/webhooks/whatsapp/{{ settings.clinicId }}</code>
-            </p>
-          }
-
-          <p class="help" style="font-size: 13px; color: var(--muted); margin-bottom: 16px;">
+          <p style="font-size: 13px; color: var(--muted); margin: 4px 0 16px;">
             Variáveis permitidas: {{ '{nome_paciente}' }}, {{ '{profissional}' }}, {{ '{data}' }}, {{ '{horario}' }}, {{ '{clinica}' }}, {{ '{unidade}' }}, {{ '{endereco}' }}
           </p>
 
@@ -278,7 +271,7 @@ interface AppointmentWithReminder {
                       <div class="row-actions" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                         <button
                           type="button"
-                          class="table-action"
+                          class="table-action primary-soft"
                           [attr.data-reschedule-open]="req.appointmentId"
                           (click)="openRescheduleForAppointment(req.appointmentId)"
                         >
@@ -296,7 +289,7 @@ interface AppointmentWithReminder {
                         }
                         <button
                           type="button"
-                          class="table-action"
+                          class="table-action danger"
                           [attr.data-reschedule-close]="req.id"
                           (click)="openCloseRescheduleModal(req)"
                         >
@@ -453,7 +446,7 @@ interface AppointmentWithReminder {
                 <tbody>
                   @for (row of filteredRows(); track row.appointment.id) {
                     <tr>
-                      <td>
+                      <td style="white-space: nowrap;">
                         <strong>{{ row.appointment.date | date:'dd/MM/yyyy' }} · {{ formatTimeShort(row.appointment.time) }}</strong>
                       </td>
                       <td>
@@ -464,9 +457,7 @@ interface AppointmentWithReminder {
                         <small style="display: block; color: var(--muted); font-size: 11px;">{{ row.appointment.unitName }}</small>
                       </td>
                       <td>
-                        <span class="status-badge status-{{ row.appointment.status.toLowerCase() }}">
-                          {{ statusLabels[row.appointment.status] || row.appointment.status }}
-                        </span>
+                        <app-status-badge [status]="row.appointment.status" />
                       </td>
                       <td>
                         WhatsApp
@@ -497,7 +488,7 @@ interface AppointmentWithReminder {
                             @if (getOpenRescheduleForAppointment(row.appointment.id)) {
                               <button
                                 type="button"
-                                class="table-action"
+                                class="table-action primary-soft"
                                 [attr.data-reschedule-open]="row.appointment.id"
                                 (click)="openRescheduleForAppointment(row.appointment.id)"
                               >
@@ -507,7 +498,7 @@ interface AppointmentWithReminder {
                             @if (!row.reminder) {
                               <button
                                 type="button"
-                                class="table-action"
+                                class="table-action primary-soft"
                                 [attr.data-confirm-send-whatsapp]="row.appointment.id"
                                 [disabled]="isSending()"
                                 (click)="sendWhatsappReminder(row)"

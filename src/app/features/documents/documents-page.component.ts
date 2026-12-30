@@ -55,7 +55,7 @@ import { PatientSummaryDto } from '../../models/patient.models';
       <!-- Cabeçalho Principal -->
       <div class="page-heading">
         <div>
-          <div class="eyebrow">Área clínica</div>
+          <div class="eyebrow">ÁREA CLÍNICA</div>
           <h1>
             {{ selectedPatient() ? 'Documentos de ' + selectedPatient()?.name : 'Documentos Clínicos' }}
           </h1>
@@ -161,111 +161,110 @@ import { PatientSummaryDto } from '../../models/patient.models';
           @if (currentEncounterDocuments().length === 0) {
             <p class="time-muted" style="margin-bottom: 24px;">Nenhum documento emitido neste atendimento.</p>
           } @else {
-            <div class="document-cards" style="margin-bottom: 32px;">
-              @for (doc of currentEncounterDocuments(); track doc.id) {
-                <ng-container *ngTemplateOutlet="documentCard; context: { $implicit: doc }" />
-              }
-            </div>
+            <ng-container *ngTemplateOutlet="documentsTable; context: { $implicit: currentEncounterDocuments() }" />
           }
 
           <h3 style="font-size: 16px; margin: 24px 0 12px; color: var(--ink);">Documentos anteriores do paciente</h3>
-          <div class="document-cards">
-            @for (doc of previousDocuments(); track doc.id) {
-              <ng-container *ngTemplateOutlet="documentCard; context: { $implicit: doc }" />
-            }
-          </div>
+          <ng-container *ngTemplateOutlet="documentsTable; context: { $implicit: previousDocuments() }" />
         } @else {
-          <!-- Listagem Normal -->
-          <div class="document-cards">
-            @for (doc of filteredDocuments(); track doc.id) {
-              <ng-container *ngTemplateOutlet="documentCard; context: { $implicit: doc }" />
-            }
-          </div>
+          <!-- Listagem Normal em Tabela Compacta -->
+          <ng-container *ngTemplateOutlet="documentsTable; context: { $implicit: filteredDocuments() }" />
         }
       }
 
-      <!-- Template do Card de Documento -->
-      <ng-template #documentCard let-doc>
-        <article class="document-card" style="display: flex; justify-content: space-between; gap: 16px; border: 1px solid var(--line); border-radius: 8px; padding: 20px; background: white; margin-bottom: 14px;">
-          <div style="flex: 1;">
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
-              <span class="eyebrow" style="font-size: 11px;">{{ getTypeLabel(doc.type) }}</span>
-              @if (doc.type === 'PRESCRIPTION' && doc.prescriptionType) {
-                <span class="rx-list-pill" [attr.data-tone]="getPrescriptionTone(doc)">
-                  {{ getPrescriptionBadgeLabel(doc) }}
-                </span>
-              }
-              @if (doc.validUntil) {
-                <span class="rx-validity-pill" [class.expired]="isPrescriptionExpired(doc)">
-                  {{ isPrescriptionExpired(doc) ? 'Expirada em ' : 'Válida até ' }}{{ doc.validUntil | date:'dd/MM/yyyy' }}
-                </span>
-              }
-              @if (doc.splitGroupId) {
-                <span class="rx-split-pill">Receita desmembrada</span>
-              }
-              @if (doc.type === 'ATTENDANCE_DECLARATION' && doc.arrivalTime && doc.departureTime) {
-                <span class="rx-validity-pill">Horário: {{ doc.arrivalTime }}–{{ doc.departureTime }}</span>
-              }
-              @if (doc.type === 'REFERRAL' && doc.targetSpecialty) {
-                <span class="rx-list-pill" data-tone="b">Destino: {{ doc.targetSpecialty }}</span>
-              }
-              @if (doc.type === 'MEDICAL_REPORT' && doc.reportPurpose) {
-                <span class="rx-validity-pill">Finalidade: {{ doc.reportPurpose }}</span>
-              }
-              @if (doc.type === 'CONSENT_TERM' && doc.patientAcceptedTerm) {
-                <span class="rx-list-pill" data-tone="antimicrobial">TCLE Aceito</span>
-              }
-            </div>
-
-            <h3 style="margin: 0 0 6px; font-size: 18px; color: var(--ink);">{{ doc.title }}</h3>
-            <p style="margin: 0 0 4px; font-size: 14px; color: var(--ink);">
-              {{ doc.patientName }} · <span style="color: var(--muted);">{{ doc.authorName }} ({{ doc.doctorRegistration || 'CRM' }})</span>
-            </p>
-            <small style="color: var(--muted); font-size: 12px; display: block; line-height: 1.5;">
-              Criado: {{ doc.documentDate | date:'dd/MM/yyyy' }}<br>
-              {{ doc.encounterId ? 'Atendimento: #' + doc.encounterId.slice(0, 8).toUpperCase() : 'Documento avulso (sem atendimento vinculado)' }} · {{ doc.unitName || 'Unidade Principal' }}
-            </small>
-
-            @if (doc.status === 'CANCELLED') {
-              <div class="document-warning" style="margin-top: 10px; padding: 8px 12px; font-size: 12px; border-radius: 4px; background: #fff4f4; color: #ad3d3d; border: 1px solid #f9d6d6;">
-                Cancelado: {{ doc.cancelReason || 'Cancelamento registrado' }}
-              </div>
-            }
-            @if (doc.status === 'REPLACED') {
-              <div class="info-note" style="margin-top: 10px; font-size: 12px;">
-                Substituído por versão corrigida.
-              </div>
-            }
+      <!-- Template de Tabela Compacta de Documentos -->
+      <ng-template #documentsTable let-docs>
+        <section class="patients-card" style="margin-bottom: 20px;">
+          <div class="table-scroll">
+            <table class="patient-table">
+              <thead>
+                <tr>
+                  <th scope="col">Documento</th>
+                  <th scope="col">Paciente / Emissor</th>
+                  <th scope="col">Data</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" style="text-align: right;">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (doc of docs; track doc.id) {
+                  <tr>
+                    <td>
+                      <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px;">
+                        <span class="eyebrow" style="font-size: 10px; margin: 0;">{{ getTypeLabel(doc.type) }}</span>
+                        @if (doc.type === 'PRESCRIPTION' && doc.prescriptionType) {
+                          <span class="rx-list-pill" [attr.data-tone]="getPrescriptionTone(doc)">
+                            {{ getPrescriptionBadgeLabel(doc) }}
+                          </span>
+                        }
+                        @if (doc.validUntil) {
+                          <span class="rx-validity-pill" [class.expired]="isPrescriptionExpired(doc)">
+                            {{ isPrescriptionExpired(doc) ? 'Expirada em ' : 'Válida até ' }}{{ doc.validUntil | date:'dd/MM/yyyy' }}
+                          </span>
+                        }
+                        @if (doc.splitGroupId) {
+                          <span class="rx-split-pill">Desmembrada</span>
+                        }
+                        @if (doc.type === 'ATTENDANCE_DECLARATION' && doc.arrivalTime && doc.departureTime) {
+                          <span class="rx-validity-pill">{{ doc.arrivalTime }}–{{ doc.departureTime }}</span>
+                        }
+                        @if (doc.type === 'REFERRAL' && doc.targetSpecialty) {
+                          <span class="rx-list-pill" data-tone="b">{{ doc.targetSpecialty }}</span>
+                        }
+                        @if (doc.type === 'CONSENT_TERM' && doc.patientAcceptedTerm) {
+                          <span class="rx-list-pill" data-tone="antimicrobial">TCLE Aceito</span>
+                        }
+                      </div>
+                      <strong>{{ doc.title }}</strong>
+                      @if (doc.status === 'CANCELLED') {
+                        <small style="color: #9f2d2d; display: block; margin-top: 3px;">
+                          Cancelado: {{ formatCancelReason(doc.cancelReason) }}
+                        </small>
+                      }
+                      @if (doc.status === 'REPLACED') {
+                        <small style="display: block; margin-top: 3px;">Substituído por versão corrigida.</small>
+                      }
+                    </td>
+                    <td>
+                      <strong>{{ doc.patientName }}</strong>
+                      <small>{{ doc.authorName }} ({{ doc.doctorRegistration || 'CRM' }})</small>
+                    </td>
+                    <td>
+                      {{ doc.documentDate | date:'dd/MM/yyyy' }}
+                      <small>{{ doc.unitName || 'Unidade Principal' }}</small>
+                    </td>
+                    <td>
+                      <span class="badge" [class.status-1]="doc.status === 'COMPLETED'" [class.status-4]="doc.status === 'CANCELLED'" [class.status-2]="doc.status === 'DRAFT'" [class.status-3]="doc.status !== 'COMPLETED' && doc.status !== 'CANCELLED' && doc.status !== 'DRAFT'">
+                        {{ getStatusLabel(doc.status) }}
+                      </span>
+                    </td>
+                    <td style="text-align: right;">
+                      <div class="row-actions" style="justify-content: flex-end;">
+                        @if (doc.status === 'DRAFT' && auth.isDoctor()) {
+                          <button
+                            type="button"
+                            class="button primary compact"
+                            (click)="openEditorFor(doc)"
+                          >
+                            Retomar rascunho
+                          </button>
+                        } @else {
+                          <button
+                            type="button"
+                            class="button compact"
+                            (click)="openPreviewFor(doc)"
+                          >
+                            Consultar documento
+                          </button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           </div>
-
-          <div class="document-card-status" style="display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; min-width: 180px;">
-            <div style="text-align: right;">
-              <span class="badge" [class.status-1]="doc.status === 'COMPLETED'" [class.status-4]="doc.status === 'CANCELLED'" [class.status-2]="doc.status === 'DRAFT'">
-                {{ getStatusLabel(doc.status) }}
-              </span>
-            </div>
-
-            <div style="margin-top: 16px;">
-              @if (doc.status === 'DRAFT' && auth.isDoctor()) {
-                <button
-                  type="button"
-                  class="button primary compact"
-                  (click)="openEditorFor(doc)"
-                >
-                  Retomar rascunho
-                </button>
-              } @else {
-                <button
-                  type="button"
-                  class="button compact"
-                  (click)="openPreviewFor(doc)"
-                >
-                  Consultar documento
-                </button>
-              }
-            </div>
-          </div>
-        </article>
+        </section>
       </ng-template>
     }
   `
@@ -293,6 +292,11 @@ export class DocumentsPageComponent implements OnInit {
 
   // Filtros
   readonly filterType = signal<string>('all');
+
+  formatCancelReason(reason?: string | null): string {
+    if (!reason) return 'Cancelamento registrado';
+    return reason.replace(/\s*pelo documento ID:\s*[0-9a-fA-F-]+/g, ' por retificação emitida');
+  }
   readonly filterStatus = signal<string>('all');
   readonly filterFrom = signal<string>('');
   readonly filterTo = signal<string>('');

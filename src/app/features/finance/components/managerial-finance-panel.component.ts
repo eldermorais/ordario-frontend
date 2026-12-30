@@ -102,7 +102,7 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                     <td>
                       <div class="row-actions">
                         <button type="button" class="table-action" (click)="startEditRule(r)">Editar</button>
-                        <button type="button" class="table-action" style="color: #ad3d3d;" (click)="deleteRule(r)">Remover</button>
+                        <button type="button" class="table-action danger" (click)="deleteRule(r)">Remover</button>
                       </div>
                     </td>
                   </tr>
@@ -147,23 +147,32 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                     <td><strong>{{ st.doctorName }}</strong></td>
                     <td>{{ st.periodStart | date:'dd/MM/yyyy' }} – {{ st.periodEnd | date:'dd/MM/yyyy' }}</td>
                     <td>
-                      {{ st.grossCollectedCents | centsCurrency }} / -{{ st.deductionsCents | centsCurrency }}
+                      {{ st.grossCollectedCents | centsCurrency }} / {{ st.deductionsCents > 0 ? '-' : '' }}{{ st.deductionsCents | centsCurrency }}
                       @if ((st.adjustmentsCents || 0) !== 0) {
                         <span> / {{ (st.adjustmentsCents || 0) | centsCurrency }}</span>
                       }
                     </td>
                     <td><strong>{{ st.netPayoutCents | centsCurrency }}</strong></td>
-                    <td><span class="badge">{{ statementStatusLabel(st.status) }}</span></td>
+                    <td>
+                      <span
+                        class="badge"
+                        [class.status-1]="st.status === 'PAID'"
+                        [class.status-0]="st.status === 'APPROVED'"
+                        [class.status-3]="st.status === 'DRAFT'"
+                      >
+                        {{ statementStatusLabel(st.status) }}
+                      </span>
+                    </td>
                     <td>
                       <div class="row-actions">
                         <button type="button" class="table-action" (click)="openStatementDetail(st)">Detalhes</button>
                         <button type="button" class="table-action" (click)="downloadPdf(st)">PDF</button>
                         @if (st.status === 'DRAFT') {
-                          <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="approveStatement(st)">Aprovar</button>
-                          <button type="button" class="table-action" style="color: #ad3d3d;" (click)="deleteStatement(st)">Excluir</button>
+                          <button type="button" class="table-action primary-soft" (click)="approveStatement(st)">Aprovar</button>
+                          <button type="button" class="table-action danger" (click)="deleteStatement(st)">Excluir</button>
                         }
                         @if (st.status === 'APPROVED') {
-                          <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="payStatement(st)">Marcar Pago</button>
+                          <button type="button" class="table-action primary-soft" (click)="payStatement(st)">Marcar Pago</button>
                         }
                       </div>
                     </td>
@@ -332,7 +341,7 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
 
             <div class="mgr-summary-strip">
               <div><small>Bruto</small><strong>{{ detail.grossCollectedCents | centsCurrency }}</strong></div>
-              <div><small>Deduções</small><strong>-{{ detail.deductionsCents | centsCurrency }}</strong></div>
+              <div><small>Deduções</small><strong>{{ detail.deductionsCents > 0 ? '-' : '' }}{{ detail.deductionsCents | centsCurrency }}</strong></div>
               <div><small>Ajustes</small><strong>{{ (detail.adjustmentsCents || 0) | centsCurrency }}</strong></div>
               <div><small>Líquido a Pagar</small><strong style="color: #0f766e;">{{ detail.netPayoutCents | centsCurrency }}</strong></div>
             </div>
@@ -494,8 +503,8 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                           @if (exp.sourceType !== 'DOCTOR_PAYOUT') {
                             <button type="button" class="table-action" (click)="startEditExpense(exp)">Editar</button>
                           }
-                          <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="payExpense(exp)">Pagar</button>
-                          <button type="button" class="table-action" style="color: #ad3d3d;" (click)="cancelExpense(exp)">Cancelar</button>
+                          <button type="button" class="table-action primary-soft" (click)="payExpense(exp)">Pagar</button>
+                          <button type="button" class="table-action danger" (click)="cancelExpense(exp)">Cancelar</button>
                         </div>
                       }
                     </td>
@@ -918,7 +927,7 @@ import { ProcedureDto, ProfessionalResponseDto } from '../../../models/catalog.m
                     </td>
                     <td>
                       <div class="row-actions">
-                        <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="savePaymentConfig(cfg)">Salvar</button>
+                        <button type="button" class="table-action primary-soft" (click)="savePaymentConfig(cfg)">Salvar</button>
                       </div>
                     </td>
                   </tr>

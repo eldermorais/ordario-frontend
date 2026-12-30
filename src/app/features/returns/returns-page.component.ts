@@ -10,6 +10,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { DialogService } from '../../core/services/dialog.service';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
+import { UiPageHeaderComponent } from '../../shared/components/ui-page-header/ui-page-header.component';
 import {
   CloseReturnTaskDto,
   ReopenReturnTaskDto,
@@ -38,7 +39,7 @@ export const CLOSE_REASONS = {
 @Component({
   selector: 'app-returns-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, DrawerComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, DrawerComponent, UiPageHeaderComponent],
   template: `
     @if (!canManage()) {
       <section class="patient-state" role="alert">
@@ -46,13 +47,11 @@ export const CLOSE_REASONS = {
         <p>Este perfil pode acompanhar consultas próprias na Agenda, mas não operar pendências administrativas de retorno.</p>
       </section>
     } @else {
-      <div class="page-heading">
-        <div>
-          <div class="eyebrow">RECEPÇÃO E CONTINUIDADE</div>
-          <h1>Retornos</h1>
-          <p>Acompanhamento e agendamento de retornos clínicos indicados.</p>
-        </div>
-      </div>
+      <app-page-header
+        eyebrow="RECEPÇÃO E CONTINUIDADE"
+        title="Retornos"
+        subtitle="Acompanhamento e agendamento de retornos clínicos indicados."
+      />
 
       <section class="return-page">
         <!-- Filtros -->
@@ -230,20 +229,11 @@ export const CLOSE_REASONS = {
                           }
                         </td>
                         <td>
-                          <div style="display: flex; gap: 6px; align-items: center;">
-                            <button
-                              type="button"
-                              class="table-action"
-                              [attr.data-return-detail]="task.id"
-                              (click)="openDetail(task)"
-                            >
-                              Ver detalhes
-                            </button>
-
+                          <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                             @if (task.status === 'pending') {
                               <button
                                 type="button"
-                                class="button compact primary"
+                                class="table-action primary-soft"
                                 [attr.data-return-book]="task.id"
                                 (click)="openBookingModal(task)"
                               >
@@ -254,7 +244,7 @@ export const CLOSE_REASONS = {
                             @if (task.status === 'pending' || task.status === 'scheduled') {
                               <button
                                 type="button"
-                                class="button compact secondary"
+                                class="table-action"
                                 [disabled]="sendingWhatsappTaskId() === task.id"
                                 (click)="sendWhatsappInvite(task)"
                               >
@@ -264,7 +254,7 @@ export const CLOSE_REASONS = {
 
                             @if (task.status === 'pending' && task.whatsappReplyStatus === 'REQUESTED_SCHEDULE' && whatsappHref(task.patientPhone)) {
                               <a
-                                class="button compact secondary"
+                                class="table-action"
                                 [href]="whatsappHref(task.patientPhone)"
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -272,6 +262,15 @@ export const CLOSE_REASONS = {
                                 WhatsApp
                               </a>
                             }
+
+                            <button
+                              type="button"
+                              class="table-action"
+                              [attr.data-return-detail]="task.id"
+                              (click)="openDetail(task)"
+                            >
+                              Ver detalhes
+                            </button>
 
                             @if (task.linkedAppointmentId) {
                               <button

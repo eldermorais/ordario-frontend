@@ -10,21 +10,21 @@ import { ToastService } from '../../../core/services/toast.service';
 import { DialogService } from '../../../core/services/dialog.service';
 import { IconComponent } from '../../../shared/components/icon/icon.component';
 import { StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { UiPageHeaderComponent } from '../../../shared/components/ui-page-header/ui-page-header.component';
+import { UiKpiCardComponent } from '../../../shared/components/ui-kpi-card/ui-kpi-card.component';
 import { AppointmentResponseDto, AppointmentStatus } from '../../../models/scheduling.models';
 import { formatLocalDate, formatTimeShort } from '../../../shared/utils/date-utils';
 
 @Component({
   selector: 'app-encounter-list',
   standalone: true,
-  imports: [CommonModule, FormsModule, IconComponent, StatusBadgeComponent],
+  imports: [CommonModule, FormsModule, IconComponent, StatusBadgeComponent, UiPageHeaderComponent, UiKpiCardComponent],
   template: `
-    <div class="page-heading">
-      <div>
-        <div class="eyebrow">CONSULTÓRIO MÉDICO</div>
-        <h1>Atendimentos do Dia</h1>
-        <p>Área clínica · Prontuário eletrônico e evolução médica estruturada.</p>
-      </div>
-    </div>
+    <app-page-header
+      eyebrow="CONSULTÓRIO MÉDICO"
+      title="Atendimentos do Dia"
+      subtitle="Área clínica · Prontuário eletrônico e evolução médica estruturada."
+    />
 
     <!-- Banner de Atendimento Ativo (Trava Concorrente) -->
     @if (activeEncounterAppointment(); as active) {
@@ -48,7 +48,10 @@ import { formatLocalDate, formatTimeShort } from '../../../shared/utils/date-uti
       <div class="medical-filters">
         <label class="field">
           Data
-          <input type="date" [value]="selectedDate()" (change)="onDateChange($event)" />
+          <div style="display: flex; align-items: center; gap: 8px; margin-top: 9px;">
+            <input type="date" [value]="selectedDate()" (change)="onDateChange($event)" style="margin-top: 0;" />
+            <button type="button" class="button compact" (click)="goToToday()">Hoje</button>
+          </div>
         </label>
 
         <label class="field medical-search">
@@ -84,18 +87,33 @@ import { formatLocalDate, formatTimeShort } from '../../../shared/utils/date-uti
 
       <!-- Contadores Clínicos -->
       <div class="medical-counts">
-        <div>
-          <span>Aguardando na recepção</span>
-          <strong>{{ countWaiting() }}</strong>
-        </div>
-        <div>
-          <span>Em atendimento</span>
-          <strong>{{ countInProgress() }}</strong>
-        </div>
-        <div>
-          <span>Atendimentos finalizados</span>
-          <strong>{{ countFinished() }}</strong>
-        </div>
+        <app-kpi-card
+          label="Aguardando na recepção"
+          [value]="countWaiting()"
+          icon="clock"
+          tone="warn"
+          [clickable]="true"
+          [active]="statusFilter() === 'WAITING'"
+          (cardClick)="toggleStatusCard('WAITING')"
+        />
+        <app-kpi-card
+          label="Em atendimento"
+          [value]="countInProgress()"
+          icon="reception"
+          tone="info"
+          [clickable]="true"
+          [active]="statusFilter() === 'IN_PROGRESS'"
+          (cardClick)="toggleStatusCard('IN_PROGRESS')"
+        />
+        <app-kpi-card
+          label="Atendimentos finalizados"
+          [value]="countFinished()"
+          icon="check"
+          tone="primary"
+          [clickable]="true"
+          [active]="statusFilter() === 'FINISHED'"
+          (cardClick)="toggleStatusCard('FINISHED')"
+        />
       </div>
 
       <!-- Tabela de Pacientes -->
@@ -253,6 +271,14 @@ export class EncounterListComponent implements OnInit {
   clearFilters(): void {
     this.searchQuery.set('');
     this.statusFilter.set('all');
+  }
+
+  goToToday(): void {
+    this.selectedDate.set(formatLocalDate());
+  }
+
+  toggleStatusCard(status: string): void {
+    this.statusFilter.set(this.statusFilter() === status ? 'all' : status);
   }
 
   constructor() {

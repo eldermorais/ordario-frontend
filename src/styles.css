@@ -380,4 +380,174 @@ select::picker-icon{display:none}
 .button.facebook-btn:hover:not(:disabled){background:#166fe5;border-color:#166fe5;color:#ffffff;filter:none}
 .button.facebook-btn svg{flex-shrink:0}
 
+/* UX/UI v2 Polish — Ordário Identity Preserved */
+:root{
+  --primary-soft:#eaf5f2;
+  --primary-border:#c5e2da;
+  --shadow-xs:0 1px 2px rgba(15,58,50,.04);
+  --shadow-sm:0 2px 8px rgba(15,58,50,.05),0 1px 2px rgba(15,58,50,.03);
+  --shadow-md:0 10px 26px rgba(15,58,50,.08),0 2px 6px rgba(15,58,50,.04);
+  --radius-lg:14px;
+  --radius-pill:999px;
+  --bg:#f5f8f7;
+}
+h1,h2,h3,.page-heading h1,.panel-header h2{font-family:"Plus Jakarta Sans","Inter",ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.patient-table td,.finance-metrics strong,.reception-counter strong,.medical-counts strong,.dashboard-card strong,.kpi-tabular{font-variant-numeric:tabular-nums}
+.eyebrow{color:var(--primary);letter-spacing:.1em;font-weight:700}
+
+/* Sidebar agrupada & indicador ativo */
+.sidebar{padding:18px 14px 14px}
+.sidebar nav{flex:1;overflow-y:auto;scrollbar-width:thin;min-height:0;padding-right:2px}
+.workspace-label{margin:16px 10px 6px}
+.nav-group-label{font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#7e908b;padding:8px 10px 3px;margin-top:2px}
+.nav-group-label:first-child{margin-top:0;padding-top:2px}
+.nav-item{position:relative;padding:9px 12px;margin:2px 0;transition:background .15s ease,color .15s ease}
+.nav-item:hover:not(.active){background:#f2f6f4;color:var(--ink)}
+.nav-item.active{background:var(--primary-soft);color:var(--primary);font-weight:650}
+.nav-item.active::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--primary)}
+@media(max-width:950px){.nav-group-label{display:none}}
+
+/* Topbar refinada */
+.topbar{height:66px;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);box-shadow:0 1px 3px rgba(15,58,50,.03)}
+.unit-context select{background-color:#f6faf8;border:1px solid var(--line);border-radius:var(--radius-pill);padding:5px 28px 5px 12px;font-size:13px;font-weight:500;color:var(--ink)}
+.unit-context select:hover{border-color:var(--primary-border);background-color:#fff}
+
+/* Botões, superfícies & tabelas */
+.button{border-radius:8px;box-shadow:var(--shadow-xs);transition:background .15s ease,border-color .15s ease,transform .1s ease}
+.button.primary{box-shadow:0 2px 6px rgba(23,102,91,.2)}
+.patients-card,.patient-profile,.settings-card,.schedule-card{border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+.reception-controls,.confirmations-filters,.return-filters,.medical-filters,.dashboard-filters,.finance-filter-card{border-radius:var(--radius-lg);box-shadow:var(--shadow-sm)}
+.patient-table th{background:#f8fbfa;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#60746f;padding:13px 18px}
+.patient-table td{padding:14px 18px;border-bottom:1px solid #edf3f0}
+.patient-table tbody tr{transition:background .12s ease}
+.patient-table tbody tr:hover{background:#f7fbf9}
+.table-action{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;padding:0 10px;border-radius:7px;border:1px solid #d7e2de;background:#fff;color:#2b423e;font-size:12.5px;font-weight:600;line-height:1;white-space:nowrap;text-decoration:none!important;box-shadow:0 1px 2px rgba(15,58,50,.04);transition:background .14s ease,border-color .14s ease,color .14s ease}
+.table-action:hover{background:#f2f8f6;border-color:#b4d4ca;color:var(--primary);text-decoration:none!important}
+.table-action.primary-soft{background:var(--primary-soft);border-color:var(--primary-border);color:var(--primary)}
+.table-action.primary-soft:hover{background:var(--primary);border-color:var(--primary);color:#fff}
+.table-action.danger,.table-action[style*="#ad3d3d"],.table-action[style*="#9a3030"]{background:#fff7f7;border-color:#f2cccc;color:#a33232!important}
+.table-action.danger:hover,.table-action[style*="#ad3d3d"]:hover,.table-action[style*="#9a3030"]:hover{background:#fdecec;border-color:#e4a3a3;color:#8c2222!important}
+.row-actions{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}
+.row-actions .button.compact{height:30px;min-height:30px;padding:0 11px;font-size:12.5px;border-radius:7px;white-space:nowrap}
+.settings-table .row-actions{max-width:none}
+@media(min-width:951px){
+  .patient-table.settings-table{min-width:0}
+  .patient-table.settings-table th,.patient-table.settings-table td{padding:12px 10px;font-size:13px}
+  .patient-table.settings-table .table-patient{min-width:160px}
+}
+
+/* Abas padronizadas em segmented pills (.patient-tabs) */
+.patient-tabs{display:inline-flex;gap:4px;padding:4px;border-radius:10px;background:#e9efed;border:1px solid var(--line);border-bottom:1px solid var(--line);width:fit-content;max-width:100%;flex-wrap:wrap}
+.patient-tabs button{border:0!important;border-bottom:0!important;border-radius:7px;padding:7px 14px;font-size:13px;font-weight:600;color:var(--muted);background:transparent;transition:background .15s ease,color .15s ease,box-shadow .15s ease}
+.patient-tabs button:hover{color:var(--ink)}
+.patient-tabs button.active,.patient-tabs button.selected,.patient-tabs button[aria-selected="true"]{background:#fff;color:var(--primary);box-shadow:var(--shadow-xs);font-weight:650}
+
+/* Badges & Pills semânticos */
+.badge,.patient-status,.return-status,.communication-state,.settings-status{border-radius:var(--radius-pill)!important;padding:4px 10px!important;font-size:12px!important;font-weight:600!important;line-height:1.25!important;white-space:nowrap!important;border:1px solid transparent}
+.badge.status-0{background:#edf4fd;color:#2c5990;border-color:#c8def9}
+.badge.status-1,.badge.status-finished{background:#e7f6ee;color:#186446;border-color:#c3e8d6}
+.badge.status-2{background:#fef6e6;color:#925613;border-color:#f5deb1}
+.badge.status-3,.badge.neutral{background:#f0f3f2;color:#52625e;border-color:#dce3e1}
+.badge.status-4{background:#fdecec;color:#9f2d2d;border-color:#f5c6c6}
+.badge.status-5{background:#edf4fd;color:#2c5990;border-color:#c8def9}
+.badge.status-6{background:#fef6e6;color:#925613;border-color:#f5deb1}
+.badge.status-7{background:#f3eff7;color:#6c5373;border-color:#dfd6e6}
+
+/* KPI Cards padronizados */
+.reception-counter,.medical-counts>div,.finance-metrics>div{border-radius:var(--radius);border-top:3px solid var(--primary);box-shadow:var(--shadow-sm);transition:transform .15s ease,box-shadow .15s ease}
+.reception-counter.tone-warn,.medical-counts>div.tone-warn,.finance-metrics>div.tone-warn{border-top-color:#d97706}
+.reception-counter.tone-info,.medical-counts>div.tone-info,.finance-metrics>div.tone-info{border-top-color:#2c5990}
+.reception-counter.tone-danger,.medical-counts>div.tone-danger,.finance-metrics>div.tone-danger{border-top-color:#dc2626}
+.reception-counter.tone-slate,.medical-counts>div.tone-slate,.finance-metrics>div.tone-slate{border-top-color:#64748b}
+.medical-counts>div.clickable{cursor:pointer;text-align:left}
+.medical-counts>div.clickable:hover{transform:translateY(-1px);box-shadow:var(--shadow-md)}
+.medical-counts>div.clickable.active{background:#f3faf8;border-color:var(--primary);box-shadow:0 0 0 2px rgba(23,102,91,.18)}
+
+/* User menu popover na topbar */
+.user-menu-wrap{position:relative;display:inline-flex;align-items:center}
+.profile-trigger{display:inline-flex;align-items:center;gap:9px;padding:4px 10px 4px 5px;border-radius:999px;border:1px solid var(--line);background:#fff;text-align:left;transition:background .15s ease,border-color .15s ease}
+.profile-trigger:hover{background:#f4f8f6;border-color:var(--primary-border)}
+.profile-trigger-text{min-width:0}
+.profile-trigger-text strong{display:block;font-size:12.5px;font-weight:650;line-height:1.2;white-space:nowrap}
+.profile-trigger-text small{display:block;font-size:11px;color:var(--muted);margin-top:1px;white-space:nowrap}
+.profile-trigger-chevron{color:var(--muted);transform:rotate(90deg);flex-shrink:0}
+.user-menu-popover{position:absolute;top:calc(100% + 8px);right:0;width:252px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-md);padding:10px;display:flex;flex-direction:column;gap:4px;z-index:55}
+.user-menu-header{padding:6px 10px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.user-menu-header strong{display:block;font-size:13px;font-weight:650;color:var(--ink)}
+.user-menu-header small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-menu-item{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:transparent;font-size:13px;font-weight:550;color:var(--ink);text-decoration:none;text-align:left}
+.user-menu-item:hover{background:var(--primary-soft);color:var(--primary)}
+.user-menu-item.danger{color:#9f2d2d}
+.user-menu-item.danger:hover{background:#fdecec;color:#9f2d2d}
+
+@media(max-width:950px){
+  .page-heading>.heading-actions .button:has(svg){font-size:13px;gap:7px;width:auto;padding:0 13px}
+}
+/* Sidebar retrátil (Desktop & Tablet) + Topbar única mobile */
+.sidebar{transition:width .2s ease,transform .2s ease}
+.shell{transition:margin-left .2s ease}
+.sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.sidebar-collapse-footer-btn{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;margin:8px 0 0;border:1px solid var(--line);border-radius:8px;background:#f8fbfa;color:var(--muted);font-size:12.5px;font-weight:600;transition:background .15s,color .15s,border-color .15s;flex-shrink:0}
+.sidebar-collapse-footer-btn:hover{background:var(--primary-soft);color:var(--primary);border-color:var(--primary-border)}
+.topbar-mobile-menu-btn{display:none;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);flex-shrink:0}
+.topbar-mobile-menu-btn:hover{background:var(--primary-soft);color:var(--primary);border-color:var(--primary-border)}
+
+.sidebar.collapsed{width:74px;padding:18px 9px 14px}
+.shell.sidebar-collapsed{margin-left:74px}
+.sidebar.collapsed .brand{justify-content:center;padding:0;width:100%}
+.sidebar.collapsed .brand-text,.sidebar.collapsed .workspace-label,.sidebar.collapsed .nav-group-label,.sidebar.collapsed .nav-count,.sidebar.collapsed .sidebar-bottom-info,.sidebar.collapsed .nav-item>span,.sidebar.collapsed .sidebar-collapse-footer-btn>span{display:none}
+.sidebar.collapsed .nav-item{justify-content:center;padding:11px;gap:0}
+.sidebar.collapsed .sidebar-collapse-footer-btn{justify-content:center;padding:8px}
+.sidebar.collapsed .sidebar-bottom{justify-content:center;padding-inline:0}
+
+@media(min-width:701px) and (max-width:950px){
+  /* No tablet, o shell permanece em 74px e a sidebar expandida flutua como overlay limpo */
+  .shell,.shell:not(.sidebar-collapsed){margin-left:74px}
+  .sidebar:not(.collapsed){width:240px;padding:18px 14px 14px;box-shadow:var(--shadow-md);z-index:45}
+  .sidebar:not(.collapsed) .brand{font-size:19px;gap:10px;padding:0 6px}
+  .sidebar:not(.collapsed) .brand-text,.sidebar:not(.collapsed) .nav-item>span,.sidebar:not(.collapsed) .sidebar-collapse-footer-btn>span{display:inline}
+  .sidebar:not(.collapsed) .workspace-label,.sidebar:not(.collapsed) .nav-group-label{display:block}
+  .sidebar:not(.collapsed) .nav-count,.sidebar:not(.collapsed) .sidebar-bottom{display:flex}
+  .sidebar:not(.collapsed) .sidebar-bottom-info{display:block}
+  .sidebar:not(.collapsed) .nav-item{font-size:14px;justify-content:flex-start;padding:9px 12px;gap:10px}
+  .topbar{height:62px;padding:0 18px;flex-wrap:nowrap;gap:12px}
+  .topbar-search-label,.topbar-search-kbd{display:none}
+  .topbar-search-label-mobile{display:inline}
+}
+
+@media(max-width:700px){
+  .topbar-mobile-menu-btn{display:inline-flex}
+  .topbar{position:sticky;top:0;z-index:25;height:56px;min-height:56px;padding:0 12px;flex-wrap:nowrap;gap:8px;max-width:100%;overflow:visible}
+  .topbar .clinic{flex:1 1 0%;min-width:0;max-width:calc(100% - 88px);flex-wrap:nowrap;overflow:hidden;gap:8px}
+  .topbar .unit-context{display:block;min-width:0;width:100%;max-width:100%}
+  .topbar .unit-context select{display:block;width:100%;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .topbar .profile{flex:0 0 auto;width:auto;margin-left:auto;gap:6px}
+  .topbar .profile>div.user-menu-wrap{display:inline-flex}
+  .topbar-search-trigger{width:36px;height:36px;padding:0;justify-content:center;flex-shrink:0}
+  .topbar-search-label,.topbar-search-label-mobile,.topbar-search-kbd{display:none}
+  .profile-trigger{padding:2px;border-color:var(--line);flex-shrink:0}
+  .profile-trigger-text,.profile-trigger-chevron{display:none}
+
+  /* Sidebar vira drawer lateral puro no mobile (sem barra extra de 60px) */
+  .sidebar{position:fixed;inset:0 auto 0 0;width:272px;max-width:85vw;height:100dvh;flex-direction:column;align-items:stretch;padding:16px 14px;transform:translateX(-100%);z-index:45;box-shadow:var(--shadow-md);border-right:1px solid var(--line);border-bottom:0;overflow:hidden}
+  .sidebar.collapsed{width:272px;padding:16px 14px}
+  .shell,.shell.sidebar-collapsed{margin-left:0}
+  .sidebar.mobile-open{transform:translateX(0)}
+  .sidebar .sidebar-collapse-footer-btn{display:none}
+  .sidebar .mobile-menu-toggle{display:inline-flex;width:32px;height:32px}
+  .sidebar .brand{font-size:18px;gap:10px;padding:0 4px}
+  .sidebar .brand-text,.sidebar .nav-item>span{display:inline}
+  .sidebar .workspace-label,.sidebar .nav-group-label{display:block}
+  .sidebar .sidebar-bottom{display:flex}
+  .sidebar .sidebar-bottom-info{display:block}
+  .sidebar nav,.sidebar.mobile-open nav{display:flex;flex-direction:column;position:static;box-shadow:none;border:0;padding:8px 0;max-height:none;flex:1;overflow-y:auto;gap:2px}
+  .sidebar .nav-item,.sidebar.mobile-open .nav-item{font-size:14px;width:100%;justify-content:flex-start;gap:10px;padding:10px 12px;margin:0}
+  .sidebar-backdrop{inset:0;z-index:40}
+
+  .patient-tabs{display:flex;width:100%}
+  .patient-tabs.finance-tabs{padding:4px;gap:4px}
+  .patient-tabs.finance-tabs button{padding:7px 11px}
+}
+
+
 

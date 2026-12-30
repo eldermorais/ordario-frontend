@@ -7,41 +7,50 @@ import {
 } from './services/managerial-finance.service';
 import { ToastService } from '../../core/services/toast.service';
 import { CentsCurrencyPipe } from '../../shared/pipes/cents-currency.pipe';
+import { UiPageHeaderComponent } from '../../shared/components/ui-page-header/ui-page-header.component';
+import { UiKpiCardComponent } from '../../shared/components/ui-kpi-card/ui-kpi-card.component';
+import { UiBadgeComponent } from '../../shared/components/ui-badge/ui-badge.component';
 
 @Component({
   selector: 'app-my-payouts-page',
   standalone: true,
-  imports: [CommonModule, CentsCurrencyPipe],
+  imports: [CommonModule, CentsCurrencyPipe, UiPageHeaderComponent, UiKpiCardComponent, UiBadgeComponent],
   template: `
-    <div class="page-header" style="margin-bottom: 18px;">
-      <div>
-        <h1 style="margin: 0; font-size: 22px;">Meus Repasses</h1>
-        <p style="margin: 4px 0 0; font-size: 13px; color: var(--muted);">
-          Acompanhe seus demonstrativos aprovados e pagos pela clínica.
-        </p>
-      </div>
+    <app-page-header
+      eyebrow="FINANCEIRO DO MÉDICO"
+      title="Meus Repasses"
+      subtitle="Acompanhe seus demonstrativos aprovados e pagos pela clínica."
+    />
+
+    <div class="summary-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px;">
+      <app-kpi-card
+        label="Aprovado a receber"
+        [value]="(totalApprovedCents() | centsCurrency) || 'R$ 0,00'"
+        icon="clock"
+        tone="info"
+        subtitle="Aguardando liquidação"
+      />
+      <app-kpi-card
+        label="Total pago"
+        [value]="(totalPaidCents() | centsCurrency) || 'R$ 0,00'"
+        icon="check"
+        tone="primary"
+        subtitle="Repasses liquidados"
+      />
+      <app-kpi-card
+        label="Extratos disponíveis"
+        [value]="statements().length"
+        icon="document"
+        tone="slate"
+        subtitle="Com detalhamento por consulta"
+      />
     </div>
 
-    <div class="summary-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 18px;">
-      <div class="patients-card" style="padding: 16px;">
-        <div style="font-size: 12px; color: var(--muted); font-weight: 600;">APROVADO A RECEBER</div>
-        <div style="font-size: 22px; font-weight: 700; margin-top: 6px;">{{ totalApprovedCents() | centsCurrency }}</div>
-      </div>
-      <div class="patients-card" style="padding: 16px;">
-        <div style="font-size: 12px; color: var(--muted); font-weight: 600;">TOTAL PAGO</div>
-        <div style="font-size: 22px; font-weight: 700; margin-top: 6px; color: #0f766e;">{{ totalPaidCents() | centsCurrency }}</div>
-      </div>
-      <div class="patients-card" style="padding: 16px;">
-        <div style="font-size: 12px; color: var(--muted); font-weight: 600;">EXTRATOS DISPONÍVEIS</div>
-        <div style="font-size: 22px; font-weight: 700; margin-top: 6px;">{{ statements().length }}</div>
-      </div>
-    </div>
-
-    <section class="patients-card" style="padding: 20px;">
+    <section class="patients-card" style="padding: 0;">
       @if (loading()) {
-        <p class="empty-note">Carregando demonstrativos...</p>
+        <p class="empty-note" style="padding: 20px;">Carregando demonstrativos...</p>
       } @else if (statements().length === 0) {
-        <p class="empty-note">Nenhum demonstrativo aprovado ou pago disponível no momento.</p>
+        <p class="empty-note" style="padding: 20px;">Nenhum demonstrativo aprovado ou pago disponível no momento.</p>
       } @else {
         <div class="table-scroll">
           <table class="patient-table">
@@ -61,18 +70,19 @@ import { CentsCurrencyPipe } from '../../shared/pipes/cents-currency.pipe';
                 <tr>
                   <td><strong>{{ st.periodStart | date:'dd/MM/yyyy' }} – {{ st.periodEnd | date:'dd/MM/yyyy' }}</strong></td>
                   <td>{{ st.unitName }}</td>
-                  <td>{{ st.grossCollectedCents | centsCurrency }} / -{{ st.deductionsCents | centsCurrency }}</td>
+                  <td>{{ st.grossCollectedCents | centsCurrency }} / {{ st.deductionsCents > 0 ? '-' : '' }}{{ st.deductionsCents | centsCurrency }}</td>
                   <td>{{ (st.adjustmentsCents || 0) | centsCurrency }}</td>
                   <td><strong>{{ st.netPayoutCents | centsCurrency }}</strong></td>
                   <td>
-                    <span class="badge" [class.status-1]="st.status === 'PAID'">
-                      {{ st.status === 'PAID' ? 'Pago' : 'Aprovado' }}
-                    </span>
+                    <app-ui-badge
+                      [label]="st.status === 'PAID' ? 'Pago' : 'Aprovado'"
+                      [tone]="st.status === 'PAID' ? 'success' : 'info'"
+                    />
                   </td>
                   <td>
                     <div class="row-actions">
-                      <button type="button" class="table-action" (click)="selected.set(st)">Detalhes</button>
-                      <button type="button" class="table-action" style="color: var(--primary); font-weight: 600;" (click)="downloadPdf(st)">PDF</button>
+                      <button type="button" class="table-action primary-soft" (click)="selected.set(st)">Detalhes</button>
+                      <button type="button" class="button compact" (click)="downloadPdf(st)">PDF</button>
                     </div>
                   </td>
                 </tr>

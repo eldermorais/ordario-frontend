@@ -58,6 +58,8 @@ export interface PatientResponseDto extends PatientRequestDto {
   active: boolean;
   version: number;
   createdAt: string;
+  createdByAi?: boolean;
+  aiRegistrationReviewed?: boolean;
 }
 
 export interface PatientSummaryDto {
@@ -70,6 +72,8 @@ export interface PatientSummaryDto {
   phone?: string;
   phoneOwner?: PhoneOwner;
   active: boolean;
+  createdByAi?: boolean;
+  aiRegistrationReviewed?: boolean;
 }
 
 export interface PatientDuplicateCheckDto {

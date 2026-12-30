@@ -62,4 +62,8 @@ export class PatientsService {
   toggleActive(id: string): Observable<PatientResponseDto> {
     return this.http.patch<PatientResponseDto>(`/api/patients/${id}/toggle-active`, {});
   }
+
+  markAiReviewed(id: string): Observable<PatientResponseDto> {
+    return this.http.patch<PatientResponseDto>(`/api/patients/${id}/mark-ai-reviewed`, {});
+  }
 }

@@ -146,6 +146,11 @@ import { DialogService } from '../../core/services/dialog.service';
                           <small>
                             {{ patient.socialName ? 'Nome civil: ' + patient.name : (patient.active ? 'Paciente ativo' : 'Cadastro inativo') }}
                           </small>
+                          @if (patient.createdByAi && patient.aiRegistrationReviewed === false) {
+                            <div style="margin-top: 4px;">
+                              <span class="status-pill warning">Cadastro via IA • Conferir</span>
+                            </div>
+                          }
                         </div>
                       </div>
                     </td>
@@ -201,6 +206,15 @@ import { DialogService } from '../../core/services/dialog.service';
                           >
                             {{ patient.active ? 'Agendar' : 'Reativar' }}
                           </button>
+                          @if (patient.createdByAi && patient.aiRegistrationReviewed === false) {
+                            <button
+                              type="button"
+                              class="table-action primary-soft"
+                              (click)="confirmAiRegistration(patient.id)"
+                            >
+                              Confirmar cadastro
+                            </button>
+                          }
                         }
                       </div>
                     </td>
@@ -493,6 +507,15 @@ export class PatientsPageComponent implements OnInit {
   openBookingForPatient(patient: PatientResponseDto): void {
     this.bookingPatient.set({ id: patient.id, name: patient.name });
     this.isBookingOpen.set(true);
+  }
+
+  confirmAiRegistration(patientId: string): void {
+    this.patientsService.markAiReviewed(patientId).subscribe({
+      next: () => {
+        this.toast.success('Cadastro via IA marcado como conferido!');
+        this.loadPatients();
+      }
+    });
   }
 
   openAppointmentDetail(app: AppointmentResponseDto): void {

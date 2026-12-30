@@ -32,9 +32,10 @@ import { WhatsappSettingsPanelComponent } from './whatsapp-settings-panel.compon
 import { BrandingSettingsPanelComponent } from './branding-settings-panel.component';
 import { ImportMigrationPanelComponent } from './import-migration-panel.component';
 import { BillingSubscriptionPanelComponent } from './billing-subscription-panel.component';
+import { AiSchedulingSettingsPanelComponent } from './ai-scheduling-settings-panel.component';
 import { OnboardingChecklistComponent } from '../../shared/components/onboarding-checklist/onboarding-checklist.component';
 
-export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'procedures' | 'users' | 'whatsapp' | 'integrations' | 'import' | 'billing';
+export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'procedures' | 'users' | 'whatsapp' | 'ai-assistant' | 'integrations' | 'import' | 'billing';
 
 @Component({
   selector: 'app-settings-page',
@@ -50,6 +51,7 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
     BrandingSettingsPanelComponent,
     ImportMigrationPanelComponent,
     BillingSubscriptionPanelComponent,
+    AiSchedulingSettingsPanelComponent,
     OnboardingChecklistComponent
   ],
   template: `
@@ -196,6 +198,19 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
           >
             <app-icon [name]="'message'" [size]="18" />
             WhatsApp
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            id="tab-settings-ai-assistant"
+            class="settings-tab-btn"
+            [attr.aria-selected]="activeTab() === 'ai-assistant'"
+            [class.active]="activeTab() === 'ai-assistant'"
+            (click)="setTab('ai-assistant')"
+          >
+            <app-icon [name]="'sparkles'" [size]="18" />
+            Secretária IA
           </button>
 
           <button
@@ -643,6 +658,10 @@ export type SettingsTab = 'clinic' | 'branding' | 'units' | 'professionals' | 'p
 
     @if (activeTab() === 'whatsapp') {
       <app-whatsapp-settings-panel />
+    }
+
+    @if (activeTab() === 'ai-assistant') {
+      <app-ai-scheduling-settings-panel />
     }
 
     @if (activeTab() === 'integrations') {
@@ -2243,7 +2262,7 @@ export class SettingsPageComponent implements OnInit {
     let isFirstQueryEmit = true;
     this.route.queryParams.subscribe((params) => {
       const tab = params['tab'] as SettingsTab;
-      if (tab && ['clinic', 'branding', 'units', 'professionals', 'procedures', 'users', 'whatsapp', 'integrations', 'import', 'billing'].includes(tab)) {
+      if (tab && ['clinic', 'branding', 'units', 'professionals', 'procedures', 'users', 'whatsapp', 'ai-assistant', 'integrations', 'import', 'billing'].includes(tab)) {
         this.activeTab.set(tab);
         if (!isFirstQueryEmit && tab === 'procedures') {
           this.loadProceduresAndSpecialties();

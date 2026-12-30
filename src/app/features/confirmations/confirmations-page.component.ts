@@ -14,6 +14,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
 import { DrawerComponent } from '../../shared/components/drawer/drawer.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { AppointmentFormDrawerComponent } from '../agenda/components/appointment-form-drawer.component';
+import { AiConversationsMonitorComponent } from './components/ai-conversations-monitor.component';
 import {
   AutomationRunSummaryDto,
   ConfirmationEligibilityDto,
@@ -33,7 +34,7 @@ interface AppointmentWithReminder {
 @Component({
   selector: 'app-confirmations-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, IconComponent, DrawerComponent, StatusBadgeComponent, AppointmentFormDrawerComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, IconComponent, DrawerComponent, StatusBadgeComponent, AppointmentFormDrawerComponent, AiConversationsMonitorComponent],
   template: `
     <div class="page-heading">
       <div>
@@ -95,6 +96,17 @@ interface AppointmentWithReminder {
           }
         </button>
 
+        <button
+          type="button"
+          role="tab"
+          [class.selected]="activeTab() === 'ai-monitor'"
+          [attr.aria-selected]="activeTab() === 'ai-monitor'"
+          data-confirm-tab="ai-monitor"
+          (click)="activeTab.set('ai-monitor')"
+        >
+          Secretária IA
+        </button>
+
         @if (isAdmin()) {
           <button
             type="button"
@@ -110,7 +122,9 @@ interface AppointmentWithReminder {
       }
     </div>
 
-    @if (activeTab() === 'settings' && isAdmin()) {
+    @if (activeTab() === 'ai-monitor' && canManage()) {
+      <app-ai-conversations-monitor />
+    } @else if (activeTab() === 'settings' && isAdmin()) {
       <!-- Aba de Preferências -->
       <section class="settings-card">
         <h2>Preferências de lembrete</h2>
@@ -788,7 +802,7 @@ export class ConfirmationsPageComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly dialog = inject(DialogService);
 
-  readonly activeTab = signal<'list' | 'reschedules' | 'settings'>('list');
+  readonly activeTab = signal<'list' | 'reschedules' | 'ai-monitor' | 'settings'>('list');
   readonly rows = signal<AppointmentWithReminder[]>([]);
   readonly professionals = signal<ProfessionalResponseDto[]>([]);
   readonly isLoading = signal<boolean>(true);
